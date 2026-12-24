@@ -9,6 +9,7 @@ def page(b, err, manual=False):
     pg.on('pageerror', lambda e: err.append(str(e)))
     pg.route('**/three.min.js', lambda r: r.fulfill(path=str(ROOT / 'vendor/three.min.js'), content_type='text/javascript'))
     pg.route('**/fonts.g*/**', lambda r: r.abort())
+    pg.add_init_script('window.TOWN_MAP=1')
     if manual: pg.add_init_script('window.TOWN_MANUAL=1')
     pg.goto((ROOT / 'index.html').as_uri()); pg.wait_for_function('window.TOWN', timeout=90000)
     return pg
@@ -40,4 +41,11 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1500); print('停棲點+拉近', st(), pg.inner_text('#bPer'))
     x0 = pg.evaluate('TOWN.view.G.yaw'); pg.mouse.down(button='right'); pg.mouse.move(760, 340, steps=4); pg.mouse.up(button='right'); print('右鍵旋轉', pg.evaluate('TOWN.view.G.yaw') != x0)
     pg.evaluate("()=>{const e=document.getElementById('hour');e.value=20;e.dispatchEvent(new Event('input'))}"); print('調時間', pg.inner_text('#hhmm'))
+    # 當鳥:真的按鍵盤和滑鼠
+    pg.set_viewport_size({'width': 640, 'height': 360})
+    bird = lambda: pg.evaluate("(()=>{const g=TOWN.bird,b=g.bird;return [b.state,Math.round(b.speed*3.6)+' km/h',g.running?'進行':'暫停',TOWN.view.mode]})()")
+    pg.click('#bBird'); pg.wait_for_timeout(900); pg.click('#goB', position={'x': 60, 'y': 20}); pg.wait_for_timeout(1500); print('起飛', bird())
+    pg.keyboard.down('w'); pg.wait_for_timeout(3000); print('W 加速', bird()); pg.keyboard.up('w')
+    y = pg.evaluate('TOWN.bird.bird.aimYaw'); pg.evaluate("dispatchEvent(new MouseEvent('mousemove',{movementX:100,movementY:-20}))"); print('滑鼠轉向', round(pg.evaluate('TOWN.bird.bird.aimYaw') - y, 2))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300); print('Esc', bird()); pg.keyboard.press('Space'); pg.wait_for_timeout(300); print('繼續', bird()); pg.keyboard.press('Tab'); pg.wait_for_timeout(300); print('Tab', bird())
     print('錯誤', err); b.close()

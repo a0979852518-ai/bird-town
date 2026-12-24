@@ -1,0 +1,746 @@
+// 鳥在禾雀鎮裡飛。物理、動作、鏡頭、操作都在這個檔案;模型資料在 data.js。單位是公尺。
+(()=>{'use strict';
+/* ============ 0. 數學與模型骨架 ============ */
+// Minimal glTF 2.0 runtime for Sparrow.glb. Column-major transforms. No external library.
+const TAU=Math.PI*2, clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)), mix=(a,b,t)=>a+(b-a)*t;
+const smooth=(a,b,x)=>{let v=clamp((x-a)/(b-a));return v*v*(3-2*v)};
+const toward=(v,b,t)=>v+clamp(b-v,-t,t), damp=(a,b,s,dt)=>mix(a,b,1-Math.exp(-s*dt));
+const {sin,cos,sqrt,hypot,atan2,abs,min,max}=Math;
+const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],scale:(v,s)=>v.map(x=>x*s),
+ cross:([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],norm:v=>V.scale(v,1/(hypot(...v)||1))};
+const M={
+ mul(a,b){const o=new Float32Array(16);for(let i=0;i<16;i+=4)for(let j=0;j<4;++j)
+ o[i+j]=a[j]*b[i]+a[4+j]*b[i+1]+a[8+j]*b[i+2]+a[12+j]*b[i+3];return o},
+ from(t=[0,0,0],q=[0,0,0,1],s=[1,1,1]){
+ const [a,b,c]=s,[x,y,z,w]=q;return new Float32Array([
+ a*(1-2*y*y-2*z*z),a*2*(x*y+z*w),a*2*(x*z-y*w),0,
+ b*2*(x*y-z*w),b*(1-2*x*x-2*z*z),b*2*(y*z+x*w),0,
+ c*2*(x*z+y*w),c*2*(y*z-x*w),c*(1-2*x*x-2*y*y),0,...t,1])},
+ rot(axis,d){let q=[0,0,0,cos(d/2)];q[axis]=sin(d/2);return M.from(undefined,q)},
+ view(eye,target){let z=V.norm(V.sub(eye,target)),x=V.norm(V.cross([0,1,0],z)),y=V.cross(z,x);
+ return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-V.dot(eye,x),-V.dot(eye,y),-V.dot(eye,z),1]},
+ persp(aspect,fov,near=.03,far=310){const f=1/Math.tan(fov/2);return [f/aspect,0,0,0,0,f,0,0,0,0,(near+far)/(near-far),-1,0,0,2*near*far/(near-far),0]},
+ point:(m,[x,y,z])=>[0,1,2,3].map(i=>m[i]*x+m[i+4]*y+m[i+8]*z+m[i+12])
+};
+function blendVec(a,b,t){
+ if(t===0)return a;if(t===1)return b;
+ if(a.length===3)return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
+ // Normalized quaternion interpolation, respecting shortest arc.
+ const sign=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3]<0?-1:1;
+ const q=[0,1,2,3].map(k=>mix(a[k],b[k]*sign,t)),l=hypot(...q)||1;
+ return q.map(v=>v/l)
+}
+function fromBase64(data){let raw=atob(data),v=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)v[i]=raw.charCodeAt(i);return v.buffer}
+class Rig{
+ constructor(buf,map){
+  this.map=map;
+  const view=new DataView(buf),u=i=>view.getUint32(i,true),n=u(12),offset=n+28;
+  if(u(0)!==0x46546c67||u(4)!==2)throw Error("需要 GLB 2.0");
+  const d=this.data=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n)));
+  function read(i){const a=d.accessors[i],b=d.bufferViews[a.bufferView],
+    Type={5126:Float32Array,5123:Uint16Array,5125:Uint32Array,5121:Uint8Array}[a.componentType];
+    if(b.byteStride||a.sparse||!Type)throw Error("目前的模型讀取器需要無壓縮、連續排列的資料");
+    return new Type(buf,offset+(b.byteOffset||0)+(a.byteOffset||0),a.count*({SCALAR:1,VEC3:3,VEC4:4,MAT4:16}[a.type]))}
+  this.bind=d.nodes.map(node=>({translation:node.translation||[0,0,0],rotation:node.rotation||[0,0,0,1],scale:node.scale||[1,1,1]}));
+  this.skin=d.skins[0];this.inv=read(this.skin.inverseBindMatrices);
+  this.joints=new Float32Array(this.skin.joints.length*16);
+  let vertices=[],indices=[];
+  for(const prim of d.meshes[0].primitives){
+   const attrs=prim.attributes, pos=read(attrs.POSITION),normal=read(attrs.NORMAL),joint=read(attrs.JOINTS_0),wt=read(attrs.WEIGHTS_0);
+   const color=d.materials[prim.material].pbrMetallicRoughness.baseColorFactor.slice(0,3).map(x=>x<.0031308?12.92*x:1.055*x**(1/2.4)-.055);
+   const first=vertices.length/17;
+   for(let i=0;i<pos.length/3;i++)vertices.push(...pos.subarray(i*3,i*3+3),...normal.subarray(i*3,i*3+3),...color,...joint.subarray(i*4,i*4+4),...wt.subarray(i*4,i*4+4));
+   for(const k of read(prim.indices))indices.push(k+first)
+  }
+  this.geo={vertices:new Float32Array(vertices),indices:new Uint32Array(indices)};
+  this.clips={};
+  for(const a of d.animations){
+   let duration=0;
+   const tracks=a.channels.map(c=>{
+    const s=a.samplers[c.sampler],ts=read(s.input),vs=read(s.output),node=c.target.node,path=c.target.path;
+    duration=max(duration,ts[ts.length-1]);const size=path==='rotation'?4:3;
+    return {node,name:d.nodes[node].name,path,ts,vs,size}
+   });
+   this.clips[a.name]={tracks,duration,loop:a.extras?.loop||false}
+  }
+  this.pose=this.empty();this.prevState='';this.age=1;this.parent=[];
+  this.data.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>this.parent[k]=i));
+  // Local axes that equal the model's forward axis in the glide pose, for physical wing flex.
+  const g=this.empty();this.apply(g,this.map.clips.Glide,.3);this.jointsFor(g);this.id={};
+  this.data.nodes.forEach((n,i)=>{this.id[n.name]=i});
+  this.axes={};
+  for(const name of [...this.map.left,...this.map.right,...this.map.feet,'Tail','Head']){
+   const i=this.id[name],p=this.parent[i];if(i===undefined||p===undefined)continue;
+   const m=this.world[p],local=k=>V.norm([0,1,2].map(j=>m[j*4+k]/(hypot(m[j*4],m[j*4+1],m[j*4+2])||1)));
+   this.axes[name]=[local(0),local(1),local(2)]
+  }
+  this.flop=[0,0];this.flopV=[0,0];this.flex=0;this.lastV=[0,0,0];this.tailLag=0
+ }
+ empty(){return this.bind.map(e=>({...e}))}
+ apply(pose,name,t,weight=1,mask=null){
+  if(weight<=0)return;
+  const c=this.clips[name];if(!c)throw Error('缺少動作 '+name);
+  for(const {node,path,name:bone,ts,vs,size} of c.tracks){
+   if(mask&&!mask(bone))continue;
+   const f=clamp(t)*(ts.length-1),i=Math.floor(f),j=min(i+1,ts.length-1);
+   const v=blendVec(vs.subarray(i*size,(i+1)*size),vs.subarray(j*size,(j+1)*size),f-i);
+   pose[node][path]=blendVec(pose[node][path],v,weight)
+  }
+ }
+ // Extra rotation of one bone about a model axis (0 = side, 1 = up, 2 = forward).
+ bend(pose,name,axis,t){
+  if(!t||!this.axes[name])return;const a=this.axes[name][axis],s=Math.sin(t/2),d=[a[0]*s,a[1]*s,a[2]*s,Math.cos(t/2)],i=this.id[name];
+  const [x,y,z,w]=d,[e,f,g,h]=pose[i].rotation;
+  pose[i].rotation=[w*e+x*h+y*g-z*f,w*f-x*g+y*h+z*e,w*g+x*f-y*e+z*h,w*h-x*e-y*f-z*g]
+ }
+ jointsFor(pose){
+  const world=this.world=[];
+  const visit=(i,parent)=>{const p=pose[i],m=M.mul(parent,M.from(p.translation,p.rotation,p.scale));world[i]=m;
+    for(const k of this.data.nodes[i].children||[])visit(k,m)};
+  for(const i of this.data.scenes[0].nodes)visit(i,M.from());
+  this.skin.joints.forEach((node,i)=>this.joints.set(M.mul(world[node],this.inv.subarray(i*16,i*16+16)),i*16));
+  return this.joints
+ }
+ update(g,dt,mouth){
+  const p=this.empty(),s=g.state,h=g.launch,c=g.profile,C=this.map.clips,both=[...this.map.left,...this.map.right];
+  if(s!==this.prevState){this.previous=this.pose;this.age=this.prevState?0:1;this.prevState=s}
+  // Limp wings hang on springs and are thrown about by the bird's own acceleration.
+  const dv=dt>0?V.scale(V.sub(g.v,this.lastV),1/max(dt,.004)):[0,0,0];this.lastV=[...g.v];
+  const jerk=clamp(-dv[1]*.05,-9,9);
+  for(let i=0;i<2;i++){
+   const n=max(1,Math.ceil(dt*120)),q=dt/n,side=i?-1:1;
+   for(let k=0;k<n;k++){this.flopV[i]+=(-70*this.flop[i]-6*this.flopV[i]+jerk*30+side*g.spin[2]*9*(s==='Tumble'?1:0))*q;this.flop[i]=clamp(this.flop[i]+this.flopV[i]*q,-1.1,1.1)}
+  }
+  if(s==='Tumble'||s==='GetUp'){
+   const u=s==='GetUp'?smooth(.1,.9,g.time/.62):0;
+   this.apply(p,C.Glide,.2);this.apply(p,C.legs,1,.55);
+   for(const side of ['L','R'])this.apply(p,C['fold'+side],.8,.62);
+   this.apply(p,C.Idle,(g.time/3)%1,u);
+   for(let i=0;i<2;i++){const f=(this.flop[i]-.3)*(1-u)*(i?-1:1);const w=i?this.map.right:this.map.left;this.bend(p,w[0],2,f);this.bend(p,w[1],2,f*.7);this.bend(p,w[2],2,f*.5)}
+   this.bend(p,'Head',0,(this.flop[0]+.25)*.55*(1-u))
+  }else if(s==='LaunchReady'){
+   this.apply(p,C[s],h.ready);
+   if(c.mode==='run')this.apply(p,C.RunUp,h.stride,smooth(0,.29,h.speed)*smooth(.1,.95,h.ready));
+   if(h.beat>=0)this.apply(p,C.GroundBeat,h.beat,1,b=>both.includes(b)&&(this.map.left.includes(b)?h.mask&1:h.mask&2));
+  }else{
+   const clip=this.clips[C[s]],dur=s==='Liftoff'?c.launch_duration:clip.duration;
+   this.apply(p,C[s],s==='Fly'?max(0,g.phase[0]):clip.loop?(g.time/dur)%1:clamp(g.time/dur));
+   if(g.air){
+    if(s!=='Dive')for(let i=0;i<2;i++){
+     const side=i?'R':'L',u=g.phase[i];
+     if(s!=='Fly'&&u>=0)this.apply(p,C['stroke'+side],u,smooth(0,.1,u)*(1-smooth(.88,1,u)));
+     if(g.tuck[i]>.001)this.apply(p,C['fold'+side],.62,g.tuck[i]*.9)
+    }
+    this.apply(p,C.tail,1,clamp(max(g.brake,abs(g.bank)*.5)));
+    if(g.gear>.01)this.apply(p,C.legs,1,g.gear);
+    // Wings bow under load. The tail and head lag behind a roll.
+    this.flex=damp(this.flex,clamp((g.load-1)*.085,-.12,.3)*(1-.7*(g.tuck[0]+g.tuck[1])/2),14,dt);
+    for(const [w,k] of [[this.map.left,1],[this.map.right,-1]]){this.bend(p,w[1],2,this.flex*k);this.bend(p,w[2],2,this.flex*1.3*k)}
+    this.tailLag=damp(this.tailLag,clamp(g.roll*.09,-.35,.35),7,dt);this.bend(p,'Tail',2,-this.tailLag);this.bend(p,'Head',2,-clamp(g.bank*.55,-.6,.6))
+   }
+   if(s==='Landing'){ // running off the speed that friction has not taken yet
+    const w=smooth(.55,.75,g.time/clip.duration)*smooth(.1,.5,g.speed);if(w)this.apply(p,C.RunUp,h.stride,w)
+   }
+   if(g.ground||s==='Landing'){const w=clamp(g.squat*7);if(w>.01)this.apply(p,C.Landing,.75,w*.9)}
+  }
+  this.age+=dt;
+  const fade=s==='Hop'?.04:s==='Liftoff'?.068:s==='LaunchReady'?.05:s==='Tumble'?.09:s==='Fly'||s==='Glide'?.07:.115;
+  if(this.age<fade){
+   const w=smooth(0,fade,this.age);
+   for(let i=0;i<p.length;i++)for(const k of ['rotation','translation','scale'])p[i][k]=blendVec(this.previous[i][k],p[i][k],w)
+  }
+  this.apply(p,C.mouth,clamp(mouth));
+  this.pose=p;
+  return this.jointsFor(p)
+ }
+}
+/* 麥克風只在本機算音量,控制鳥喙;不錄音、不上傳 */
+// Local speech envelope only. No MediaRecorder, output connection or network sink.
+function mouthEnvelope(samples){
+ let sm=0;for(let i=0;i<samples.length;i++)sm+=samples[i]*samples[i];
+ const rms=sqrt(sm/samples.length);
+ return Math.pow(clamp((rms-.009)/.107),.67)
+}
+class Mouth{
+ constructor(report){this.report=report;this.gen=0;this.level=0;this.state='off'}
+ stop(){
+  this.gen++;
+  this.state='off';
+  if(this.stream)for(const t of this.stream.getTracks())t.stop();
+  this.source?.disconnect();this.analyser?.disconnect();this.ctx?.close().catch(()=>{});
+  this.ctx=this.stream=this.source=this.analyser=null;
+ }
+ async toggle(){
+  if(this.state!=='off'){this.stop();this.report('麥克風已關閉');return}
+  const n=++this.gen;
+  if(!navigator.mediaDevices?.getUserMedia||!window.isSecureContext){
+   this.report('麥克風需要 HTTPS 或 localhost。可按住 M 測試嘴型。');return
+  }
+  this.state='waiting';
+  try{
+   const ctx=this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+   const resume=ctx.resume().catch(()=>{});
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+   if(n!==this.gen){stream.getTracks().forEach(t=>t.stop());return}
+   this.stream=stream;
+   stream.getAudioTracks()[0].onended=()=>{if(n===this.gen){this.stop();this.report('收音已中斷')}};
+   await resume;if(n!==this.gen)return;
+   if(ctx.state!=='running')throw Error('suspended');
+   this.source=ctx.createMediaStreamSource(stream);
+   this.analyser=ctx.createAnalyser();this.analyser.fftSize=1024;
+   this.samples=new Float32Array(this.analyser.fftSize);
+   this.source.connect(this.analyser);this.state='on';this.report('已開麥，說話時鳥喙會跟著開合');
+  }catch(e){
+   if(n!==this.gen)return;
+   this.stop();this.report('無法開啟麥克風，請檢查權限或以 localhost 開啟。可按 M 測試。')
+  }
+ }
+ sample(dt,override){
+  let target=0;
+  if(this.analyser){this.analyser.getFloatTimeDomainData(this.samples);target=mouthEnvelope(this.samples)}
+  if(override)target=1;
+  this.level=damp(this.level,target,target>this.level?35:15,dt);
+  if(this.level<.002)this.level=0;
+  return this.level
+ }
+}
+/* ============ 1. 碰撞:直接用小鎮畫面上的三角形,看得到的就碰得到 ============ */
+const U=.24; // 一隻麻雀的翼展(公尺),也是模型的 1 單位
+const wrap=a=>atan2(sin(a),cos(a)),dirOf=(yaw,p)=>[-sin(yaw)*cos(p),sin(p),cos(yaw)*cos(p)];
+const BOXES={ // 寬、長、底、頂、前後位移
+ car:[[1.8,4.25,.2,.82,0],[1.5,2.05,.8,1.42,-.15]],truck:[[1.7,1.65,.3,1.9,1.5],[1.74,3.2,.3,1.17,-.85],[1.3,2,1.15,1.45,-.7]],
+ bus:[[2.5,9.9,.3,2.83,0],[1.45,2.3,2.8,3.05,-1]],scooter:[[.42,1.5,.15,.9,0],[.44,.36,.8,1.74,-.25]]};
+class Town{
+ constructor(S,soup){
+  this.S=S;this.canal=S.CANAL;this.cells=new Map();this.live=[];this.trees=[];this.wait=0;
+  let n=0;for(const g of soup)n+=g.i.length/3;
+  const T=this.t=new Float32Array(n*9),N=this.n=new Float32Array(n*3);let k=0;
+  for(const {p,i} of soup)for(let q=0;q<i.length;q+=3){
+   const o=k*9;for(let j=0;j<3;j++)for(let c=0;c<3;c++)T[o+j*3+c]=p[i[q+j]*3+c];
+   const lo=min(T[o+1],T[o+4],T[o+7]),hi=max(T[o+1],T[o+4],T[o+7]);if(lo>-.06&&hi<.07)continue; // 路面和田:用 y=0 的地面代替
+   const a=[T[o],T[o+1],T[o+2]],m=V.cross(V.sub([T[o+3],T[o+4],T[o+5]],a),V.sub([T[o+6],T[o+7],T[o+8]],a)),l=hypot(...m);if(l<1e-7)continue;
+   N[k*3]=m[0]/l;N[k*3+1]=m[1]/l;N[k*3+2]=m[2]/l;
+   const x0=Math.floor(min(T[o],T[o+3],T[o+6])/4),x1=Math.floor(max(T[o],T[o+3],T[o+6])/4),z0=Math.floor(min(T[o+2],T[o+5],T[o+8])/4),z1=Math.floor(max(T[o+2],T[o+5],T[o+8])/4);
+   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const key=x*4096+z;let c=this.cells.get(key);if(!c)this.cells.set(key,c=[]);c.push(k)}
+   k++}
+  this.count=k;
+  this.trunks=S.trees.map(t=>{const K=S.kinds[t.sp],full=K.whorl||K.palm;return{x:t.x,z:t.z,r:K.rad[0]*t.s*(full?.8:.95)+.02,y0:0,y1:t.y+K.len[0]*t.s*(full?.97:.9),cy:t.y+K.H*t.s*.66,rx:K.R*t.s*.86,ry:K.H*t.s*.36,leaf:K.L.length>0}});
+  this.still=S.parked.flatMap(p=>this.boxes(p.t,1).map(b=>({b,o:p,y:p.t==='scooter'?.18:0})))
+ }
+ boxes(t,parked){const b=BOXES[t==='taxi'?'car':t];return parked&&t==='scooter'?b.slice(0,1):b}
+ ground(x){return x>this.canal[0]&&x<this.canal[1]?-2.3:0}
+ // 附近會動的東西:車、人、樹幹
+ refresh(x,z,dt){
+  if((this.wait-=dt)>0)return;this.wait=.1;const S=this.S,L=this.live=[],R=48,near=(o,r=R)=>abs(o.x-x)<r&&abs(o.z-z)<r;
+  for(const c of S.cars)if(near(c))for(const b of this.boxes(c.t))L.push({b,o:c,y:0,car:c});
+  for(const q of this.still)if(near(q.o))L.push(q);
+  for(const p of S.peds)if(p.st!=='in'&&near(p,40))L.push({ped:p,o:p,r:.24,y0:.1,y1:p.kid?1.6:1.9});
+  this.trees=this.trunks.filter(t=>near(t));for(const t of this.trees)L.push({o:t,r:t.r,y0:t.y0,y1:t.y1})
+ }
+ // 一顆球和場景的最深接觸:[nx,ny,nz,深度,是誰]
+ contact(x,y,z,r,soft=true){
+  let best=null;const T=this.t;
+  const g=this.ground(x);if(y-r<g&&y>g-1.5)best=[0,1,0,g+r-y,null];
+  for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++){
+   const c=this.cells.get(i*4096+j);if(!c)continue;
+   for(const k of c){
+    const o=k*9,ax=T[o],ay=T[o+1],az=T[o+2],nx=this.n[k*3],ny=this.n[k*3+1],nz=this.n[k*3+2],h=(x-ax)*nx+(y-ay)*ny+(z-az)*nz;
+    if(h>r||h<-r)continue;
+    const p=closest(x,y,z,T,o),dx=x-p[0],dy=y-p[1],dz=z-p[2],l=hypot(dx,dy,dz);
+    if(l>=r)continue;const q=r-l;if(best&&best[3]>=q)continue;
+    if(l>1e-4)best=[dx/l,dy/l,dz/l,q,null];else{const s=h<0?-1:1;best=[nx*s,ny*s,nz*s,q,null]}
+   }}
+  for(const e of this.live){
+   if(e.ped&&!soft)continue;const dx=x-e.o.x,dz=z-e.o.z;
+   if(e.b){const[w,l,y0,y1,off]=e.b,c=cos(e.o.a),s=sin(e.o.a),u=c*dx-s*dz,v=s*dx+c*dz-off,pu=w/2+r-abs(u),pv=l/2+r-abs(v),top=y1+e.y+r-y,low=y-y0-e.y+r,m=min(pu,pv,top,low);
+    if(m<=0||best&&best[3]>=m)continue;
+    if(m===top)best=[0,1,0,m,e];else if(m===low)best=[0,-1,0,m,e];else if(m===pu){const g=u<0?-1:1;best=[g*c,0,-g*s,m,e]}else{const g=v<0?-1:1;best=[g*s,0,g*c,m,e]}
+   }else{const d=hypot(dx,dz)||1e-6,side=e.r+r-d,top=e.y1+r-y,m=min(side,top);if(m<=0||y<e.y0||best&&best[3]>=m)continue;best=m===top?[0,1,0,m,e]:[dx/d,0,dz/d,m,e]}
+  }
+  return best
+ }
+ // 不高於 limit 的最高落腳面
+ floor(x,z,limit=1e9){
+  let y=this.ground(x),n=[0,1,0],who=null,water=y<-1;const T=this.t,c=this.cells.get(Math.floor(x/4)*4096+Math.floor(z/4));
+  if(c)for(const k of c){
+   const ny=this.n[k*3+1];if(abs(ny)<.25)continue;const o=k*9,ax=T[o],az=T[o+2],e=T[o+3]-ax,f=T[o+5]-az,g=T[o+6]-ax,h=T[o+8]-az,D=e*h-g*f;if(abs(D)<1e-9)continue;
+   const px=x-ax,pz=z-az,u=(px*h-g*pz)/D,v=(e*pz-px*f)/D;if(u<-1e-5||v<-1e-5||u+v>1.00001)continue;
+   const q=T[o+1]+u*(T[o+4]-T[o+1])+v*(T[o+7]-T[o+1]);if(q>limit||q<=y)continue;y=q;n=ny<0?[-this.n[k*3],-ny,-this.n[k*3+2]]:[this.n[k*3],ny,this.n[k*3+2]];water=false
+  }
+  for(const e of this.live)if(e.b){const top=e.b[3]+e.y;if(top>limit||top<=y)continue;const dx=x-e.o.x,dz=z-e.o.z,C=cos(e.o.a),s=sin(e.o.a);if(abs(C*dx-s*dz)<e.b[0]/2&&abs(s*dx+C*dz-e.b[4])<e.b[1]/2){y=top;n=[0,1,0];who=e.car||null;water=false}}
+  return{y,n,car:who,water}
+ }
+ // 射線:回傳 {t,n,car} 或 null
+ ray(o,d,L,soft=true){
+  let best=L,nn=null,who=null;const T=this.t,[ox,oy,oz]=o,[dx,dy,dz]=d;
+  if(dy<0)for(const g of[0,-2.3]){const t=(oy-g)/-dy;if(t>0&&t<best&&(this.ground(ox+dx*t)===g)){best=t;nn=[0,1,0];break}}
+  let cx=Math.floor(ox/4),cz=Math.floor(oz/4);const sx=dx>0?1:-1,sz=dz>0?1:-1,ix=abs(dx)>1e-9?4/abs(dx):1e9,iz=abs(dz)>1e-9?4/abs(dz):1e9;
+  let tx=abs(dx)>1e-9?((cx+(sx>0?1:0))*4-ox)/dx:1e9,tz=abs(dz)>1e-9?((cz+(sz>0?1:0))*4-oz)/dz:1e9,t0=0;
+  for(let q=0;q<400&&t0<best;q++){
+   const c=this.cells.get(cx*4096+cz);
+   if(c)for(const k of c){
+    const nx=this.n[k*3],ny=this.n[k*3+1],nz=this.n[k*3+2],v=nx*dx+ny*dy+nz*dz;if(abs(v)<1e-7)continue;const a=k*9,t=((T[a]-ox)*nx+(T[a+1]-oy)*ny+(T[a+2]-oz)*nz)/v;if(t<=0||t>=best)continue;
+    const px=ox+dx*t,py=oy+dy*t,pz=oz+dz*t;if(!inTri(px,py,pz,T,a,nx,ny,nz))continue;best=t;const s=v>0?-1:1;nn=[nx*s,ny*s,nz*s];who=null}
+   if(tx<tz){t0=tx;tx+=ix;cx+=sx}else{t0=tz;tz+=iz;cz+=sz}
+  }
+  for(const e of this.live){
+   if(e.ped&&!soft)continue;const x=ox-e.o.x,z=oz-e.o.z;
+   if(e.b){const[w,l,y0,y1,off]=e.b,C=cos(e.o.a),s=sin(e.o.a),P=[C*x-s*z,oy-e.y,s*x+C*z-off],Q=[C*dx-s*dz,dy,s*dx+C*dz],lo=[-w/2,y0,-l/2],hi=[w/2,y1,l/2];let a=0,b=best,ax=-1;
+    for(let i=0;i<3&&a<=b;i++){if(abs(Q[i])<1e-9){if(P[i]<lo[i]||P[i]>hi[i])b=-1;continue}let p=(lo[i]-P[i])/Q[i],q=(hi[i]-P[i])/Q[i];if(p>q)[p,q]=[q,p];if(p>a){a=p;ax=i}b=min(b,q)}
+    if(a>b||ax<0||a>=best)continue;best=a;who=e;const g=Q[ax]>0?-1:1;nn=ax===1?[0,g,0]:ax===0?[C*g,0,-s*g]:[s*g,0,C*g]
+   }else{const A=dx*dx+dz*dz;if(A<1e-9)continue;const r=e.r+.05,B=x*dx+z*dz,D=B*B-A*(x*x+z*z-r*r);if(D<0)continue;const t=(-B-sqrt(D))/A,y=oy+dy*t;if(t<=0||t>=best||y<e.y0||y>e.y1)continue;best=t;who=e;nn=[(x+dx*t)/r,0,(z+dz*t)/r]}
+  }
+  return nn?{t:best,n:nn,who,p:[ox+dx*best,oy+dy*best,oz+dz*best]}:null
+ }
+ leaves(x,y,z){for(const t of this.trees)if(t.leaf){const q=((x-t.x)**2+(z-t.z)**2)/(t.rx*t.rx)+((y-t.cy)/t.ry)**2;if(q<1)return t}return null}
+}
+function inTri(px,py,pz,T,a,nx,ny,nz){
+ for(let i=0;i<3;i++){const p=a+i*3,q=a+(i+1)%3*3,ex=T[q]-T[p],ey=T[q+1]-T[p+1],ez=T[q+2]-T[p+2],wx=px-T[p],wy=py-T[p+1],wz=pz-T[p+2];
+  if((ey*wz-ez*wy)*nx+(ez*wx-ex*wz)*ny+(ex*wy-ey*wx)*nz<-1e-7)return false}
+ return true
+}
+function closest(x,y,z,T,o){ // 三角形上離點最近的位置(Ericson)
+ const ax=T[o],ay=T[o+1],az=T[o+2],bx=T[o+3],by=T[o+4],bz=T[o+5],cx=T[o+6],cy=T[o+7],cz=T[o+8];
+ const e=bx-ax,f=by-ay,g=bz-az,h=cx-ax,i=cy-ay,j=cz-az;let px=x-ax,py=y-ay,pz=z-az;
+ const d1=e*px+f*py+g*pz,d2=h*px+i*py+j*pz;if(d1<=0&&d2<=0)return[ax,ay,az];
+ px=x-bx;py=y-by;pz=z-bz;const d3=e*px+f*py+g*pz,d4=h*px+i*py+j*pz;if(d3>=0&&d4<=d3)return[bx,by,bz];
+ const vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0){const v=d1/(d1-d3);return[ax+v*e,ay+v*f,az+v*g]}
+ px=x-cx;py=y-cy;pz=z-cz;const d5=e*px+f*py+g*pz,d6=h*px+i*py+j*pz;if(d6>=0&&d5<=d6)return[cx,cy,cz];
+ const vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0){const w=d2/(d2-d6);return[ax+w*h,ay+w*i,az+w*j]}
+ const va=d3*d6-d5*d4;if(va<=0&&d4-d3>=0&&d5-d6>=0){const w=(d4-d3)/((d4-d3)+(d5-d6));return[bx+w*(cx-bx),by+w*(cy-by),bz+w*(cz-bz)]}
+ const q=1/(va+vb+vc),v=vb*q,w=vc*q;return[ax+e*v+h*w,ay+f*v+i*w,az+g*v+j*w]
+}
+
+/* ============ 2. 鳥:起飛、飛行、降落、撞擊 ============ */
+function newLaunch(){return{speed:0,ready:0,distance:0,effort:0,strokes:0,beat:-1,mask:0,stride:0,since:10}}
+// 起飛規則沿用鳥模組:蹲下蓄力,靠雙翼下拍累積速度、距離和拍翼量,三項都夠才離地。單位是翼展。
+function stepLaunch(h,p,dt){
+ const run=p.mode==='run';h.since+=dt;h.ready=min(1,h.ready+dt/p.prep);h.effort*=Math.exp(-.41*dt);
+ if(h.ready<1)h.speed=toward(h.speed,0,.31*dt);else if(run)h.speed=toward(h.speed,p.max_speed,p.run_accel*dt);else h.speed=toward(h.speed,0,.67*dt);
+ if(h.ready>=1&&h.beat<0){h.beat=0;h.mask=3;if(!run)h.speed=h.strokes?max(h.speed,p.kick):min(p.max_speed,h.speed+p.kick)}
+ if(h.beat>=0){const b=h.beat;h.beat+=dt/p.beat;if(b<.5&&h.beat>=.5&&(!run||h.speed>.08)){h.speed=max(h.speed,min(p.max_speed,h.speed+p.impulse));h.strokes++;h.effort++;h.since=0}if(h.beat>=1-1e-9){h.beat=-1;h.mask=0}}
+ const dx=h.speed*dt;h.distance+=dx;h.stride=(h.stride+dx/p.stride)%1;
+ return h.ready>=1&&h.since<=p.beat*.19&&h.speed>.15&&h.distance>=p.min_distance&&h.speed>=p.min_speed&&h.effort>=p.min_effort
+}
+const Q={
+ mul:([a,b,c,d],[x,y,z,w])=>[d*x+a*w+b*z-c*y,d*y-a*z+b*w+c*x,d*z+a*y-b*x+c*w,d*w-a*x-b*y-c*z],
+ axis:(i,t)=>{const q=[0,0,0,cos(t/2)];q[i]=sin(t/2);return q},norm:q=>{const l=hypot(...q)||1;return q.map(v=>v/l)},
+ turn:([x,y,z,w],v)=>{const t=V.scale(V.cross([x,y,z],v),2);return V.add(V.add(v,V.scale(t,w)),V.cross([x,y,z],t))},
+ spin:(q,o,dt)=>{const d=Q.mul([o[0]*dt/2,o[1]*dt/2,o[2]*dt/2,0],q);return Q.norm(q.map((v,i)=>v+d[i]))}};
+const POINTS=[[0,-.13,.04],[0,.12,.05],[0,.05,.25],[0,.01,-.19],[0,.04,-.33],[.11,0,.02],[-.11,0,.02],[.3,.03,.02],[-.3,.03,.02],[0,.02,.02]];
+const GRAV=13,AUTO=330; // 飛行用重力、閃避時的最大加速度(m/s²)
+class Bird{
+ constructor(profiles,town,home){this.profiles=profiles;this.town=town;this.home=home;this.index=0;this.reset()}
+ get profile(){return this.profiles[this.index]}
+ get air(){return this.state==='Glide'||this.state==='Fly'||this.state==='Dive'||this.state==='Air_Brake'}
+ get flying(){return this.air||this.state==='Liftoff'}
+ get ground(){return this.state==='Idle'||this.state==='Hop'||this.state==='Peck'}
+ get limp(){return this.state==='Tumble'||this.state==='GetUp'}
+ get forward(){return[-sin(this.yaw),0,cos(this.yaw)]}
+ get middle(){return[this.x,this.y+this.a.center,this.z]}
+ get attitude(){return Q.mul(Q.mul(Q.axis(1,-this.yaw),Q.axis(2,this.bank)),Q.axis(0,-this.pitch))}
+ set(s){if(s!==this.state){this.state=s;this.time=0}}
+ say(m,t=1.8){this.notice=m;this.ttl=t}
+ emit(n,p=1,side=0){if(this.events.length<16)this.events.push([n,p,side])}
+ tune(){const p=this.profile,s=p.model.scale;this.a={...p.flight,scale:s,size:U*s,center:.22*U*s,r:.062+.012*s}}
+ reset(){
+  const h=this.home;this.tune();this.state='Idle';this.time=this.clock=0;this.x=h.x;this.y=h.y;this.z=h.z;this.yaw=this.aimYaw=h.yaw;this.aimPitch=-.12;
+  this.pitch=this.bank=this.roll=this.speed=0;this.v=[0,0,0];this.w=[0,0,0];this.launch=newLaunch();this.held=h.held||null;this.ride=null;this.spot=null;this.approach=false;
+  this.phase=[-1,-1];this.tuck=[0,0];this.brake=this.gear=this.alt=this.prox=this.near=0;this.load=1;this.work=0;this.squat=this.squatV=this.shake=0;this.events=[];this.notice='';this.ttl=0;
+  this.q=[0,0,0,1];this.spin=[0,0,0];this.crashes=0;this.best=0;this.rhythm=0;this.floorY=h.y;this.floorN=[0,1,0];this.water=false;this.rustle=0;this.whooshAt=-1;this.dodge=0;this.touchOn=''
+ }
+ select(i){if(this.state!=='Idle'){this.say('先停下來，才能換體型');return}if(!this.profiles[i])return;this.index=i;this.tune();this.launch=newLaunch();this.say(this.profile.title.split(' · ')[0]+'鳥',1.1)}
+ // Space:在地上起飛,在空中降落
+ action(target){
+  if(this.ground){this.launch=newLaunch();this.set('LaunchReady')}
+  else if(this.air){if(this.approach){this.approach=false;this.say('繼續飛',.7)}else this.landAt(target||this.below())}
+ }
+ landAt(s){if(!s){this.say('這裡沒有地方可以停',1.2);return}this.spot=s;this.approach=true;this.arriveT=0;this.say('降落：'+(s.name||s.on),1.1)}
+ below(){const f=this.forward,s=1.2+this.speed*.22;for(const k of[s,s*.5,.3,0]){const x=this.x+f[0]*k,z=this.z+f[2]*k,g=this.town.floor(x,z,this.y+.1);if(!g.water&&g.n[1]>.74&&this.y-g.y<25)return this.surface(x,g.y,z,g.car)}return null}
+ surface(x,y,z,car){return car?{x,y,z,car,name:'車頂'}:{x,y,z,name:y>2.4?'屋頂':y>.3?'平台':y>.1?'人行道':'馬路'}}
+ // 車頂會動,停在上面就跟著走
+ carry(o){const c=o.car;if(!o.pose){o.pose=[c.x,c.z,c.a]}const[x,z,a]=o.pose,t=wrap(c.a-a),C=cos(t),s=sin(t),dx=o.x-x,dz=o.z-z;o.x=c.x+C*dx+s*dz;o.z=c.z-s*dx+C*dz;o.pose=[c.x,c.z,c.a];return t}
+ tick(dt,k){
+  this.time+=dt;this.clock+=dt;this.ttl-=dt;this.town.refresh(this.x,this.z,dt);
+  this.squatV+=(-230*this.squat-19*this.squatV)*dt;this.squat+=this.squatV*dt;this.shake=max(0,this.shake-dt);
+  if(this.ride){const o=this.ride;o.x=this.x;o.z=this.z;const t=this.carry(o);this.x=o.x;this.z=o.z;this.yaw-=t;this.aimYaw-=t}
+  if(this.state==='Tumble')return this.tumble(dt,k);
+  if(this.state==='GetUp')return this.getUp(dt);
+  if(this.state==='Landing')return this.landing(dt);
+  if(this.state==='LaunchReady')return this.ready(dt);
+  if(this.ground)return this.stand(dt,k);
+  this.approach?this.arrive(dt,k):this.fly(dt,k)
+ }
+ // ---- 地面 ----
+ walk(dx,angle){
+  const T=this.town,x=this.x-sin(angle)*dx,z=this.z+cos(angle)*dx,f=T.floor(x,z,this.y+.26);
+  if(T.contact(x,max(f.y,this.y)+.12,z,.045))return'wall';
+  if(f.water||f.y<this.y-.3){this.x=x;this.z=z;return'edge'}
+  if(f.n[1]<.6)return'wall';
+  this.x=x;this.z=z;this.y=this.floorY=f.y;this.floorN=f.n;if(!f.car)this.ride=null;else if(this.ride?.car!==f.car)this.ride={car:f.car,x,z};return true
+ }
+ stand(dt,k){
+  this.bank=damp(this.bank,0,12,dt);this.pitch=damp(this.pitch,0,12,dt);this.gear=0;
+  if(this.state==='Peck'&&this.time>=58/60)this.set('Idle');
+  const f=(k.w?1:0)-(k.s?1:0),r=(k.d?1:0)-(k.a?1:0);
+  if(this.state!=='Hop'&&(f||r)){
+   const to=this.aimYaw+atan2(r,f);this.yaw0=this.yaw;this.turn=clamp(wrap(to-this.yaw),-1.5,1.5);this.hopTo=null;this.hopLen=.13*this.a.scale**.7;
+   if(this.held){const d=dirOf(to,0),h=this.held;this.hopTo=this.town.S.nearPerches(h.x,h.y,h.z,1.7).find(p=>p!==h&&p.wire===h.wire&&p.tree===h.tree&&((p.x-h.x)*d[0]+(p.z-h.z)*d[2])>.55*hypot(p.x-h.x,p.z-h.z,p.y-h.y))||null;this.hopLen=0}
+   this.from=[this.x,this.y,this.z];this.set('Hop')
+  }
+  if(this.state!=='Hop'){this.speed=0;return}
+  this.time+=dt*.35;const u=this.time/(26/60),v=(this.time-dt*1.35)/(26/60),e=smooth(.2,.76,u);
+  this.yaw=this.yaw0+this.turn*smooth(.05,.7,u);
+  if(this.hopTo){const p=this.hopTo;this.x=mix(this.from[0],p.x,e);this.z=mix(this.from[2],p.z,e);this.y=this.floorY=mix(this.from[1],p.y,e)+.1*sin(Math.PI*e)}
+  else if(this.hopLen){const dx=(e-smooth(.2,.76,v))*this.hopLen,go=this.walk(dx,this.yaw);this.speed=dx/dt;if(go==='edge'){this.leap(1.1,.5);return}}
+  if(u>=1){this.speed=0;if(this.hopTo)this.held=this.hopTo;this.emit('step',.4);this.set('Idle')}
+ }
+ ready(dt){
+  const h=this.launch,p=this.profile;this.yaw+=wrap(this.aimYaw-this.yaw)*(1-Math.exp(-13*dt));this.bank=damp(this.bank,0,12,dt);
+  const go=stepLaunch(h,p,dt);this.speed=h.speed*U;
+  if(this.held){if(h.ready>=1&&h.beat>.45)this.leap(2.4,1.7);return} // 從電線或樹枝上蹬出去
+  const w=this.walk(this.speed*dt,this.yaw);if(w==='edge'){this.leap(1.6,.9);return}
+  if(w==='wall'&&h.ready>=1){this.yaw+=dt*4}
+  if(go)this.leap(2.6,2.2,'Liftoff')
+ }
+ leap(f,up,s='Glide'){
+  const c=this.ride?.car,b=this.forward;this.v=[b[0]*f,up,b[2]*f];if(c){this.v[0]+=sin(c.a)*c.v;this.v[2]+=cos(c.a)*c.v}
+  this.held=this.ride=null;this.w=[0,0,0];this.phase=[0,0];this.tuck=[0,0];this.roll=0;this.approach=false;this.lift0=1;this.set(s);this.emit('leap')
+ }
+ // ---- 飛行 ----
+ // 往 goal 方向轉,轉得多快由速度和可用的加速度決定
+ steer(goal,V0,amax,dt,gain=7){
+  let d=V0>.2?V.scale(this.v,1/V0):this.forward,ax=V.cross(d,goal),l=hypot(...ax),e=atan2(l,V.dot(d,goal));
+  if(l<1e-5){ax=[0,1,0];l=1}
+  const want=V.scale(ax,min(e*gain,amax/max(V0,6),9)/l),s=1-Math.exp(-20*dt);for(let i=0;i<3;i++)this.w[i]+=(want[i]-this.w[i])*s;
+  return V.norm(V.add(d,V.scale(V.cross(this.w,d),dt)))
+ }
+ fly(dt,k){
+  const a=this.a,T=this.town,S=T.S,slow=!!k.s,boost=!!k.w&&!slow,tuck=!!k.shift&&!slow,steer=(k.d?1:0)-(k.a?1:0),lift0=this.state==='Liftoff';
+  this.aimYaw+=steer*dt*(slow?4.2:3.5);this.aimPitch=clamp(this.aimPitch+((k.up?1:0)-(k.down?1:0))*1.8*dt,-1.35,1.25);
+  let V0=hypot(...this.v),d=V0>.4?V.scale(this.v,1/V0):this.forward;
+  const c=this.middle,yawV=hypot(d[0],d[2])>.05?atan2(-d[0],d[2]):this.yaw,flat=max(.1,hypot(d[0],d[2]));
+  this.aimYaw=yawV+clamp(wrap(this.aimYaw-yawV),-2.1,2.1);
+  // 飛出鎮外或太高就帶回來
+  const mx=max(S.BOX.x0-95-this.x,this.x-S.BOX.x1-95,S.BOX.z0-95-this.z,this.z-S.BOX.z1-95);
+  if(mx>0){const e=wrap(atan2(this.x-S.MID.x,S.MID.z-this.z)-this.aimYaw);this.aimYaw+=clamp(e,-1,1)*3*clamp(mx/12)*dt;if(this.ttl<=0)this.say('飛出鎮外了，帶你回頭',1.4)}
+  if(this.y>135)this.aimPitch=damp(this.aimPitch,-.15,3,dt);
+  let pitch=lift0?max(this.aimPitch,.3):this.aimPitch,goal=dirOf(this.aimYaw,pitch),amax=(88+1.6*V0)*a.agility*(slow?1.6:1)*(steer?1.35:1),gain=7;
+  // 往前看:腳下保留一點空隙、跳過車頂、順著牆面滑開。按住 W 正對著牆衝會撞;沒按 W 時會自己轉開。
+  this.dodge=damp(this.dodge,0,6,dt);
+  if(V0>5&&!lift0){
+   const clear=.16+.0035*V0+a.r,L=V0*.62+.5,hit=T.ray(c,d,L),far=hit?hit.t:L,R=1.3*V0*V0/AUTO;let F=-99,F0=null,up=-9;
+   for(const t of[.02,.07,.14,.23,.34,.48]){const s=V0*t;if(s>far)break;const y=c[1]+d[1]*s;const y1=T.floor(c[0]+d[0]*s,c[2]+d[2]*s,y+.04).y;F0??=y1;F=max(F,y1)}
+   if(hit&&hit.n[1]>.5)F=max(F,hit.p[1]);
+   const h=c[1]-F-clear-max(0,-d[1]*V0)*.04;let least=h<=0?F-F0>.3?min(.45,-h*5):Math.asin(min(.5,-h*11/V0)):-Math.acos(clamp(1-h/R,0,1));
+   if(hit&&hit.n[1]<=-.5){const g=hypot(goal[0],goal[2])||1;goal=[goal[0]/g,min(-.01,goal[1]),goal[2]/g];amax=max(amax,AUTO);gain=14}
+   if(hit&&hit.n[1]<=.5&&hit.n[1]>-.5){
+    const top=T.floor(hit.p[0]+d[0]/flat*.3,hit.p[2]+d[2]/flat*.3,c[1]+2.9),rise=top.y+clear-c[1],q=hit.who?.car,gone=q?max(.3,hit.t*V0/max(1,V0-(sin(q.a)*d[0]+cos(q.a)*d[2])*q.v)-.35):max(.3,hit.t-.35),n=V.norm([hit.n[0],0,hit.n[2]]);
+    // 平飛就過得去(從橋下、車頂上)就改平飛,不要硬跳
+    if(abs(d[1])<.35&&!T.ray(c,[d[0]/flat,0,d[2]/flat],hit.t+1.5)){const g=hypot(goal[0],goal[2])||1;if(hit.p[1]>c[1])goal=[goal[0]/g,min(0,goal[1]),goal[2]/g];else least=max(least,.01);amax=max(amax,AUTO*.8);gain=12}
+    else if(top.y>hit.p[1]-.05&&rise/gone<1.9&&!T.ray([c[0],top.y+clear,c[2]],[d[0]/flat,0,d[2]/flat],hit.t+.5))up=Math.atan2(rise,gone);
+    else{ // 牆、柱子:先看旁邊空不空,再決定從哪邊滑過
+     const r=[-d[2]/flat,0,d[0]/flat],inc=-V.dot(d,n),gap=.55,free=s=>!T.ray(V.add(c,V.scale(r,s*gap)),d,min(L,hit.t+1.2)),want=V.dot(goal,r)>=0?1:-1;
+     const side=free(want)?want:free(-want)?-want:0,close=clamp(1.5-hit.t/(V0*(hit.who?.46:.34)));
+     if(side&&close>0){goal=V.norm(V.add(V.scale(d,hit.t),V.scale(r,side*(gap+.25))));amax=max(amax,AUTO*close);gain=16;this.dodge=1}
+     else if((inc<.88||!boost)&&close>0){const s=inc>.9?V.norm(V.add(V.scale(r,want),V.scale(n,.3))):V.norm(V.add(V.sub(d,V.scale(n,V.dot(d,n))),V.scale(n,.14)));goal=V.norm([0,1,2].map(i=>mix(goal[i],s[i],close)));amax=max(amax,AUTO*close);gain=13;this.dodge=1;this.aimYaw+=clamp(wrap(atan2(-s[0],s[2])-this.aimYaw),-1,1)*2.4*close*dt}
+    }}
+   const now=Math.asin(clamp(goal[1],-1,1)),need=max(least,up);
+   if(need>now){const g=hypot(goal[0],goal[2])||1;goal=[goal[0]/g*cos(need),sin(need),goal[2]/g*cos(need)];const urge=up>now||h<R*.5;if(urge){amax=max(amax,AUTO);gain=max(gain,12)}else amax=max(amax,AUTO*.8)}
+  }
+  const old=d;d=this.steer(goal,V0,amax*clamp((V0/7)**2,.25,1),dt,gain);
+  // 速度:W 加速、S 煞車、Shift 收翅。貼著東西飛會更快,俯衝得到的速度慢慢才會掉。
+  const top=a.fast*(1+.17*this.prox),Vt=slow?a.slow:boost?top:a.cruise;let acc;
+  if(tuck)acc=-.09*V0;else if(V0<Vt)acc=min(boost?52:28,(Vt-V0)*(boost?2.6:2)+3);else acc=slow?-min(75,(V0-Vt)*5+2):-(V0-Vt)*.38;
+  acc-=GRAV*(tuck?1.9:1)*d[1]+hypot(...this.w)*V0*.035;
+  const leaf=T.leaves(...c);if(leaf){acc-=V0*.5;if((this.rustle-=dt)<0){this.rustle=.07;this.emit('rustle',clamp(V0/40))}}
+  V0=max(1,V0+acc*dt);const q=clamp(V0/8)**2;this.v=V.scale(d,V0);this.v[1]-=9.8*(1-q)*dt*(lift0?.2:.75);
+  this.speed=V0=hypot(...this.v);this.best=max(this.best,V0);
+  // 姿態
+  const lat=(this.w[1]*-1)*V0*flat;this.load=damp(this.load,1+hypot(...this.w)*V0/38,12,dt);
+  const b=clamp(Math.atan(lat/17),-1.42,1.42),b0=this.bank;this.bank=damp(this.bank,b,12,dt);this.roll=(this.bank-b0)/dt;
+  this.yaw+=wrap(atan2(-this.v[0],this.v[2])-this.yaw)*(1-Math.exp(-26*dt));
+  this.brake=damp(this.brake,slow?clamp((V0-Vt*.8)/12,.35,1):0,9,dt);
+  this.pitch=damp(this.pitch,Math.asin(clamp(d[1],-1,1))+.05+.42*this.brake+clamp(this.w[0]*cos(this.yaw)*-.0,-.1,.1)+(V0<9?.3:0),15,dt);
+  // 拍翅:加速時連續快拍,夠快以後拍幾下、收翅衝一段(麻雀本來就這樣飛)
+  this.rhythm+=dt;const cyc=boost?1.05:1.25,rest=this.rhythm%cyc>cyc*.66,want=!tuck&&!slow&&(V0<Vt*.8||!rest);
+  if(this.phase[0]>=0){const o=this.phase[0],n=o+dt/(a.beat*(boost||V0<12?.72:1));this.phase[0]=this.phase[1]=n>=1?(want?n%1:-1):n;if(o<.5&&n>=.5)this.emit('flap',boost?.9:.5)}else if(want)this.phase=[0,0];
+  const t=tuck?1:this.phase[0]>=0?0:slow?0:clamp((V0-16)/16)*.8;this.tuck[0]=this.tuck[1]=damp(this.tuck[0],t,13,dt);
+  this.gear=damp(this.gear,0,8,dt);
+  this.move(dt);if(!this.flying)return;
+  if(lift0){if(this.time>=this.profile.launch_duration*.8)this.set('Fly')}else this.set(slow?'Air_Brake':tuck?'Dive':this.phase[0]>=0?'Fly':'Glide');
+  this.sense(dt);
+  if(slow&&this.alt<.55&&V0<a.slow*1.3){const s=this.below();if(s){this.spot=s;this.approach=true;this.arriveT=0}}
+ }
+ // 附近有沒有東西:用來給貼地加速、風切聲和鏡頭晃動
+ sense(dt){
+  const c=this.middle,f=this.town.floor(this.x,this.z,this.y+.1);this.floorY=f.y;this.floorN=f.n;this.alt=max(0,this.y-f.y);this.water=f.water;
+  const R=1.7,h=this.town.contact(c[0],c[1],c[2],R),near=h?clamp(h[3]/(R-.25)):0,was=this.near;this.near=near;
+  this.prox=damp(this.prox,near>.12?1:0,near>.12?4:1.3,dt);
+  if(h&&near>.35&&was<=.35&&this.speed>17&&this.clock-this.whooshAt>.16){this.whooshAt=this.clock;const r=[-cos(this.yaw),0,-sin(this.yaw)];this.emit('whoosh',clamp(this.speed/55),-Math.sign(V.dot(h,r)))}
+ }
+ move(dt){
+  const T=this.town,a=this.a,n=Math.ceil(hypot(...this.v)*dt/.07)||1,h=dt/n;
+  for(let i=0;i<n;i++){
+   this.x+=this.v[0]*h;this.y+=this.v[1]*h;this.z+=this.v[2]*h;
+   for(let j=0;j<3;j++){
+    const m=T.contact(this.x,this.y+a.center,this.z,a.r);if(!m)break;
+    const N=m,e=m[4],cv=e?.car?[sin(e.car.a)*e.car.v,0,cos(e.car.a)*e.car.v]:[0,0,0];this.x+=N[0]*m[3];this.y+=N[1]*m[3];this.z+=N[2]*m[3];
+    const rv=V.sub(this.v,cv),vn=V.dot(rv,N);if(vn>=0)continue;const V1=hypot(...rv),s=-vn/V1;
+    if(!this.approach&&!e?.ped&&(-vn>19||s>.72&&-vn>8.5)){this.crash(N,-vn);return}
+    const keep=1-.22*s;this.v=V.add(V.scale(V.sub(rv,V.scale(N,vn*1.12)),keep),cv);
+    if(!this.approach&&-vn>2.2&&this.clock-(this.bumpAt??-1)>.12){this.bumpAt=this.clock;this.emit('bump',clamp(-vn/14,.15,1))}
+   }}
+ }
+ // ---- 降落:飛向選好的位置,煞車,伸腳 ----
+ arrive(dt,k){
+  const s=this.spot,a=this.a;if(k.w){this.approach=false;this.say('繼續飛',.7);return this.fly(dt,k)}
+  let sv=[0,0,0];if(s.car){this.carry(s);sv=[sin(s.car.a)*s.car.v,0,cos(s.car.a)*s.car.v]}
+  const dx=s.x-this.x,dz=s.z-this.z,h=hypot(dx,dz),to=[dx,s.y-this.y+min(.45,h*.2),dz],D=hypot(...to),V0=hypot(...this.v),rel=min(max(V0,7),sqrt(2*42*D)*.85+.3),des=V.add(V.scale(to,rel/(D||1)),sv);
+  const e=V.sub(des,this.v),l=hypot(...e)||1;this.v=V.add(this.v,V.scale(e,min(1,(D<5?230:150)*dt/l)));
+  this.arriveT+=dt;const V1=this.speed=hypot(...this.v),b0=this.bank;
+  if(h>.12)this.yaw+=clamp(wrap(atan2(-this.v[0],this.v[2])-this.yaw),-1,1)*(1-Math.exp(-14*dt));this.bank=damp(this.bank,0,8,dt);this.roll=(this.bank-b0)/dt;
+  const near=clamp(1-(D-.4)/3.2);this.brake=damp(this.brake,near,10,dt);this.gear=damp(this.gear,D<1.1?1:0,9,dt);this.pitch=damp(this.pitch,.75*near+(1-near)*Math.asin(clamp(this.v[1]/max(V1,1),-1,1)),12,dt);this.load=damp(this.load,1+near,8,dt);
+  if(this.phase[0]>=0){const o=this.phase[0],n=o+dt/(a.beat*.8);this.phase[0]=this.phase[1]=n>=1?(D<3||V1<10?n%1:-1):n;if(o<.5&&n>=.5)this.emit('flap',.6)}else if(D<3)this.phase=[0,0];
+  this.tuck[0]=this.tuck[1]=damp(this.tuck[0],0,12,dt);this.set(near>.05?'Air_Brake':'Glide');this.move(dt);if(!this.flying)return;this.sense(dt);
+  if(D<.055||h<.07&&this.y-s.y<.09)return this.touch();
+  if(this.arriveT>4||this.arriveT>1&&V1<.7&&D>.6){this.approach=false;this.say('那裡過不去，換個位置',1.4)}
+ }
+ touch(){
+  const s=this.spot;this.impact=hypot(...this.v);this.v=[0,0,0];this.x=s.x;this.y=this.floorY=s.y;this.z=s.z;this.alt=0;this.held=s.on?s:null;this.ride=s.car?{car:s.car,x:s.x,z:s.z}:null;
+  this.touchOn=s.name||s.on;this.approach=false;this.spot=null;this.phase=[-1,-1];this.speed=0;this.thud=false;this.set('Landing');this.floorN=s.n||[0,1,0];this.near=this.prox=0;this.best=0
+ }
+ landing(dt){
+  this.time+=dt*.7;const f=clamp(this.time/.75);this.bank=damp(this.bank,0,10,dt);this.pitch=damp(this.pitch,0,10,dt);this.gear=1-f;this.brake=damp(this.brake,0,8,dt);
+  if(!this.thud&&f>.3){this.thud=true;this.squatV+=3.2;this.emit('land',.35);this.say('停在'+this.touchOn,1.2)}
+  if(f>=1){this.tuck=[0,0];this.set('Idle')}
+ }
+ // ---- 撞上去:失控的身體自己翻滾、彈跳、滑行 ----
+ crash(n,hit){
+  this.q=this.attitude;const v=this.v,vn=V.dot(v,n),t=V.sub(v,V.scale(n,vn));this.v=V.add(V.scale(t,.55),V.scale(n,-vn*.3));
+  const s=V.scale(V.cross(n,t),2.2);this.spin=s.map((q,i)=>clamp(q+[3,1.5,-2][i],-24,24));this.rest=0;this.power=hit;this.approach=false;this.held=this.ride=this.spot=null;this.phase=[-1,-1];this.brake=this.gear=0;
+  this.crashes++;this.near=this.prox=0;this.set('Tumble');this.emit('crash',clamp(hit/32,.35,1));this.say(hit>25?'撞上去了！':'撞到了！',1)
+ }
+ tumble(dt,k){
+  const T=this.town,L=this.a.size,I=.021*L*L,n=max(1,Math.ceil(this.speed*dt/.05)),h=dt/n;let touch=0;const v=this.v,o=this.spin;let c=this.middle;
+  for(let z=0;z<n;z++){
+   v[1]-=10.5*h;const sp=hypot(...v),dr=Math.exp(-sp*.05*h);for(let i=0;i<3;i++){v[i]*=dr;o[i]*=Math.exp(-.8*h)}
+   c=V.add(c,V.scale(v,h));this.q=Q.spin(this.q,o,h);let deep=0,out=[0,1,0];
+   for(const[i,l]of POINTS.entries()){
+    const arm=V.scale(Q.turn(this.q,l),L),p=V.add(c,arm),soft=i===4||i>6,m=T.contact(p[0],p[1],p[2],i===9?.055:.014);if(!m)continue;const N=m,depth=m[3];touch++;if(!soft&&depth>deep){deep=depth;out=[m[0],m[1],m[2]]}
+    const vp=V.add(v,V.cross(o,arm)),vn=vp[0]*N[0]+vp[1]*N[1]+vp[2]*N[2];if(vn>=0)continue;
+    const rn=V.cross(arm,[N[0],N[1],N[2]]),bo=soft?0:-vn>.7?.4:0,jn=-(1+bo)*vn/(1+V.dot(rn,rn)/I)*(soft?.35:1),tan=[0,1,2].map(q=>vp[q]-vn*N[q]),tl=hypot(...tan),t=tl>1e-5?V.scale(tan,-1/tl):[0,0,0],rt=V.cross(arm,t),jt=min(.42*jn,tl/(1+V.dot(rt,rt)/I)),J=[0,1,2].map(q=>N[q]*jn+t[q]*jt),tq=V.cross(arm,J);
+    for(let q=0;q<3;q++){v[q]+=J[q];o[q]=clamp(o[q]+tq[q]/I,-30,30)}
+    if(-vn>1.6&&this.clock-(this.bumpAt??-1)>.1){this.bumpAt=this.clock;this.emit('crash',clamp(-vn/20,.12,.6))}
+   }
+   if(deep)c=V.add(c,V.scale(out,deep*.6))
+  }
+  if(touch){const g=Math.exp(-(this.speed<.8?6:2)*dt);for(let q=0;q<3;q++)o[q]*=g;v[0]*=Math.exp(-1.5*dt);v[2]*=Math.exp(-1.5*dt)}
+  [this.x,,this.z]=c;this.y=c[1]-this.a.center;this.speed=hypot(...v);const f=T.floor(this.x,this.z,c[1]);this.floorY=f.y;this.floorN=f.n;this.alt=max(0,this.y-f.y);
+  if(f.water&&this.alt<.06){this.v=[0,3.2,0];this.emit('splash',1);return this.recover('濕了！')}
+  if(!touch&&(this.time>.32&&this.alt>.5&&(k.w||k.jump)||this.time>.7&&this.alt>1.4))return this.recover('穩住了！');
+  if(touch&&this.speed<.35&&hypot(...o)<3)this.rest+=dt*(k.w||k.jump?2.5:1);else this.rest=max(0,this.rest-dt);
+  if(this.rest>.35||this.time>6){const e=Q.turn(this.q,[0,0,1]);if(hypot(e[0],e[2])>.2)this.yaw=atan2(-e[0],e[2]);this.from={q:this.q,y:c[1]};this.pitch=this.bank=this.roll=0;this.set('GetUp')}
+ }
+ recover(m){
+  const f=dirOf(this.aimYaw,.12),s=max(7,this.speed*.8);this.yaw=this.aimYaw;this.v=V.add(V.scale(f,s),[0,max(0,this.v[1]*.2),0]);this.aimPitch=clamp(this.aimPitch,-.15,.5);this.w=[0,0,0];this.bank=0;this.pitch=.1;this.phase=[0,0];this.set('Fly');this.say(m,.9);
+  if(this.town.ray(this.middle,f,4)){this.aimYaw+=Math.PI*.6;const g=dirOf(this.aimYaw,.12);this.yaw=this.aimYaw;this.v=V.scale(g,s)}
+ }
+ getUp(dt){
+  const u=clamp(this.time/.62),e=smooth(.05,.85,u),t=Q.axis(1,-this.yaw),a=this.from.q,s=a[0]*t[0]+a[1]*t[1]+a[2]*t[2]+a[3]*t[3]<0?-1:1;this.q=Q.norm(a.map((v,i)=>mix(v,t[i]*s,e)));this.speed=0;this.v=[0,0,0];
+  const f=this.town.floor(this.x,this.z,this.from.y+.05);this.floorY=f.y;this.floorN=f.n;if(f.car&&!this.ride)this.ride={car:f.car,x:this.x,z:this.z};
+  this.y=mix(this.from.y-this.a.center,f.y,e)+.16*this.a.size*sin(Math.PI*u);
+  if(u>=1){this.y=f.y;this.shake=.5;this.squatV+=3;this.emit('shake',.5);this.set('Idle')}
+ }
+}
+/* ============ 3. 聲音:全部即時合成,第一次按鍵或點擊後才開始;開麥時靜音 ============ */
+class Sound{
+ constructor(){this.on=true;this.ctx=null}
+ start(){
+  if(this.ctx||!this.on)return;const X=window.AudioContext||window.webkitAudioContext;if(!X)return;
+  try{const c=this.ctx=new X();this.out=c.createGain();this.out.gain.value=.55;this.out.connect(c.destination);
+   const n=c.sampleRate*2,b=this.noise=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);let s=7;for(let i=0;i<n;i++){s=Math.imul(s,1103515245)+12345>>>0;d[i]=(s>>>8)/8388608-1}
+   const layer=(type,f,q)=>{const s=c.createBufferSource(),e=c.createBiquadFilter(),g=c.createGain();s.buffer=b;s.loop=true;e.type=type;e.frequency.value=f;e.Q.value=q;g.gain.value=0;s.connect(e);e.connect(g);g.connect(this.out);s.start(0,Math.random());return{e,g}};
+   this.wind=layer('bandpass',400,.6);this.roar=layer('lowpass',160,.5);c.resume?.()
+  }catch{this.ctx=null}}
+ toggle(){this.on=!this.on;if(this.on)this.start();if(this.ctx)this.ctx[this.on?'resume':'suspend']().catch(()=>{});return this.on}
+ puff(freq,len,gain,q=.8,slide=.6,pan=0){
+  const c=this.ctx,t=c.currentTime,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this.noise;f.type='bandpass';f.Q.value=q;f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(max(40,freq*slide),t+len);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(max(.0002,gain),t+len*.25);g.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(f);f.connect(g);
+  if(pan&&c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=pan*.75;g.connect(p);p.connect(this.out)}else g.connect(this.out);s.start(t,this.seed=((this.seed||0)+.37)%1.5,len+.05)}
+ tone(freq,len,gain,type='sine',slide=1){const c=this.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*slide,t+len);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(this.out);o.start(t);o.stop(t+len+.03)}
+ event(n,p,side,b){
+  if(!this.ctx||!this.on||this.quiet)return;const low=1/sqrt(b.a.scale);
+  if(n==='flap')this.puff(640*low,.1,.14*p,.7,.45);
+  if(n==='leap')this.puff(420*low,.16,.24,.7,.5);
+  if(n==='step')this.puff(900,.04,.05);
+  if(n==='land'){this.puff(260*low,.12,.16,.9,.5);this.tone(120*low,.1,.12,'sine',.6)}
+  if(n==='crash'){this.puff(190*low,.22,.2+.45*p,.7,.4);this.tone(92*low,.18,.16+.3*p,'triangle',.5)}
+  if(n==='bump'){this.puff(1500,.14,.1+.16*p,.6,.5);this.tone(170*low,.07,.12*p+.03,'sine',.7)}
+  if(n==='rustle')this.puff(2600,.09,.1+.1*p,.5,.7);
+  if(n==='splash')this.puff(900,.4,.35,.5,.4);
+  if(n==='whoosh')this.puff(700+500*p,.3,.12+.34*p*p,.8,.35,side);
+  if(n==='boost')this.puff(240,.5,.3,.6,2.4);
+  if(n==='shake')for(let i=0;i<4;i++)setTimeout(()=>this.ctx&&this.on&&!this.quiet&&this.puff(1100,.05,.07),i*70)}
+ update(b,quiet,off){
+  this.quiet=quiet;if(!this.ctx||!this.on)return;const v=off||quiet?0:b.flying||b.state==='Tumble'?b.speed:0,t=this.ctx.currentTime;
+  this.wind.g.gain.setTargetAtTime(clamp((v-5)/50)**1.4*.42,t,.1);this.wind.e.frequency.setTargetAtTime(240+v*24,t,.1);this.roar.g.gain.setTargetAtTime(clamp((v-24)/36)**1.6*(.5+.35*b.near),t,.12);this.roar.e.frequency.setTargetAtTime(110+v*4,t,.1)}
+}
+
+/* ============ 4. 小碎片:羽毛、灰塵、葉子、水花、翼尖拖尾 ============ */
+class Fx{
+ constructor(town){this.town=town;this.bits=[];this.tr=[[],[]];this.N=620;this.g=new THREE.BufferGeometry();const f=(n,s)=>{const a=new THREE.BufferAttribute(new Float32Array(this.N*6*s),s);a.setUsage(THREE.DynamicDrawUsage);this.g.setAttribute(n,a);return a.array};
+  this.p=f('position',3);this.c=f('color',4);this.mesh=new THREE.Mesh(this.g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide}));this.mesh.frustumCulled=false;this.mesh.renderOrder=3}
+ r(a,b){return a+(b-a)*Math.random()}
+ burst(kind,p,n,power,base=[0,0,0],keep=.3){
+  const C={feather:[0x8a4a2a,0xb0683c,0xf1e2c4,0x6b3a24],dust:[0xcfc6b2,0xbdb5a4,0xe0d8c6],leaf:[0x7fb24a,0x9cc75c,0x5f9440,0xb5cf62],water:[0xdff3f7,0xbfe2ea,0xffffff]}[kind];
+  for(let i=0;i<n;i++){if(this.bits.length>260)this.bits.shift();const t=this.r(0,6.283),s=this.r(.3,1)*power,h=C[Math.random()*C.length|0];
+   this.bits.push({kind,p:[p[0]+cos(t)*.03,p[1]+this.r(-.02,.03),p[2]+sin(t)*.03],v:[base[0]*keep+cos(t)*s,base[1]*keep*.5+this.r(.3,1)*power*.9,base[2]*keep+sin(t)*s],s:kind==='feather'?this.r(.014,.024):kind==='leaf'?this.r(.02,.045):this.r(.012,.03),c:[(h>>16)/255,(h>>8&255)/255,(h&255)/255],life:kind==='feather'?this.r(2,4):kind==='leaf'?this.r(1,2.2):this.r(.3,.7),age:0,a:this.r(0,6.3),w:this.r(-6,6)})}}
+ event(n,p,b){const c=b.middle,foot=[b.x,b.floorY+.02,b.z];
+  if(n==='crash'){this.burst('feather',c,Math.round(4+p*12),1+p*2,b.v,.15);if(b.alt<.3)this.burst('dust',foot,8,1.4,b.v,.2)}
+  if(n==='bump'){this.burst('feather',c,1+Math.round(p*3),1,b.v,.3);this.burst('dust',c,4,1.2,b.v,.35)}
+  if(n==='rustle')this.burst('leaf',c,2+Math.round(p*4),1.6,b.v,.35);
+  if(n==='land'||n==='leap')this.burst('dust',foot,5,.5);if(n==='shake')this.burst('feather',c,2,.6);if(n==='splash')this.burst('water',foot,26,3)}
+ step(dt,b){
+  // 貼地高速飛過會捲起灰塵,貼水面會拖出水花
+  if(b.air&&b.speed>18&&b.alt<1.3&&(this.wake=(this.wake||0)+dt*b.speed*(1.4-b.alt)*.8)>1){this.wake=0;const f=V.scale(b.v,-.012);this.burst(b.water?'water':Math.random()<.2?'leaf':'dust',[b.x+f[0],b.floorY+.03,b.z+f[2]],b.water?4:2,b.water?2.2:1.2,b.v,.22)}
+  for(const e of this.bits){e.age+=dt;const k=Math.exp(-(e.kind==='feather'?4.5:e.kind==='water'?1.4:e.kind==='leaf'?2.6:3.4)*dt);for(let i=0;i<3;i++)e.v[i]*=k;e.v[1]-=(e.kind==='feather'?1.6:e.kind==='water'?9:e.kind==='leaf'?3:.6)*dt;for(let i=0;i<3;i++)e.p[i]+=e.v[i]*dt;e.a+=e.w*dt;const g=this.town.ground(e.p[0])+.03;if(e.p[1]<g&&e.v[1]<0){e.p[1]=g;e.v=[0,0,0];e.w=0}}
+  this.bits=this.bits.filter(e=>e.age<e.life)}
+ tips(b,pts,dt){const on=b.air?clamp(clamp((b.speed-26)/40)*.22+(b.load-2.4)*.35):0;this.tr.forEach((t,i)=>{for(const p of t)p.age+=dt;while(t.length&&t[0].age>.2)t.shift();t.push({p:pts[i],age:0,on})})}
+ vert(p,c,a){const i=this.n++;this.p.set(p,i*3);this.c.set(c,i*4);this.c[i*4+3]=a}
+ quad(a,b,c,d,col,x=1,y=1){if(this.n+6>this.N*6)return;this.vert(a,col,x);this.vert(b,col,x);this.vert(c,col,y);this.vert(a,col,x);this.vert(c,col,y);this.vert(d,col,y)}
+ draw(cam){
+  this.n=0;const m=cam.matrixWorld.elements,R=[m[0],m[1],m[2]],P=[m[4],m[5],m[6]];
+  for(const e of this.bits){const f=clamp((e.life-e.age)*3),s=e.s*(e.kind==='dust'?1+e.age*3:1),c=cos(e.a)*s,q=sin(e.a)*s,u=V.add(V.scale(R,c),V.scale(P,q)),w=V.scale(V.add(V.scale(R,-q),V.scale(P,c)),e.kind==='feather'?.35:e.kind==='leaf'?.55:1);this.quad(V.sub(e.p,u),V.add(e.p,w),V.add(e.p,u),V.sub(e.p,w),e.c,f*(e.kind==='dust'?.55:.95),f*(e.kind==='dust'?.55:.95))}
+  for(const t of this.tr)for(let i=1;i<t.length;i++){const a=t[i-1],b=t[i],x=min(a.on,b.on);if(x<.03)continue;const d=V.sub(b.p,a.p),n=V.scale(V.norm(V.cross(d,V.sub([m[12],m[13],m[14]],b.p))),.005),q=e=>x*.55*(1-e.age/.2);this.quad(V.add(a.p,n),V.sub(a.p,n),V.sub(b.p,n),V.add(b.p,n),[1,1,1],q(a),q(b))}
+  this.g.setDrawRange(0,this.n);this.g.attributes.position.needsUpdate=this.g.attributes.color.needsUpdate=true}
+}
+
+/* ============ 5. 接到小鎮:畫面、鏡頭、操作、儀表 ============ */
+window.BirdGame=function(E){
+ const {scene,cam,gl,S,view,el}=E,D=window.BIRD_DATA,$=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const rig=new Rig(fromBase64(D.glb),D.skeleton),town=new Town(S,E.soup);
+ // 起點:榕樹街的電線上,正對著長長的街道
+ const spot=S.perches.filter(p=>p.on==='電線'&&abs(abs(p.x-S.VX[3])-S.half(3)-.8)<1.2&&p.z>-122&&p.z<-104&&p.y>8.2).sort((a,b)=>abs(a.x-S.VX[3])-abs(b.x-S.VX[3])||a.z-b.z)[0]||S.perches.find(p=>p.on==='電線');
+ const home={x:spot.x,y:spot.y,z:spot.z,yaw:0,held:spot},bird=new Bird(D.profiles,town,home),fx=new Fx(town),sound=new Sound();
+ const note=m=>bird.say(m,3),mouth=new Mouth(note);
+ // 鳥的模型:骨架動作在 CPU 算,頂點在 GPU 變形
+ const uni={value:rig.joints},g=new THREE.BufferGeometry(),ib=new THREE.InterleavedBuffer(rig.geo.vertices,17),at=(n,s,o)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(ib,s,o));
+ at('position',3,0);at('normal',3,3);at('color',3,6);at('jn',4,9);at('wt',4,13);g.setIndex(new THREE.BufferAttribute(rig.geo.indices,1));
+ const skin='mat4 rg=bones[int(jn.x)]*wt.x+bones[int(jn.y)]*wt.y+bones[int(jn.z)]*wt.z+bones[int(jn.w)]*wt.w;',head='attribute vec4 jn,wt;uniform mat4 bones[19];\n';
+ const mat=new THREE.MeshLambertMaterial({vertexColors:true}),dep=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+ mat.onBeforeCompile=o=>{o.uniforms.bones=uni;o.vertexShader=head+o.vertexShader.replace('#include <beginnormal_vertex>',skin+'vec3 objectNormal=mat3(rg)*normal;').replace('#include <begin_vertex>','vec3 transformed=(rg*vec4(position,1.)).xyz;');o.fragmentShader=o.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=1.18;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*.17;')};
+ dep.onBeforeCompile=o=>{o.uniforms.bones=uni;o.vertexShader=head+o.vertexShader.replace('#include <begin_vertex>',skin+'vec3 transformed=(rg*vec4(position,1.)).xyz;')};
+ const body=new THREE.Mesh(g,mat);body.customDepthMaterial=dep;body.castShadow=true;body.frustumCulled=false;body.matrixAutoUpdate=false;
+ const blob=new THREE.Mesh(new THREE.CircleGeometry(1,20).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x10151a,transparent:true,opacity:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+ // 風絲:固定在世界裡,飛得越快拖得越長
+ const LN=170,lp=new Float32Array(LN*6),seeds=Array.from({length:LN},()=>[Math.random()*30,Math.random()*15,Math.random()*30]),lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(lp,3).setUsage(THREE.DynamicDrawUsage));
+ const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,fog:false}));lines.frustumCulled=false;lines.renderOrder=2;
+ const group=new THREE.Group();group.add(body,blob,lines,fx.mesh);group.visible=false;scene.add(group);
+ // 邊緣放射模糊:只在高速時抓一次畫面,中央(鳥)保持清楚
+ let shot=null;const bs=new THREE.Scene,bc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),bm=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,uniforms:{t:{value:null},k:{value:0},o:{value:new THREE.Vector2(.5,.5)}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'varying vec2 u;uniform sampler2D t;uniform float k;uniform vec2 o;void main(){vec2 d=u-o;float r=length(d*vec2(1.25,1.)),w=smoothstep(.2,.72,r);if(w<.01)discard;vec3 c=vec3(0.);float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)/16.;for(int i=0;i<16;i++)c+=texture2D(t,u-d*k*w*(float(i)/16.+n*.8)).rgb;gl_FragColor=vec4(c/16.,w);}'});
+ bs.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),bm));
+
+ /* ---- 操作 ---- */
+ const keys={},M1=new Set();let active=false,running=false,free=false,zoom=1,mx=0,my=0,target=null,scan=0,wasBoost=false,quiet=false;
+ const MAP={KeyW:'w',ArrowUp:'up',KeyS:'s',ArrowDown:'down',KeyA:'a',KeyD:'d',ArrowLeft:'a',ArrowRight:'d',ShiftLeft:'shift',ShiftRight:'shift',Space:'jump',KeyM:'m'};
+ const clear=()=>{for(const k in keys)delete keys[k];M1.clear();mx=my=0};
+ const lock=()=>{try{const p=el.requestPointerLock?.();p?.catch?.(()=>loose());if(!el.requestPointerLock)loose()}catch{loose()}};
+ const loose=()=>{if(document.pointerLockElement!==el)free=true};
+ document.addEventListener('pointerlockerror',loose);
+ function resume(){running=true;$('go').hidden=true;$('fly').hidden=false;sound.start();el.focus?.()}
+ function start(){if(!free)lock();const first=!start.done;start.done=true;resume();if(first&&bird.state==='Idle')bird.action()}
+ function pause(){if(!running)return;running=false;clear();$('go').hidden=false;$('goT').textContent='暫停中';$('goB').textContent='點一下繼續';mouth.stop();document.exitPointerLock?.()}
+ document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===el)free=false;else if(active&&running&&!free)pause()});
+ $('go').addEventListener('click',e=>{if(e.target.closest('#goM'))return;start()});
+ $('goM').onclick=()=>E.setMode('map');
+ addEventListener('keydown',e=>{
+  if(!active||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='Tab'){e.preventDefault();if(!e.repeat)E.setMode('map');return}
+  if(!running){if((e.code==='Space'||e.code==='Enter')&&!e.repeat){e.preventDefault();start()}return}
+  if(e.code==='Escape'||e.code==='KeyH'){pause();return}
+  const k=MAP[e.code];if(k){e.preventDefault();keys[k]=1}if(e.repeat)return;sound.start();
+  if(e.code==='Space')bird.action(bird.air?target:null);
+  else if(e.code==='KeyE'){if(bird.state==='Idle')bird.set('Peck')}
+  else if(e.code==='KeyT'){bird.reset();fx.bits.length=0;snap()}
+  else if(e.code==='KeyN')bird.say(sound.toggle()?'聲音開啟':'聲音關閉',.9);
+  else if(e.code==='KeyR')mouth.toggle();
+  else if(/^Digit[123]$/.test(e.code))bird.select(+e.code.slice(-1)-1)});
+ addEventListener('keyup',e=>{const k=MAP[e.code];if(k)delete keys[k]});
+ addEventListener('blur',()=>{if(active)pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)pause()});
+ el.addEventListener('mousedown',e=>{if(active&&running){M1.add(e.button);if(!free&&document.pointerLockElement!==el)lock();if(bird.ground&&e.button===0)bird.action()}});
+ addEventListener('mouseup',e=>M1.delete(e.button));
+ addEventListener('mousemove',e=>{if(!active||!running)return;
+  if(document.pointerLockElement===el){bird.aimYaw+=clamp(e.movementX,-160,160)*.0021;bird.aimPitch=clamp(bird.aimPitch-clamp(e.movementY,-160,160)*.0019,-1.35,1.25)}
+  else{mx=clamp(e.clientX/innerWidth*2-1,-1,1);my=clamp(e.clientY/innerHeight*2-1,-1,1)}});
+ el.addEventListener('wheel',e=>{if(active){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0009),.55,2.6)}},{passive:false});
+
+ /* ---- 鏡頭 ---- */
+ const K={yaw:0,pit:0,dist:1.3,fov:60,lean:0,acc:0,v:0,open:9,kick:0,t:0,f:null,fly:0};
+ function snap(){K.yaw=bird.aimYaw;K.pit=bird.aimPitch;K.f=null;K.open=9}
+ function camera(dt){
+  const b=bird,sp=b.speed,fast=smooth(12,58,sp),air=b.flying||b.state==='Tumble';K.t+=dt;
+  K.yaw+=wrap(b.aimYaw-K.yaw)*(1-Math.exp(-20*dt));K.pit=damp(K.pit,b.aimPitch,20,dt);
+  if(dt>0)K.acc=damp(K.acc,(sp-K.v)/dt,6,dt);K.v=sp;
+  const s=.6+.4*b.a.scale;K.dist=damp(K.dist,(air?1.5+.0045*sp+clamp(K.acc*.011,-.2,.45):1.05)*s,air?3.2:2.6,dt);
+  const c=b.middle;if(!K.f||hypot(...V.sub(c,K.f))>4)K.f=[...c];const ff=b.flying?1:0;K.f=K.f.map((v,i)=>damp(v+b.v[i]*dt*ff,c[i],b.flying?16:11,dt));
+  const d=dirOf(K.yaw,K.pit),rt=[-cos(K.yaw),0,-sin(K.yaw)],up=V.cross(rt,d),dist=K.dist*zoom;
+  let off=V.add(V.scale(d,-dist),V.scale(up,dist*.17)),L=hypot(...off),u=V.scale(off,1/L);
+  const h=town.ray(K.f,u,L+.12,false),seen=h?max(.16,h.t-.1):L;K.open=seen<K.open?damp(K.open,seen,30,dt):damp(K.open,seen,3.5,dt);if(!h&&K.open>L*.97)K.open=L;off=V.scale(u,min(L,K.open));
+  K.kick=damp(K.kick,0,5,dt);const j=calm?0:(smooth(40,72,sp)*.005+b.near*smooth(24,50,sp)*.0035)*dist+K.kick*.09,n=(a,q)=>sin(K.t*a+q)*sin(K.t*a*.37+q*2);
+  const eye=V.add(K.f,off);eye[0]+=j*n(33,1);eye[1]+=j*n(39,2);eye[2]+=j*n(29,3);for(let i=0;i<3;i++){const q=town.contact(...eye,.2,false);if(!q||q[4]&&sp>12)break;for(let a=0;a<3;a++)eye[a]+=q[a]*q[3]}const fl=town.floor(eye[0],eye[2],eye[1]+.05);eye[1]=max(eye[1],fl.y+.09);
+  K.lean=damp(K.lean,b.air&&!calm?b.bank*.3:0,5,dt);K.fov=damp(K.fov,60+(calm?8:29)*fast+(air?4:0),4.5,dt);
+  cam.position.set(...eye);cam.up.set(0,1,0);cam.lookAt(eye[0]+d[0],eye[1]+d[1],eye[2]+d[2]);cam.rotateZ(-K.lean);
+  const nr=air?.09:.05;if(abs(cam.fov-K.fov)>.02||abs(cam.near-nr)>.01){cam.fov=K.fov;cam.near=nr;cam.updateProjectionMatrix()}
+  view.x=b.x+d[0]*26;view.z=b.z+d[2]*26;view.dist=40;return 66
+ }
+
+ /* ---- 每一格 ---- */
+ const m4=new THREE.Matrix4(),v3=new THREE.Vector3();
+ function pick(){ // 準星附近可以停的地方
+  const d=dirOf(bird.aimYaw,bird.aimPitch),o=[cam.position.x,cam.position.y,cam.position.z],c=bird.middle;let best=null,sc=.3;
+  for(const r of[6,16])for(const p of S.nearPerches(c[0]+d[0]*r,c[1]+d[1]*r,c[2]+d[2]*r,r*.62)){if(p===bird.held)continue;const q=V.sub([p.x,p.y,p.z],o),l=hypot(...q),t=V.dot(q,d)/l;if(t<.8)continue;const s=Math.acos(min(1,t))+l*.004+(p.open?0:.05);if(s<sc){sc=s;best=p}}
+  const h=town.ray(o,d,38,false);if(sc>.09&&h&&h.n[1]>.74&&h.p[1]>-1){const f=town.floor(h.p[0],h.p[2],h.p[1]+.05);return bird.surface(h.p[0],f.y,h.p[2],f.car)}return best
+ }
+ function update(dt){
+  if(!active)return;
+  if(running){
+   if(free&&document.pointerLockElement!==el){const q=v=>Math.sign(v)*max(0,abs(v)-.06)**1.5;bird.aimYaw+=q(mx)*3.1*dt;bird.aimPitch=clamp(damp(bird.aimPitch,-my*1.15,5,dt),-1.35,1.25)}
+   const k={...keys};if(M1.has(0)&&!bird.ground)k.w=1;if(M1.has(2))k.s=1;
+   if(k.w&&!wasBoost&&bird.air&&!bird.approach)sound.event('boost',1,0,bird);wasBoost=!!k.w;
+   const n=max(1,Math.ceil(dt*120-1e-6));for(let i=0;i<n;i++)bird.tick(dt/n,k);
+   for(const[a,p,s]of bird.events){fx.event(a,p,bird);sound.event(a,p,s,bird);if(a==='crash'||a==='bump'&&p>.4)K.kick=max(K.kick,p)}bird.events.length=0;fx.step(dt,bird);
+   if((scan-=dt)<0){scan=.12;target=bird.air&&!bird.approach&&bird.speed<34?pick():null}
+  }
+  sound.update(bird,mouth.state==='on',!running);
+  rig.update(bird,running?dt:0,mouth.sample(dt,keys.m));
+  const b=bird,a=b.a,ce=a.center,shake=b.shake>0?sin(b.shake*52)*.2*clamp(b.shake*3):0,N=b.floorN,tilt=b.ground||b.state==='LaunchReady'?M.mul(M.rot(0,atan2(N[2],N[1])),M.rot(2,-atan2(N[0],N[1]))):M.from();
+  const turn=b.limp?M.from(undefined,b.q):M.mul(tilt,M.mul(M.rot(1,-b.yaw),M.mul(M.rot(2,b.bank+shake),M.rot(0,-b.pitch*.9)))),abt=b.ground?[0,0,0]:[0,ce,0];
+  const mm=M.mul(M.mul(M.from(V.add([b.x,b.y-b.squat*.02,b.z],abt)),turn),M.from(V.scale(abt,-1),undefined,[a.size,a.size,a.size]));body.matrix.fromArray(mm);body.matrixWorldNeedsUpdate=true;
+  fx.tips(b,['left','right'].map(k=>M.point(M.mul(mm,rig.world[rig.id[rig.map[k][2]]]),[0,.17,0]).slice(0,3)),dt);
+  const f=b.held?town.floor(b.x,b.z,b.y-.2):{y:b.floorY},h=b.y-f.y;blob.visible=h<7;blob.position.set(b.x,f.y+.012,b.z);const w=a.size*(.34+min(.5,h*.12));blob.scale.set(w,1,w);blob.material.opacity=.4*clamp(1-h/7)
+ }
+ function wind(dt){ // 畫面定案後再擺風絲和碎片
+  const s=bird.air?bird.speed:0,k=calm?0:clamp((s-20)/34);lines.visible=k>.01&&E.level()<4;
+  if(lines.visible){const p=cam.position,L=.012+.014*k,w=[30,15,30],q=[p.x,p.y,p.z];for(let i=0;i<LN;i++){for(let j=0;j<3;j++){const b=q[j]-w[j]/2,x=b+(((seeds[i][j]-b)%w[j])+w[j])%w[j];lp[i*6+j]=x;lp[i*6+3+j]=x-bird.v[j]*L}}lg.attributes.position.needsUpdate=true;lines.material.opacity=.42*k}
+  fx.draw(cam)
+ }
+ function post(){
+  if(calm||!active||E.level()>1)return;const k=smooth(27,62,bird.air?bird.speed:0);if(k<.03)return;
+  const c=gl.domElement,w=c.width,h=c.height;if(!shot||shot.image.width!==w||shot.image.height!==h){shot?.dispose();shot=new THREE.DataTexture(null,w,h,THREE.RGBFormat);shot.minFilter=shot.magFilter=THREE.LinearFilter;shot.generateMipmaps=false;bm.uniforms.t.value=shot}
+  gl.copyFramebufferToTexture(new THREE.Vector2(0,0),shot);bm.uniforms.k.value=.17*k;const a=gl.autoClear;gl.autoClear=false;gl.render(bs,bc);gl.autoClear=a
+ }
+ let ht=0;const put=(i,t)=>{const e=$(i);if(e.textContent!==t)e.textContent=t};
+ function hud(dt){
+  const b=bird,air=b.flying||b.state==='Tumble';put('kmh',String(Math.round(b.speed*3.6)));put('alt',(air?b.alt:0)<10?(air?b.alt:0).toFixed(1):String(Math.round(b.alt)));$('kbar').style.transform=`scaleX(${clamp(b.speed/70).toFixed(3)})`;
+  $('say').hidden=!(b.ttl>0&&b.notice);if(b.ttl>0)put('say',b.notice);
+  let t='';if(b.ground)t='Space 起飛　WASD 跳動　E 啄';else if(b.state==='LaunchReady')t='蹲低、拍翼…';else if(b.limp)t='W 穩住';else if(b.approach)t='W 取消降落';else if(b.air&&(ht+=dt)<16)t='W 加速　S 急轉減速　Shift 俯衝　Space 降落';put('tip',t);
+  put('mic',mouth.state==='on'?'麥克風開':'');const m=$('mark'),s=b.approach?b.spot:target;
+  if(s&&running){v3.set(s.x,s.y+.03,s.z).project(cam);const on=v3.z<1&&abs(v3.x)<1&&abs(v3.y)<1;m.hidden=!on;if(on){m.style.transform=`translate(${((v3.x+1)/2*innerWidth).toFixed(1)}px,${((1-v3.y)/2*innerHeight).toFixed(1)}px)`;put('markT',b.approach?'':(s.name||s.on))}}else m.hidden=true
+ }
+ function enter(){active=true;group.visible=true;document.body.classList.add('bird');clear();if(!running){$('go').hidden=false;$('fly').hidden=true}snap();el.style.cursor='none'}
+ function leave(){active=false;running=false;group.visible=false;document.body.classList.remove('bird');$('go').hidden=true;$('fly').hidden=true;$('mark').hidden=true;clear();mouth.stop();sound.update(bird,true,true);document.exitPointerLock?.();el.style.cursor='';if(start.done){$('goT').textContent='暫停中';$('goB').textContent='點一下繼續'}cam.fov=46;cam.updateProjectionMatrix();view.G.x=bird.x;view.G.z=bird.z}
+ return{bird,town,rig,fx,sound,mouth,enter,leave,update,camera,wind,post,hud,start,pause,keys,K,snap,get active(){return active},get running(){return running},set running(v){running=v}}
+};
+})();
