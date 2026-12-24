@@ -40,9 +40,14 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 body.bird #top,body.bird #bar,body.bird #who,body.bird #msg{display:none}
 #fly{position:fixed;inset:0;pointer-events:none;font-weight:700}#fly[hidden],#go[hidden],#mark[hidden],#say[hidden]{display:none}
 #meter{right:20px;bottom:20px;padding:13px 18px 14px;width:206px;white-space:nowrap}
-#meter b{font-size:50px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}#meter small{font-size:14px;color:var(--soft);margin-left:5px}
-#meter div{height:5px;margin:8px 0 7px;background:#ffffff38;border-radius:3px;overflow:hidden}#meter i{display:block;height:100%;background:#fff;transform-origin:left;transform:scaleX(0)}
+#meter b.v{font-size:50px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}#meter small{font-size:14px;color:var(--soft);margin-left:5px}
+#meter div.bar{height:5px;margin:8px 0 7px;background:#ffffff38;border-radius:3px;overflow:hidden}#meter i{display:block;height:100%;background:#fff;transform-origin:left;transform:scaleX(0)}
 #meter span{font-size:14px;color:var(--soft);font-weight:500;font-variant-numeric:tabular-nums}
+#meter .hp{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--soft)}#meter .hp b{font-size:18px;color:#fff}#meter div.bar{margin:4px 0 10px;height:9px}
+#red{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#e2412e00 45%,#e2412eb0)}
+body.gone #c{filter:grayscale(.85) brightness(.72);transition:filter .8s}body.gone #meter{opacity:.5}
+#dead{position:fixed;left:0;right:0;top:15%;text-align:center;pointer-events:none;text-shadow:0 2px 14px #000a}#dead[hidden]{display:none}#dead h2{margin:0;font-size:46px;font-weight:900;letter-spacing:.12em}#dead p{margin:8px 0 0;font-size:18px;font-weight:700}
+#goS{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;margin:0 0 14px;font-weight:700;cursor:default}#goS input{accent-color:#fff;width:100%;height:30px}#goS span{color:var(--soft);font-variant-numeric:tabular-nums;min-width:112px;text-align:right}
 #tip,#say{position:fixed;left:0;right:0;text-align:center;text-shadow:0 1px 5px #000b,0 0 2px #0008;padding:0 210px}
 #tip{bottom:28px;font-size:15px}#say{bottom:62px;font-size:21px}
 #mark{position:fixed;left:0;top:0;pointer-events:none}#mark::before{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0006,inset 0 0 0 1px #0006}#mark span{position:absolute;left:20px;top:-12px;white-space:nowrap;font-size:14px;font-weight:700;text-shadow:0 1px 4px #000c}
@@ -57,8 +62,8 @@ body.bird #top,body.bird #bar,body.bird #who,body.bird #msg{display:none}
 <p id="msg"></p>
 <section class="plate" id="who" hidden><div><b id="wn"></b><span id="wd"></span></div><button id="wx">放開</button></section>
 <nav class="plate" id="bar"><button id="bBird" aria-pressed="false">當鳥</button><button id="bMap" aria-pressed="true">俯瞰</button><button id="bFol" aria-pressed="false">跟隨</button><button id="bFly" aria-pressed="false">巡覽</button><i></i><button id="bPause" aria-pressed="false">暫停</button><button id="bSpd" aria-label="模擬速度">1×</button></nav>
-<div id="fly" hidden><p id="say" hidden></p><p id="tip"></p><div id="mark" hidden><span id="markT"></span></div><div class="plate" id="meter"><b id="kmh">0</b><small>公里／時</small><div><i id="kbar"></i></div><span>離地 <span id="alt">0.0</span> 公尺　<span id="mic"></span></span></div></div>
-<section id="go" hidden><div class="plate"><h2 id="goT">禾雀鎮</h2><dl><dt>滑鼠</dt><dd>控制方向</dd><dt>W</dt><dd>加速，滑鼠左鍵也可以</dd><dt>S</dt><dd>減速，轉彎更急</dd><dt>A　D</dt><dd>大角度轉彎</dd><dt>Shift</dt><dd>收翅俯衝</dd><dt>Space</dt><dd>起飛，飛行時降落在圓圈標示處</dd><dt>其他</dt><dd>滾輪調鏡頭遠近、T 回起點、N 聲音、1 2 3 換體型、R 用麥克風控制鳥喙</dd></dl><button id="goB">點一下開始飛</button><button id="goM">看小鎮地圖（Tab）</button></div></section>
+<div id="fly" hidden><p id="say" hidden></p><p id="tip"></p><div id="mark" hidden><span id="markT"></span></div><div id="red"></div><div id="dead" hidden><h2>麻雀死了</h2><p id="deadT"></p><p>按 Space 重生</p></div><div class="plate" id="meter"><div class="hp"><span>血量</span><b id="hp">100</b></div><div class="bar"><i id="hbar"></i></div><b id="kmh" class="v">0</b><small>公里／時</small><div class="bar"><i id="kbar"></i></div><span>離地 <span id="alt">0.0</span> 公尺　<span id="mic"></span></span></div></div>
+<section id="go" hidden><div class="plate"><h2 id="goT">禾雀鎮</h2><dl><dt>滑鼠</dt><dd>控制方向</dd><dt>W</dt><dd>往前加速，放開就慢慢停在空中</dd><dt>S</dt><dd>煞車，停住後往後退</dd><dt>A　D</dt><dd>大角度轉彎</dd><dt>Shift</dt><dd>收翅俯衝</dd><dt>Space</dt><dd>起飛，飛行時降落在圓圈標示處</dd><dt>其他</dt><dd>滾輪調鏡頭遠近、T 回起點、N 聲音、1 2 3 換體型、R 用麥克風控制鳥喙</dd></dl><label id="goS">最高速<input id="pace" type="range" min="0.5" max="1.8" step="0.05" value="1"><span id="paceT"></span></label><button id="goB">點一下開始飛</button><button id="goM">看小鎮地圖（Tab）</button></div></section>
 <div id="load">正在蓋城鎮…</div>
 
 <!--
@@ -549,7 +554,7 @@ const glow=(m,k)=>{m.emissive=C(0xffffff);m.emissiveIntensity=0;night.push([m,k]
 const MAT={plain:lam(),road:lam({map:noise(.10,1600)}),pave:lam({map:pave}),mark:lam({polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),
   f0:glow(lam({map:facade(0),emissiveMap:facade(0,1)}),.95),f1:glow(lam({map:facade(1),emissiveMap:facade(1,1)}),.95),f2:glow(lam({map:facade(2),emissiveMap:facade(2,1)}),.4),
   shop:glow(lam({map:shopT(0),emissiveMap:shopT(1)}),.85),sign:glow(lam({map:signTex,emissiveMap:signTex}),.75)};
-const CH=new Map,at=(m,x,z)=>{const k=m+'|'+Math.floor((x+208)/140)+'|'+Math.floor((z+160)/160);let g=CH.get(k);if(!g)CH.set(k,g=new Geo);return g};
+const SOUP=[],CH=new Map,at=(m,x,z)=>{const k=m+'|'+Math.floor((x+208)/140)+'|'+Math.floor((z+160)/160);let g=CH.get(k);if(!g)CH.set(k,g=new Geo);return g};
 const WH=C(0xffffff);
 
 /* ---- 地面、道路 ---- */
@@ -644,7 +649,7 @@ for(const b of S.blds){const{w,d}=b,col=WALL[b.r*10|0],H=b.h,L=fr(b),g=at('plain
 const ell=(x,z,a,b,n=36)=>Array.from({length:n},(_,i)=>[x+Math.cos(i/n*6.2832)*a,z+Math.sin(i/n*6.2832)*b]);
 const strip=(m,p,w,y,c,closed)=>{for(let i=0;i<p.length-(closed?0:1);i++){const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),nx=-dz/l*w/2,nz=dx/l*w/2;at(m,a[0],a[1]).quad([a[0]+nx,y,a[1]+nz],[b[0]+nx,y,b[1]+nz],[b[0]-nx,y,b[1]-nz],[a[0]-nx,y,a[1]-nz],c,[0,0,l/4,w/4]);at(m,a[0],a[1]).poly(ell(a[0],a[1],w/2,w/2,8),y,c)}};
 const board=(x,z,f,i)=>{const g=at('plain',x,z),m=at('sign',x,z),d=D[f],q=R[f];for(const k of[-1.9,1.9])g.cyl(x+q.x*k,.18,z+q.z*k,.1,.1,2.9,6,C(0x6b4a30));for(const t of[1,-1]){const P=(k,y)=>[x+q.x*k*t+d.x*.05*t,y,z+q.z*k*t+d.z*.05*t];m.quad(P(2.1,1.9),P(-2.1,1.9),P(-2.1,2.75),P(2.1,2.75),WH,slot(i))}};
-const pondAt=(o,y,rim)=>{at('plain',o.x,o.z).poly(ell(o.x,o.z,o.a+.7,o.b+.7),y-.02,rim);const p=new THREE.Mesh(new THREE.CircleGeometry(1,40),water);p.rotation.x=-Math.PI/2;p.scale.set(o.a,o.b,1);p.position.set(o.x,y+.02,o.z);p.receiveShadow=true;scene.add(p)};
+const pondAt=(o,y,rim)=>{at('plain',o.x,o.z).poly(ell(o.x,o.z,o.a+.7,o.b+.7),y-.02,rim);const p=new THREE.Mesh(new THREE.CircleGeometry(1,40),water);p.rotation.x=-Math.PI/2;p.scale.set(o.a,o.b,1);p.position.set(o.x,y+.02,o.z);p.receiveShadow=true;scene.add(p);const q={p:[o.x,y+.02,o.z],i:[],water:1};for(let i=0;i<40;i++){const t=i/40*6.2832;q.p.push(o.x+Math.cos(t)*o.a,y+.02,o.z+Math.sin(t)*o.b);q.i.push(0,(i+1)%40+1,i+1)}SOUP.push(q)};
 const WOOD=C(0x9b7650);
 for(const a of S.areas){const f=(m,c,y=.2)=>flat(m,a.x0,a.z0,a.x1,a.z1,y,c),g=at('plain',(a.x0+a.x1)/2,(a.z0+a.z1)/2);
   if(a.t==='yard')f('road',pick([C(0xa9a79c),C(0x8fa668),C(0xb3ab98)]));
@@ -684,7 +689,7 @@ const g=new Geo,n=80,H=[];for(let i=0;i<n;i++){const a=i/n*6.2832,b=Math.sin(a*3
 const RR=[580,690,850,1060],p=(i,k)=>{const a=(i%n)/n*6.2832,r=RR[k];return[MID.x+Math.cos(a)*r,H[i%n][k]*1.2-.3,MID.z+Math.sin(a)*r]};for(let i=0;i<n;i++)for(let k=0;k<3;k++)g.quad(p(i+1,k),p(i+1,k+1),p(i,k+1),p(i,k),mix(0x5f8a4a,0x4a7a58,rnd()).offsetHSL(0,0,rr(-.03,.03)));
 const m=new THREE.Mesh(g.build(),MAT.plain);scene.add(m)}
 
-const SOUP=[];for(const[k,g]of CH){const n=k.split('|')[0],m=new THREE.Mesh(g.build(),MAT[n]);if(n!=='mark')SOUP.push({p:g.p,i:g.i});m.receiveShadow=true;m.castShadow=!['mark','road','pave'].includes(n);m.matrixAutoUpdate=false;scene.add(m)}
+for(const[k,g]of CH){const n=k.split('|')[0],m=new THREE.Mesh(g.build(),MAT[n]);if(n!=='mark')SOUP.push({p:g.p,i:g.i});m.receiveShadow=true;m.castShadow=!['mark','road','pave'].includes(n);m.matrixAutoUpdate=false;scene.add(m)}
 CH.clear();
 // 電線:遠看是線,走近換成有粗細的電纜(鳥腳踩的高度就是電纜上緣)
 const cables=[];
