@@ -1,24 +1,43 @@
-import pathlib
-ROOT=pathlib.Path(__file__).resolve().parent.parent
+"""網頁測試:在瀏覽器裡實際開啟、按每個按鈕,並用射線檢查每個停棲點真的踩在樹枝或電線上。需要 playwright。"""
+import json, pathlib
 from playwright.sync_api import sync_playwright
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+
+def page(b, err, manual=False):
+    pg = b.new_page(viewport={'width': 1280, 'height': 720})
+    pg.on('pageerror', lambda e: err.append(str(e)))
+    pg.route('**/three.min.js', lambda r: r.fulfill(path=str(ROOT / 'vendor/three.min.js'), content_type='text/javascript'))
+    pg.route('**/fonts.g*/**', lambda r: r.abort())
+    if manual: pg.add_init_script('window.TOWN_MANUAL=1')
+    pg.goto((ROOT / 'index.html').as_uri()); pg.wait_for_function('window.TOWN', timeout=90000)
+    return pg
+
+PERCH = '''()=>{const T=TOWN,V=T.view,ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),out={};
+const cast=(p,m,dx=0,dz=0)=>{ray.set(new THREE.Vector3(p.x+dx,p.y+.05,p.z+dz),down);ray.far=.15;const h=ray.intersectObject(m);return h.length?Math.abs(h[0].distance-.05):null};
+const sum=(n,ds)=>({點:n,踩到:ds.filter(d=>d!==null).length,最大誤差公分:+(Math.max(0,...ds.filter(d=>d!==null))*100).toFixed(2)});
+T.render(0);
+for(let sp=0;sp<SIM.kinds.length;sp++){const ds=[];let bad=0;for(const [t,i] of SIM.trees.map((t,i)=>[t,i]).filter(q=>q[0].sp===sp).slice(0,5)){
+  Object.assign(V.G,{x:t.x,z:t.z,dist:14,pit:.5,yaw:.3,y:4});Object.assign(V,V.G);T.render(0);T.render(0);T.scene.updateMatrixWorld();const m=T.near[sp][0];
+  for(const p of SIM.perches)if(p.tree===i){ds.push(cast(p,m));if(cast(p,m,Math.cos(p.a)*(p.r+.03),-Math.sin(p.a)*(p.r+.03))!==null)bad++}}
+  out[SIM.kinds[sp].name]={...sum(ds.length,ds),對照組旁移後踩到:bad}}
+const ds=[];let bad=0;SIM.perches.filter(p=>p.on==='電線').filter((_,i)=>i%23===0).forEach(p=>{let d=null,b=null;for(const m of T.cables)if(Math.hypot(m.userData.x-p.x,m.userData.z-p.z)<110){d=d??cast(p,m);b=b??cast(p,m,Math.cos(p.a)*.05,-Math.sin(p.a)*.05)}ds.push(d);if(b!==null)bad++});
+out['電線']={...sum(ds.length,ds),對照組旁移後踩到:bad};return out}'''
+
 with sync_playwright() as p:
-    b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
-    c=b.new_context(viewport={'width':360,'height':640},has_touch=True,is_mobile=True);pg=c.new_page();err=[]
-    pg.on('pageerror',lambda e:err.append(str(e)))
-    pg.route('**/three.min.js',lambda r:r.fulfill(path=str(ROOT/'vendor/three.min.js'),content_type='text/javascript'))
-    pg.route('**/fonts.g*/**',lambda r:r.abort())
-    pg.goto((ROOT/'index.html').as_uri());pg.wait_for_function('window.TOWN',timeout=60000)
-    st=lambda:pg.evaluate('({t:+SIM.T.time.toFixed(1),h:+SIM.T.hour.toFixed(2),mode:TOWN.view.mode,who:document.getElementById("wn").textContent+"|"+document.getElementById("wd").textContent,shown:!document.getElementById("who").hidden,x:+TOWN.view.G.x.toFixed(1),dist:+TOWN.view.G.dist.toFixed(0),spd:document.getElementById("bSpd").textContent,f:TOWN.gl.info.render.frame,load:!!document.getElementById("load")})')
-    pg.wait_for_timeout(2500);print('run',st())
-    pg.click('#bSpd');pg.wait_for_timeout(1500);print('3x',st())
-    pg.click('#bPause');a=st();pg.wait_for_timeout(1200);print('paused stays',a['t'],st()['t'],pg.inner_text('#bPause'));pg.click('#bPause')
-    pg.click('#bFol');pg.wait_for_timeout(1500);print('follow',st())
-    pg.click('#wx');pg.wait_for_timeout(500);print('release',st())
-    pg.click('#bFly');pg.wait_for_timeout(1500);print('tour',st())
-    pg.click('#bMap');pg.wait_for_timeout(800);print('map',st())
-    pg.evaluate("()=>{const e=document.getElementById('hour');e.value=20;e.dispatchEvent(new Event('input'))}");print('slider',st())
-    pg.mouse.move(180,350);pg.mouse.down();pg.mouse.move(90,300,steps=5);pg.mouse.up();print('drag',st())
-    pt=pg.evaluate("()=>{const T=TOWN;for(const c of SIM.cars){const v=new THREE.Vector3(c.x,1,c.z).project(T.cam);const x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;if(v.z<1&&x>60&&x<300&&y>180&&y<480)return[x,y,c.name]}}");print(pt)
-    if pt: pg.mouse.click(pt[0],pt[1]);pg.wait_for_timeout(400);print('tap',st())
-    print('overflow',pg.evaluate('document.documentElement.scrollWidth'),'errors',err)
-    b.close()
+    b = p.chromium.launch(args=ARGS); err = []
+    pg = page(b, err, manual=True)
+    for k, v in pg.evaluate(PERCH).items(): print(k, json.dumps(v, ensure_ascii=False))
+    pg.close(); pg = page(b, err)
+    st = lambda: pg.evaluate('({t:+SIM.T.time.toFixed(1),mode:TOWN.view.mode,who:document.getElementById("who").hidden?"":document.getElementById("wn").textContent+"｜"+document.getElementById("wd").textContent,dist:+TOWN.view.G.dist.toFixed(1),y:+TOWN.view.G.y.toFixed(1),spd:document.getElementById("bSpd").textContent})')
+    pg.wait_for_timeout(2500); print('開啟', st())
+    pg.click('#bSpd'); pg.wait_for_timeout(800); print('加速', st())
+    pg.click('#bPause'); a = st()['t']; pg.wait_for_timeout(900); print('暫停', a == st()['t']); pg.click('#bPause')
+    pg.click('#bFol'); pg.wait_for_timeout(1200); print('跟隨', st())
+    pg.click('#wx'); pg.click('#bFly'); pg.wait_for_timeout(1200); print('巡覽', st())
+    pg.click('#bMap'); pg.click('#bPer'); pg.mouse.move(640, 360)
+    for _ in range(14): pg.mouse.wheel(0, -240); pg.wait_for_timeout(40)
+    pg.wait_for_timeout(1500); print('停棲點+拉近', st(), pg.inner_text('#bPer'))
+    x0 = pg.evaluate('TOWN.view.G.yaw'); pg.mouse.down(button='right'); pg.mouse.move(760, 340, steps=4); pg.mouse.up(button='right'); print('右鍵旋轉', pg.evaluate('TOWN.view.G.yaw') != x0)
+    pg.evaluate("()=>{const e=document.getElementById('hour');e.value=20;e.dispatchEvent(new Event('input'))}"); print('調時間', pg.inner_text('#hhmm'))
+    print('錯誤', err); b.close()
