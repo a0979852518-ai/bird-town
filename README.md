@@ -73,6 +73,7 @@
 | `vendor/three.min.js` | three.js r128，只給本機測試用；網頁版從 CDN 載入 |
 | `tools/test_bird.py` | 鳥的測試：起飛、速度、煞停、轉彎、貼地、穿橋、降落、傷害、骨架彎折、死亡重生、亂按 |
 | `tools/test_voice.py` | 語音測試：假麥克風加三個瀏覽器真的通話，量音高、左右、遠近、遮擋、都卜勒 |
+| `town/statue.js` `tools/make_statue.py` | 公園大雕像（18 公尺高，約 2.2 萬面，碰撞用同一份三角形），以及從 GLB 重做它的程式 |
 | `tools/test_net.py` `tools/relay.js` | 連線測試：本機配對伺服器加 5 個瀏覽器視窗 |
 | `tools/test_page.py` | 網頁測試：按每個按鈕、真的用鍵盤飛，並檢查停棲點真的在樹枝或電線上 |
 | `tools/test_map.js` `tools/test_sim.js` | 地圖與交通測試（`node`） |

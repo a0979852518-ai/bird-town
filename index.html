@@ -372,6 +372,9 @@ for(const[a,b,s]of[['0,2','1,2',.6],['2,2','3,2',.55],['4,2','5,2',.5],['2,0','2
   const L=lanes.filter(l=>l.a.i+','+l.a.j===a&&l.b.i+','+l.b.j===b).at(-1);L.stop=L.len*s;const p=segAt(L,L.stop-4),r=R[L.k],o=(L.n===2?7.8:4.6)-off(0,L.n-1)+1.3;
   stops.push({x:p.x+r.x*o,z:p.z+r.z*o,k:L.k});}
 for(let i=trees.length;i--;)if(trees[i].st&&stops.some(s=>Math.hypot(s.x-trees[i].x,s.z-trees[i].z)<5))trees.splice(i,1);
+// 公園的大雕像:y 是底座頂端,h 是雕像高度(公尺)。清掉會卡到的樹,前面留幾個給人站著看的位置
+const statue=(()=>{const a=areas.find(q=>q.t==='park'),x=a.cx-2,z=a.cz;for(let i=trees.length;i--;){const t=trees[i];if(Math.hypot(t.x-x,t.z-z)<8.4+kinds[t.sp].R*t.s*.85)trees.splice(i,1)}
+  for(let i=0;i<6;i++){const t=(i-2.5)*.27,r=12.5+i%2*1.6,X=x+Math.sin(t)*r,Z=z+Math.cos(t)*r;place('park',X,Z,'大雕像',{vis:1,to:a.path[5],face:Math.atan2(x-X,z-Z)})}return{x,z,y:1.1,h:18}})();
 
 /* ---- 停棲點:樹枝與電線 ----
    {x,y,z} 是腳踩的位置(枝條上緣),a 是枝條走向(弧度),r 是枝條半徑,on 是種類,open 表示頭頂沒有葉子遮住 */
@@ -383,6 +386,7 @@ const inside=(x,y,z,m=.15)=>solids.some(b=>x>b.x0-m&&x<b.x1+m&&z>b.z0-m&&z<b.z1+
 const GY=.15; // 樹根所在高度
 trees.forEach((t,i)=>{t.y=t.wet?-.1:GY;const c=Math.cos(t.a)*t.s,s=Math.sin(t.a)*t.s;for(const q of kinds[t.sp].pc){const p={x:t.x+c*q.p[0]+s*q.p[2],y:t.y+q.p[1]*t.s,z:t.z-s*q.p[0]+c*q.p[2],a:Math.atan2(c*q.d[0]+s*q.d[2],-s*q.d[0]+c*q.d[2]),r:q.r*t.s,on:'樹枝',open:q.open,tree:i};if(!inside(p.x,p.y,p.z))perch(p)}});
 wires.forEach((w,i)=>{const[a,b]=w,l=Math.hypot(a.x-b.x,a.z-b.z),h=Math.atan2(b.x-a.x,b.z-a.z);for(let k=0;k<5;k++)for(let d=.9;d<l-.8;d+=1.4){const p=wireAt(w,k,d/l);perch({x:p.x,y:p.y+WR,z:p.z,a:h,r:WR,on:'電線',open:true,wire:i})}});
+for(const[name,x,y,z]of[['雕像頭頂',0,.9906,-.05],['雕像頭頂',.12,.9695,0],['雕像頭頂',-.12,.9723,0],['雕像後腦',0,.9404,-.2],['雕像瀏海',0,.9351,.2],['雕像鼻子',0,.3498,.415]])perch({x:statue.x+x*statue.h,y:statue.y+y*statue.h,z:statue.z+z*statue.h,a:Math.PI/2,r:.05,on:'雕像',name,open:true});
 // 找附近的停棲點,由近到遠
 const nearPerches=(x,y,z,R)=>{const o=[];for(let i=Math.floor((x-R)/CELL);i<=Math.floor((x+R)/CELL);i++)for(let j=Math.floor((z-R)/CELL);j<=Math.floor((z+R)/CELL);j++)for(const p of cells.get(i+','+j)||[]){const d=Math.hypot(p.x-x,p.y-y,p.z-z);if(d<=R)o.push([d,p])}return o.sort((a,b)=>a[0]-b[0]).map(q=>q[1])};
 
@@ -404,6 +408,7 @@ function canEnter(c,q,d,first){
   for(const w of q.cws)if(w.peds||w.want&&walk(v,w.k)==='G')return false; // 禮讓行人
   if(v.urg&&v.urg!==c){const u=v.urg.next;if(v.urg.seg!==u?.from||light(v,u.k,u.turn)!=='G')v.urg=null;else if(q.conf.includes(u))return false}
   const T=q.to,tail=T.cars.at(-1);let sp=tail?tail.s-tail.len:T.len;
+  let room=T.len;for(const x of T.cars)room-=x.len+2.2;for(const o of q.users)if(o!==c&&o.seg!==T)room-=o.len+2.2;if(room<c.len+2.5)return false; // 出口整條停滿時也要塞得下自己,不然車尾會卡在路口中間
   if(!(tail&&tail.v>4)){for(const o of q.users)if(o!==c&&o.seg!==T)sp-=o.len+2;if(sp<c.len+2.5)return false} // 出口沒位置就不進路口
   if(q.turn==='L'&&v.sig&&v.ph[v.pi].mv==='LFR'){ // 左轉讓對向直行
     if(c.wait>14)v.urg=c;
@@ -417,7 +422,8 @@ function drive(c,dt){
     if(i===0)for(const o of g.outs){const x=o.cars.at(-1);if(x&&(o===q||x.s-x.len<7))see(x,d+x.s-x.len)}
     if(i===0&&c.res){const x=q.to.cars.at(-1);if(x)see(x,d+q.len+x.s-x.len)}
     if(q.turn!=='F')v0=Math.min(v0,Math.sqrt((q.turn==='R'?20:36)+3.6*Math.max(0,d)));
-    if(c.res&&d>.05&&c.v*c.v/15<d&&light(q.v,q.k,q.turn)==='R'){q.users.delete(c);c.res=null} // 被前車拖慢、還煞得住就不搶紅燈
+    if(c.res&&(c.v<.3||d>.05&&c.v*c.v/15<d)&&light(q.v,q.k,q.turn)==='R'){q.users.delete(c);c.res=null} // 被前車拖慢、還煞得住就不搶紅燈
+    if(c.res&&c.wait>3){q.users.delete(c);c.res=null} // 還停在線前就別佔著路口,不然兩個路口會互相等,整條路塞死
     if(!c.res&&d<c.v*c.v/5+14){const ok=canEnter(c,q,d,i===0);if(!ok)stop=d;else if(i===0&&d<c.v*c.v/6+4){c.res=q;q.users.add(c);if(q.v.urg===c)q.v.urg=null}}
     if(c.t==='bus'&&g.stop&&c.done!==g&&c.s<g.stop+.5){const e=g.stop-c.s;stop=Math.min(stop,Math.max(e+.6,.05));if(e<1.6&&c.v<.25){c.dwell+=dt;if(c.dwell>7){c.done=g;c.dwell=0}}}
   }else{
@@ -497,11 +503,12 @@ function step(dt){
   for(const p of peds){step1(p,dt);if(p.st==='stay')turn(p,dt)}
   for(const c of cars)drive(c,dt);for(const c of cars)move(c,dt)}
 const poseAll=()=>{for(const c of cars)pose(c)};
-return{BOX,MID,kinds,perches,nearPerches,WIRE,WN,WR,wireAt,topOf,D,R,VX,HZ,CANAL,SW,CW,SET,half,nl,nodes,edges,lanes,conns,G,blds,trees,places,solids,parked,benches,areas,stalls,poles,wires,lamps,stops,cars,peds,SIGNS,ROLE,T,light,walk,step,poseAll,rnd,rr,pick,findPath}
+return{BOX,MID,kinds,perches,nearPerches,WIRE,WN,WR,wireAt,topOf,D,R,VX,HZ,CANAL,SW,CW,SET,half,nl,nodes,edges,lanes,conns,G,blds,trees,places,solids,parked,benches,areas,stalls,statue,poles,wires,lamps,stops,cars,peds,SIGNS,ROLE,T,light,walk,step,poseAll,rnd,rr,pick,findPath}
 })();
 if(typeof module!=='undefined')module.exports=SIM;
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="town/statue.js"></script>
 <script src="bird/data.js"></script>
 <script src="bird/voice.js"></script>
 <script src="bird/net.js"></script>
@@ -698,6 +705,13 @@ const g=new Geo,n=80,H=[];for(let i=0;i<n;i++){const a=i/n*6.2832,b=Math.sin(a*3
 const RR=[580,690,850,1060],p=(i,k)=>{const a=(i%n)/n*6.2832,r=RR[k];return[MID.x+Math.cos(a)*r,H[i%n][k]*1.2-.3,MID.z+Math.sin(a)*r]};for(let i=0;i<n;i++)for(let k=0;k<3;k++)g.quad(p(i+1,k),p(i+1,k+1),p(i,k+1),p(i,k),mix(0x5f8a4a,0x4a7a58,rnd()).offsetHSL(0,0,rr(-.03,.03)));
 const m=new THREE.Mesh(g.build(),MAT.plain);scene.add(m)}
 
+// 公園的大雕像:模型在 town/statue.js,碰撞直接用同一份三角形
+{const o=S.statue,g=at('plain',o.x,o.z),a=S.areas.find(q=>q.t==='park'),Q=window.STATUE,P=C(0xd8c7a4),G1=C(0xa8a49a),G2=C(0xbdb8ac);
+  at('pave',o.x,o.z).poly(ell(o.x,o.z,9.6,9.6),.235,P);strip('pave',[[o.x,o.z+9],[a.cx,a.path[5].z]],3,.23,P);strip('pave',[[a.mid.x,o.z],[o.x-9,o.z]],2.4,.23,P);
+  g.cyl(o.x,.2,o.z,7.5,7.4,.45,28,G1,1,G2);g.cyl(o.x,.65,o.z,6.6,6.5,.45,28,G1,1,G2);g.cyl(o.x,o.y,o.z-1.1,3.3,2.9,3.3,18,G1);
+  if(Q){const b=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer,v=new Int16Array(b(Q.v)),u=new Uint16Array(b(Q.u)),f=new Uint16Array(b(Q.f)),p=new Float32Array(v.length),k=o.h/32000,w=new THREE.BufferGeometry;for(let i=0;i<v.length;i+=3){p[i]=v[i]*k+o.x;p[i+1]=v[i+1]*k+o.y;p[i+2]=v[i+2]*k+o.z}
+    w.setAttribute('position',new THREE.BufferAttribute(p,3));w.setAttribute('uv',new THREE.BufferAttribute(u,2,true));w.setIndex(new THREE.BufferAttribute(f,1));w.computeVertexNormals();
+    const T=src=>{const t=new THREE.TextureLoader().load(src);t.flipY=false;t.anisotropy=8;return t},m=new THREE.Mesh(w,new THREE.MeshPhongMaterial({map:T(Q.col),normalMap:T(Q.nor),normalMapType:THREE.ObjectSpaceNormalMap,shininess:14,specular:0x1c1a18}));m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m);SOUP.push({p,i:f});o.mesh=m}}
 for(const[k,g]of CH){const n=k.split('|')[0],m=new THREE.Mesh(g.build(),MAT[n]);if(n!=='mark')SOUP.push({p:g.p,i:g.i});m.receiveShadow=true;m.castShadow=!['mark','road','pave'].includes(n);m.matrixAutoUpdate=false;scene.add(m)}
 CH.clear();
 // 電線:遠看是線,走近換成有粗細的電纜(鳥腳踩的高度就是電纜上緣)
