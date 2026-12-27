@@ -188,20 +188,20 @@ class Mouth{
   this.gen++;
   this.state='off';
   if(this.stream)for(const t of this.stream.getTracks())t.stop();
-  this.source?.disconnect();this.analyser?.disconnect();this.ctx?.close().catch(()=>{});
-  this.ctx=this.stream=this.source=this.analyser=null;
+  const old=this.stream;this.source?.disconnect();this.analyser?.disconnect();this.ctx?.close().catch(()=>{});
+  this.ctx=this.stream=this.source=this.analyser=null;if(old)this.changed?.(null,old)
  }
  async toggle(){
   if(this.state!=='off'){this.stop();this.report('麥克風已關閉');return}
   const n=++this.gen;
   if(!navigator.mediaDevices?.getUserMedia||!window.isSecureContext){
-   this.report('麥克風需要 HTTPS 或 localhost。可按住 M 測試嘴型。');return
+   this.report('這個頁面不能用麥克風');return
   }
   this.state='waiting';
   try{
    const ctx=this.ctx=new (window.AudioContext||window.webkitAudioContext)();
    const resume=ctx.resume().catch(()=>{});
-   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
    if(n!==this.gen){stream.getTracks().forEach(t=>t.stop());return}
    this.stream=stream;
    stream.getAudioTracks()[0].onended=()=>{if(n===this.gen){this.stop();this.report('收音已中斷')}};
@@ -210,10 +210,10 @@ class Mouth{
    this.source=ctx.createMediaStreamSource(stream);
    this.analyser=ctx.createAnalyser();this.analyser.fftSize=1024;
    this.samples=new Float32Array(this.analyser.fftSize);
-   this.source.connect(this.analyser);this.state='on';this.report('已開麥，說話時鳥喙會跟著開合');
+   this.source.connect(this.analyser);this.state='on';this.report('已開麥');this.changed?.(stream);
   }catch(e){
    if(n!==this.gen)return;
-   this.stop();this.report('無法開啟麥克風，請檢查權限或以 localhost 開啟。可按 M 測試。')
+   this.stop();this.report(e.name==='NotFoundError'?'找不到麥克風':e.name==='NotAllowedError'?'麥克風被瀏覽器擋住了，點網址列左邊的圖示改成允許':'無法開啟麥克風')
   }
  }
  sample(dt,override){
@@ -695,14 +695,16 @@ class Bird{
 /* ============ 3. 聲音:全部即時合成,第一次按鍵或點擊後才開始;開麥時靜音 ============ */
 class Sound{
  constructor(){this.on=true;this.ctx=null}
- start(){
-  if(this.ctx||!this.on)return;const X=window.AudioContext||window.webkitAudioContext;if(!X)return;
-  try{const c=this.ctx=new X();this.out=c.createGain();this.out.gain.value=.55;this.out.connect(c.destination);
+ start(force){
+  if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});return this.ctx}if(!this.on&&!force)return;const X=window.AudioContext||window.webkitAudioContext;if(!X)return;
+  try{const c=this.ctx=new X();this.out=c.createGain();this.out.gain.value=this.on?.55:0;this.out.connect(c.destination);
    const n=c.sampleRate*2,b=this.noise=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);let s=7;for(let i=0;i<n;i++){s=Math.imul(s,1103515245)+12345>>>0;d[i]=(s>>>8)/8388608-1}
    const layer=(type,f,q)=>{const s=c.createBufferSource(),e=c.createBiquadFilter(),g=c.createGain();s.buffer=b;s.loop=true;e.type=type;e.frequency.value=f;e.Q.value=q;g.gain.value=0;s.connect(e);e.connect(g);g.connect(this.out);s.start(0,Math.random());return{e,g}};
    this.wind=layer('bandpass',400,.6);this.roar=layer('lowpass',160,.5);c.resume?.()
-  }catch{this.ctx=null}}
- toggle(){this.on=!this.on;if(this.on)this.start();if(this.ctx)this.ctx[this.on?'resume':'suspend']().catch(()=>{});return this.on}
+  }catch{this.ctx=null}return this.ctx}
+ // N 只關遊戲音效,朋友說話還是聽得到。朋友在旁邊說話時,遊戲音效自動小聲一點。
+ toggle(){this.on=!this.on;if(this.on)this.start();this.level=-1;this.duck(this.low||0);return this.on}
+ duck(v){this.low=v;const g=this.on?.55*(1-.45*v):0;if(this.ctx&&abs(g-(this.level??.55))>.01){this.level=g;this.out.gain.setTargetAtTime(g,this.ctx.currentTime,.12)}}
  puff(freq,len,gain,q=.8,slide=.6,pan=0){
   const c=this.ctx,t=c.currentTime,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this.noise;f.type='bandpass';f.Q.value=q;f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(max(40,freq*slide),t+len);
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(max(.0002,gain),t+len*.25);g.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(f);f.connect(g);
@@ -765,7 +767,7 @@ window.BirdGame=function(E){
  // 起點:榕樹街的電線上,正對著長長的街道
  const spot=S.perches.filter(p=>p.on==='電線'&&abs(abs(p.x-S.VX[3])-S.half(3)-.8)<1.2&&p.z>-115&&p.z<-104).sort((a,b)=>abs(a.x-S.VX[3])-abs(b.x-S.VX[3])||b.y-a.y||a.z-b.z).filter((p,i,L)=>p.x===L[0].x&&p.y>L[0].y-.2&&p.z>-114.6).sort((a,b)=>a.z-b.z)[0]||S.perches.find(p=>p.on==='電線');
  const home={x:spot.x,y:spot.y,z:spot.z,yaw:0,held:spot},bird=new Bird(D.profiles,town,home),fx=new Fx(town),sound=new Sound();
- bird.rig=rig;bird.beatForce=rig.stroke();const note=m=>bird.say(m,3),mouth=new Mouth(note);
+ bird.rig=rig;bird.beatForce=rig.stroke();const note=m=>{bird.say(m,3);net?.heard(m)},mouth=new Mouth(note);let net=null;
  // 鳥的模型:骨架動作在 CPU 算,頂點在 GPU 變形
  const g=new THREE.BufferGeometry(),ib=new THREE.InterleavedBuffer(rig.geo.vertices,17),at=(n,s,o)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(ib,s,o));
  at('position',3,0);at('normal',3,3);at('color',3,6);at('jn',4,9);at('wt',4,13);g.setIndex(new THREE.BufferAttribute(rig.geo.indices,1));
@@ -801,14 +803,16 @@ window.BirdGame=function(E){
  function again(){over=false;$('dead').hidden=true;document.body.classList.remove('gone');bird.respawn();fx.bits.length=0;snap()}
  function resume(){running=true;$('go').hidden=true;$('fly').hidden=false;sound.start();el.focus?.()}
  function start(){if(!free)lock();start.done=true;resume()}
- function pause(){if(!running)return;running=false;clear();$('go').hidden=false;$('goT').textContent='暫停中';$('goB').textContent='點一下繼續';mouth.stop();document.exitPointerLock?.()}
+ function pause(){if(!running)return;running=false;clear();$('go').hidden=false;$('goT').textContent='暫停中';$('goB').textContent='點一下繼續';document.exitPointerLock?.()}
+ // 第一次開麥時瀏覽器會問要不要允許,先把滑鼠放出來才按得到
+ async function mic(){if(mouth.state==='off'&&running&&document.pointerLockElement){let s='prompt';try{s=(await navigator.permissions.query({name:'microphone'})).state}catch{}if(s==='prompt'){pause();net?.heard('瀏覽器會問能不能用麥克風，請按允許')}}return mouth.toggle()}
  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===el)free=false;else if(active&&running&&!free)pause()});
  $('go').addEventListener('click',e=>{if(e.target.closest('#goM,#goS,#goN'))return;start()});
  $('goM').onclick=()=>E.setMode('map');
  addEventListener('keydown',e=>{
   if(!active||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.tagName==='INPUT'){if(e.code==='Enter')e.target.blur();return}
   if(e.code==='Tab'){e.preventDefault();if(!e.repeat)E.setMode('map');return}
-  if(!running){if((e.code==='Space'||e.code==='Enter')&&!e.repeat){e.preventDefault();start()}return}
+  if(!running){if((e.code==='Space'||e.code==='Enter')&&!e.repeat){if(e.target.tagName==='BUTTON')return;e.preventDefault();start()}else if(e.code==='KeyR'&&!e.repeat)mic();return}
   if(e.code==='Escape'||e.code==='KeyH'){pause();return}
   if(bird.dead){e.preventDefault();if(over&&!e.repeat&&(e.code==='Space'||e.code==='Enter'))again();return}
   const k=MAP[e.code];if(k){e.preventDefault();keys[k]=1}if(e.repeat)return;sound.start();
@@ -818,7 +822,7 @@ window.BirdGame=function(E){
   else if(e.code==='KeyN')bird.say(sound.toggle()?'聲音開啟':'聲音關閉',.9);
   else if(e.code==='KeyF'){showF=!showF;ft=0;$('fps').hidden=!showF}
   else if(e.code==='KeyV'){setView(!F.on);bird.say(F.on?'第一人稱':'第三人稱',.9)}
-  else if(e.code==='KeyR')mouth.toggle();
+  else if(e.code==='KeyR')mic();
   else if(/^Digit[123]$/.test(e.code))bird.select(+e.code.slice(-1)-1)});
  addEventListener('keyup',e=>{const k=MAP[e.code];if(k)delete keys[k]});
  addEventListener('blur',()=>{if(active)pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)pause()});
@@ -900,7 +904,7 @@ window.BirdGame=function(E){
    if((scan-=dt)<0){scan=.12;target=bird.air&&!bird.approach&&bird.speed<15?pick():null}
   }
   net?.update(dt);
-  sound.update(bird,mouth.state==='on',!running);
+  sound.update(bird,mouth.state==='on'&&!net?.room,!running);
   rig.update(bird,running?dt:0,mouth.sample(dt,keys.m));
   const b=bird,mm=drawn=place(b,me,true);
   fx.tips(b,['left','right'].map(k=>M.point(M.mul(mm,rig.world[rig.id[rig.map[k][2]]]),[0,.17,0]).slice(0,3)),dt);
@@ -930,7 +934,7 @@ window.BirdGame=function(E){
  function enter(){active=true;group.visible=true;document.body.classList.add('bird');clear();if(!running){$('go').hidden=false;$('fly').hidden=true}snap();el.style.cursor='none'}
  function leave(){active=false;running=false;group.visible=false;document.body.classList.remove('bird');$('go').hidden=true;$('fly').hidden=true;$('mark').hidden=true;$('dead').hidden=true;$('red').style.opacity=0;document.body.classList.remove('gone');if(bird.dead)again();clear();mouth.stop();sound.update(bird,true,true);net?.hide();document.exitPointerLock?.();el.style.cursor='';if(start.done){$('goT').textContent='暫停中';$('goB').textContent='點一下繼續'}cam.fov=46;cam.updateProjectionMatrix();view.G.x=bird.x;view.G.z=bird.z}
  // 連線模組在另一個檔案;沒有開房間就完全不會動到
- const net=window.BirdNet?window.BirdNet({D,S,bird,town,fx,sound,cam,group,figure,place,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,damp,$,save,put,calm,state:()=>({active,running,started:!!start.done}),note}):null;
- return{net,bird,town,rig,fx,sound,mouth,enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
+ net=window.BirdNet?window.BirdNet({mouth,mic,envelope:mouthEnvelope,D,S,bird,town,fx,sound,cam,group,figure,place,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,damp,$,save,put,calm,state:()=>({active,running,started:!!start.done}),note}):null;
+ return{net,bird,town,rig,fx,sound,mouth,mic,enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
 };
 })();

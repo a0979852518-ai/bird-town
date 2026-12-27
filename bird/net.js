@@ -1,6 +1,6 @@
-// 和朋友一起飛:瀏覽器之間直接連線(WebRTC,用 Trystero 配對)。每個人算自己的鳥,把姿勢送給大家;沒開房間時這個檔案不做任何事。
+// 和朋友一起飛:瀏覽器之間直接連線(WebRTC,用 Trystero 配對)。每個人算自己的鳥,把姿勢和說話聲送給大家;沒開房間時這個檔案不做任何事。
 window.BirdNet=function(X){'use strict';
- const {D,S,bird,town,fx,sound,cam,group,figure,place,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state}=X;
+ const {D,S,bird,town,fx,sound,cam,group,figure,place,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
  const APP='bird-town.a0979852518-ai.github.io',SITE='https://a0979852518-ai.github.io/bird-town/',MAX=4,DELAY=.11,HEAD=34,
   STATES=['Idle','Hop','Peck','LaunchReady','Liftoff','Glide','Fly','Dive','Air_Brake','Landing','Tumble','GetUp'],JOINTS=Object.keys(RAG),ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   able=/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname),mates=new Map,v3=new THREE.Vector3,now=()=>performance.now()/1000;
@@ -10,7 +10,7 @@ window.BirdNet=function(X){'use strict';
  function pack(){
   const b=bird,h=b.launch,s=state(),f=[now()-born,STATES.indexOf(b.state),b.time,b.x,b.y,b.z,...b.v,b.yaw,b.pitch,b.bank,b.roll,b.phase[0],b.tuck[0],b.brake,b.gear,b.load,b.hp,b.index,(b.dead?1:0)|(s.running?0:2),h.ready,h.beat,h.stride,h.speed,b.squat,b.flinch[0],b.flinch[1],b.rag?b.rag.id:0,b.heave,...b.q];
   if(b.state==='Tumble'&&b.rag)for(const n of JOINTS)f.push(...b.rag.local[n]);return new Float32Array(f)}
- const beam=()=>{if(room&&mates.size)sState.send(pack()).catch(()=>{})},hello=target=>sHi.send({n:name||'麻雀',h:S.T.hour,a:now()-born},target?{target}:undefined).catch(()=>{});
+ const beam=()=>{if(room&&mates.size)sState.send(pack()).catch(()=>{})},hello=target=>sHi.send({n:name||'麻雀',h:S.T.hour,a:now()-born,m:mouth.stream?1:0},target?{target}:undefined).catch(()=>{});
 
  /* ---- 收到朋友的姿勢 ---- */
  function read(d){ // 別人送來的資料要先檢查,格式不對就丟掉
@@ -20,9 +20,9 @@ window.BirdNet=function(X){'use strict';
   if(mates.has(id)||mates.size>=MAX-1)return;
   const rig=new Rig(fromBase64(D.glb),D.skeleton),p=Object.create(Bird.prototype),fig=figure(rig),tag=document.createElement('div'),row=document.createElement('p');
   Object.assign(p,{profiles:D.profiles,index:0,events:[],state:'Idle',time:0,x:0,y:-50,z:0,yaw:0,pitch:0,bank:0,roll:0,v:[0,0,0],phase:[-1,-1],tuck:[0,0],brake:0,gear:0,load:1,speed:0,squat:0,shake:0,squash:0,squashN:[0,1,0],flinch:[0,0],floorY:0,floorN:[0,1,0],held:null,rag:null,dead:false,q:[0,0,0,1],launch:{ready:0,beat:-1,stride:0,speed:0,mask:3},spin:[0,0,0],hp:100,heave:0});p.tune();
-  tag.className='tag';tag.innerHTML='<b></b><span></span>';$('tags').append(tag);row.innerHTML='<b></b><i><u></u></i><span></span>';$('mates').append(row);fig.body.visible=fig.blob.visible=false;group.add(fig.body,fig.blob);
-  mates.set(id,{id,name:'朋友',p,rig,fig,tag,row,snaps:[],off:null,met:-9,prev:null,seen:false,last:0});hello(id);beam();say();sound.event('leap',1,0,bird)}
- function leave(id){const m=mates.get(id);if(!m)return;mates.delete(id);m.tag.remove();m.row.remove();group.remove(m.fig.body,m.fig.blob);m.fig.body.material.dispose();m.fig.body.customDepthMaterial.dispose();m.fig.blob.material.dispose();bird.say(m.name+'離開了',1.6);say()}
+  tag.className='tag';tag.innerHTML='<b></b><span></span>';$('tags').append(tag);row.innerHTML='<b></b><i><u></u></i><span></span>';$('mates').insertBefore(row,$('mine'));fig.body.visible=fig.blob.visible=false;group.add(fig.body,fig.blob);
+  mates.set(id,{id,name:'朋友',p,rig,fig,tag,row,snaps:[],off:null,met:-9,prev:null,seen:false,last:0,mic:false});hello(id);if(mouth.stream)share(mouth.stream,id);beam();say();sound.event('leap',1,0,bird)}
+ function leave(id){const m=mates.get(id);if(!m)return;mates.delete(id);voice?.detach(id);m.tag.remove();m.row.remove();group.remove(m.fig.body,m.fig.blob);m.fig.body.material.dispose();m.fig.body.customDepthMaterial.dispose();m.fig.blob.material.dispose();bird.say(m.name+'離開了',1.6);say()}
  function onState(d,id){const m=mates.get(id),f=m&&read(d);if(!f)return;const t=now();m.last=t;const o=t-f[0];m.off=m.off===null||Math.abs(o-m.off)>3?o:o<m.off?o:m.off+(o-m.off)*.01; // 取最快到的那幾包當時間基準
   const L=m.snaps;if(L.length&&f[0]<=L[L.length-1][0])return;L.push(f);while(L.length>40)L.shift()}
 
@@ -38,7 +38,7 @@ window.BirdNet=function(X){'use strict';
   if(c.length>HEAD){const e=a.length===b.length?b:c,l={};JOINTS.forEach((k,i)=>{const j=HEAD+i*3;l[k]=[0,1,2].map(h=>mix(c===b?b[j+h]:a.length>HEAD?a[j+h]:c[j+h],e[j+h],u))});p.rag={id:c[28],local:l}}else if(p.state!=='GetUp')p.rag=null;
   const g=town.floor(p.x,p.z,p.y+.06);p.floorY=g.y;p.floorN=p.ground?g.n:[0,1,0];
   if(p.state==='Tumble'&&was!=='Tumble'&&m.seen){const d=Math.hypot(p.x-bird.x,p.y-bird.y,p.z-bird.z);if(d<60)fx.burst('feather',p.middle,p.dead?20:9,1.8,p.v,.1);if(d<25)sound.event('crash',.7*(1-d/25),0,bird)}
-  m.seen=true;m.fig.body.visible=true;m.rig.update(p,dt,0);place(p,m.fig,false);const D2=(p.x-cam.position.x)**2+(p.z-cam.position.z)**2;m.fig.body.castShadow=D2<1600;m.fig.body.visible=D2<160000;if(D2>2500)m.fig.blob.visible=false
+  m.seen=true;m.fig.body.visible=true;m.rig.update(p,dt,p.dead?0:voice?.lines.get(m.id)?.mouth||0);place(p,m.fig,false);const D2=(p.x-cam.position.x)**2+(p.z-cam.position.z)**2;m.fig.body.castShadow=D2<1600;m.fig.body.visible=D2<160000;if(D2>2500)m.fig.blob.visible=false
  }
  // 互撞:先發現的人算一次,同時通知對方
  function collide(){
@@ -49,7 +49,13 @@ window.BirdNet=function(X){'use strict';
    m.met=t;sHit.send({n:n.map(v=>+(-v).toFixed(3)),v:+vn.toFixed(2)},{target:m.id}).catch(()=>{});bird.meet(n,vn,m.name)}
  }
  function onHit(d,id){const m=mates.get(id),t=now();if(!m||!state().running||t-m.met<.9||!d||!Array.isArray(d.n)||d.n.length!==3||!d.n.every(Number.isFinite)||!Number.isFinite(d.v))return;const l=Math.hypot(...d.n);if(l<.5||l>1.5||d.v<0)return;m.met=t;bird.meet(d.n.map(v=>v/l),Math.min(d.v,90),m.name)}
- function onHi(d,id){const m=mates.get(id);if(!m||!d)return;const first=m.name==='朋友';m.name=String(d.n||'麻雀').replace(/\s+/g,' ').trim().slice(0,10)||'麻雀';if(first&&!m.told){m.told=1;bird.say(m.name+'加入了',2);if(Number.isFinite(d.a)&&Number.isFinite(d.h)&&d.a>now()-born+1)S.T.hour=((d.h%24)+24)%24}say()}
+ function onHi(d,id){const m=mates.get(id);if(!m||!d)return;const first=m.name==='朋友';m.name=String(d.n||'麻雀').replace(/\s+/g,' ').trim().slice(0,10)||'麻雀';m.mic=!!d.m;if(!m.mic)voice?.detach(id);if(first&&!m.told){m.told=1;bird.say(m.name+'加入了',2);if(Number.isFinite(d.a)&&Number.isFinite(d.h)&&d.a>now()-born+1)S.T.hour=((d.h%24)+24)%24}say()}
+
+ /* ---- 說話:開麥後把聲音直接送給每個朋友 ---- */
+ const share=(s,target)=>room?.addStream(s,target?{target}:undefined)?.catch?.(e=>console.info('語音',e.message));
+ mouth.changed=(s,old)=>{if(room){if(s)share(s);else try{room.removeStream(old)}catch{}hello()}mine()};
+ function mine(){const on=mouth.state==='on';$('nMic').textContent=on?'關麥（R）':'開麥（R）';$('nMic').classList.toggle('on',on);put('mine',on?mouth.level>.12?'說話中…':'麥克風開著（R 關閉）':'按 R 開麥');$('mine').classList.toggle('on',on)}
+ function heard(t){const e=$('vMsg');e.textContent=t||'';e.hidden=!t;clearTimeout(heard.t);if(t)heard.t=setTimeout(()=>heard(''),6000);mine()}
 
  /* ---- 房間 ---- */
  const lib=()=>window.TRYSTERO?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='bird/trystero.min.js';s.onload=ok;s.onerror=()=>no(Error('連線程式沒有載入'));document.head.append(s)});
@@ -60,7 +66,7 @@ window.BirdNet=function(X){'use strict';
    await lib();const mine=code;if(mine!==c)return;const T=window.BIRD_NET_TEST||{};
    room=TRYSTERO.joinRoom({appId:APP,maxUsers:MAX,identity:'none',relayConfig:T.urls?{urls:T.urls}:{redundancy:7},...(T.rtc?{rtcConfig:T.rtc}:{})},'room-'+code);
    sState=room.makeAction('pose');sHi=room.makeAction('hi');sHit=room.makeAction('hit');
-   sState.onMessage((d,{peerId})=>onState(d,peerId));sHi.onMessage((d,{peerId})=>onHi(d,peerId));sHit.onMessage((d,{peerId})=>onHit(d,peerId));
+   sState.onMessage((d,{peerId})=>onState(d,peerId));sHi.onMessage((d,{peerId})=>onHi(d,peerId));sHit.onMessage((d,{peerId})=>onHit(d,peerId));room.onPeerStream((s,{peerId})=>{if(mates.has(peerId)&&s.getAudioTracks().length)voice?.attach(peerId,s)});
    room.onPeerJoin(({peerId})=>join(peerId));room.onPeerLeave(({peerId})=>leave(peerId));
    room.onError(e=>{console.info('連線',e.code,e.message);if(e.code==='room-full')say('房間滿了，最多 '+MAX+' 個人');else if(e.code==='relay-failed')say('連不到配對伺服器，換個網路再試');else if(e.code==='peer-connect-failed')say('有朋友連不上：其中一邊的網路擋住了直接連線，換成手機熱點再試')});
    const r=room;let ok=false;r.ready.then(()=>{ok=true;if(room===r&&!mates.size)say('等朋友打開連結…')}).catch(()=>{});setTimeout(()=>{if(room===r&&!ok&&!mates.size)say('連不到配對伺服器，換個網路再試')},20000)
@@ -72,7 +78,7 @@ window.BirdNet=function(X){'use strict';
 
  /* ---- 每一格 ---- */
  function update(dt){
-  if(!room)return;for(const m of mates.values())follow(m,dt);
+  if(!room)return;for(const m of mates.values())follow(m,dt);voice?.update(dt,mates);mine();
   const calm=bird.state==='Idle'&&bird.hp>=100;if((send-=dt)<=0){send=calm?.25:Math.max(0,send+.05);beam()}
  }
  setInterval(()=>{if(room&&(!state().running||document.hidden))beam()},500); // 暫停或切走時也讓朋友知道你還在
@@ -82,16 +88,18 @@ window.BirdNet=function(X){'use strict';
   for(const m of mates.values()){const p=m.p,d=Math.hypot(p.x-bird.x,p.y-bird.y,p.z-bird.z),e=m.tag;if(!m.seen){e.hidden=true;continue}e.hidden=false;
    v3.set(p.x,p.y+.26,p.z).applyMatrix4(cam.matrixWorldInverse);const back=v3.z>-.05;if(back)v3.z=-Math.max(.05,Math.abs(v3.z));v3.applyMatrix4(cam.projectionMatrix);let x=v3.x,y=v3.y;if(back){const l=Math.max(Math.abs(x),Math.abs(y),1e-3);x*=1.5/l;y=-Math.abs(y)*1.5/l}
    const out=Math.abs(x)>.93||Math.abs(y)>.88;x=clamp(x,-.93,.93);y=clamp(y,-.88,.88);e.style.transform=`translate(${((x+1)/2*W).toFixed(1)}px,${((1-y)/2*H).toFixed(1)}px) translate(-50%,-100%)`;e.classList.toggle('out',out);
-   const T=e.children,txt=p.dead?'死亡':p.idle?'暫停中':d<6&&!out?'':Math.round(d)+' 公尺';if(T[0].textContent!==m.name)T[0].textContent=m.name;if(T[1].textContent!==txt)T[1].textContent=txt;
-   const R=m.row.children;if(R[0].textContent!==m.name)R[0].textContent=m.name;R[1].firstChild.style.transform=`scaleX(${(p.hp/100).toFixed(2)})`;if(R[2].textContent!==txt)R[2].textContent=txt||'旁邊'}
+   const T=e.children,L=voice?.lines.get(m.id),talk=!!L&&L.talk>0,txt=p.dead?'死亡':p.idle?'暫停中':d<6&&!out?'':Math.round(d)+' 公尺';if(T[0].textContent!==m.name)T[0].textContent=m.name;if(T[1].textContent!==txt)T[1].textContent=txt;
+   const R=m.row.children;if(R[0].textContent!==m.name)R[0].textContent=m.name;R[1].firstChild.style.transform=`scaleX(${(p.hp/100).toFixed(2)})`;if(R[2].textContent!==txt)R[2].textContent=txt||'旁邊';m.tag.classList.toggle('talk',talk);m.row.classList.toggle('talk',talk);m.row.classList.toggle('off',!m.mic)}
  }
 
  /* ---- 面板 ---- */
  $('nName').value=name;$('nName').oninput=e=>{name=e.target.value.trim().slice(0,10);save('sparrow-name',name);if(room)hello()};
  $('nOpen').onclick=()=>{const r=crypto.getRandomValues(new Uint8Array(6));const c=[...r].map(v=>ABC[v%ABC.length]).join('');if(able)history.replaceState(null,'','#room='+c);open(c)};
  $('nCopy').onclick=async()=>{const i=$('nLink');try{await navigator.clipboard.writeText(i.value)}catch{i.select();document.execCommand('copy')}$('nCopy').textContent='已複製';setTimeout(()=>$('nCopy').textContent='複製連結',1600)};
- $('nLeave').onclick=close;$('nLink').onclick=e=>e.target.select();if(!able){$('nOpen').disabled=true;say('連線請用網站：a0979852518-ai.github.io/bird-town')}
+ $('nLeave').onclick=close;const off=e=>e.detail&&e.currentTarget.blur();$('nMic').onclick=e=>{off(e);sound.start(true);mic()};
+ $('nTry').onclick=async e=>{off(e);sound.start(true);if(mouth.state==='off')await mic();if(mouth.stream)voice.test(mouth.stream,heard)};for(const n of['pointerdown','keydown'])addEventListener(n,()=>{if(room&&voice?.lines.size)voice.boot()});
+ $('nLink').onclick=e=>e.target.select();if(!able){$('nOpen').disabled=true;$('nVoice').hidden=true;say('連線請用網站：a0979852518-ai.github.io/bird-town')}
  const invited=()=>/^#room=([A-Z0-9]{4,10})$/i.exec(location.hash)?.[1].toUpperCase();if(able&&invited())open(invited());
  addEventListener('hashchange',()=>{const c=invited();if(able&&c&&c!==code){if(room)close();history.replaceState(null,'','#room='+c);open(c)}});addEventListener('pagehide',()=>{room?.leave().catch(()=>{})});
- return{test:{onState,onHit},update,collide,tags,open,close,mates,get room(){return room},get code(){return code},get status(){return status},hide(){for(const m of mates.values())m.tag.hidden=true}}
+ return{test:{onState,onHit},update,collide,tags,open,close,mates,voice,heard,get room(){return room},get code(){return code},get status(){return status},hide(){for(const m of mates.values())m.tag.hidden=true}}
 };
