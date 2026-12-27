@@ -231,7 +231,7 @@ const wrap=a=>atan2(sin(a),cos(a)),dirOf=(yaw,p)=>[-sin(yaw)*cos(p),sin(p),cos(y
 const WHEELS=(x,z0,z1,r,w)=>[z0,z1].flatMap(z=>[-x,x].map(q=>[w,r*1.5,.01,r*1.6,z,q]));
 const BOXES={ // 寬、長、底、頂、前後位移、左右位移
  car:[[1.8,4.25,.2,.82,0],[1.5,2.05,.8,1.42,-.15],...WHEELS(.8,-1.3,1.35,.33,.26)],truck:[[1.7,1.65,.3,1.9,1.5],[1.74,3.2,.3,1.17,-.85],[1.3,2,1.15,1.45,-.7],...WHEELS(.72,-1.5,1.55,.34,.24)],
- bus:[[2.5,9.9,.3,2.83,0],[1.45,2.3,2.8,3.05,-1],...WHEELS(1.1,-3,3.1,.48,.32)],scooter:[[.42,1.5,.02,.9,0],[.44,.36,.8,1.74,-.25]]};
+ bus:[[2.5,9.9,.3,2.83,0],[1.45,2.3,2.8,3.05,-1],...WHEELS(1.1,-3,3.1,.48,.32)],scooter:[[.42,1.5,.02,.9,0],[.44,.36,.8,1.74,-.25]],cat:[[.15,.31,.02,.28,-.02]]};
 class Town{
  constructor(S,soup){
   this.S=S;this.canal=S.CANAL;this.cells=new Map();this.live=[];this.trees=[];this.wait=0;this.wet=new Set();
@@ -256,6 +256,7 @@ class Town{
   if((this.wait-=dt)>0)return;this.wait=.1;const S=this.S,L=this.live=[],R=48,near=(o,r=R)=>abs(o.x-x)<r&&abs(o.z-z)<r;
   for(const c of S.cars)if(near(c))for(const b of this.boxes(c.t))L.push({b,o:c,y:0,car:c});
   for(const q of this.still)if(near(q.o))L.push(q);
+  if(this.pets)for(const c of this.pets)if(near(c))L.push({b:c.box,o:c,y:c.y,car:c}); // 貓的背也站得上去,會跟著貓走
   for(const p of S.peds)if(p.st!=='in'&&near(p,40))L.push({ped:p,o:p,r:.24,y0:.1,y1:p.kid?1.6:1.9});
   this.trees=this.trunks.filter(t=>near(t));for(const t of this.trees)L.push({o:t,r:t.r,y0:t.y0,y1:t.y1})
  }
@@ -447,7 +448,7 @@ class Bird{
   // 停著休息會慢慢恢復
   this.calm=this.ground?this.calm+dt:0;if(this.calm>1.5&&this.hp<100)this.hp=min(100,this.hp+7*dt);
   if((this.ground||this.state==='Landing'||this.state==='LaunchReady')&&!this.held){const c=this.middle,m=this.town.contact(c[0],c[1]+.02,c[2],.05,false),q=m?.[4]?.car;if(q&&q.v>2.5&&q!==this.ride?.car&&m[1]<.9){this.v=[0,0,0];this.crash(m,q.v,'被車撞到',q);return}}
-  if(this.ride){const o=this.ride;o.x=this.x;o.z=this.z;const t=this.carry(o);this.x=o.x;this.z=o.z;this.yaw-=t;this.aimYaw-=t}
+  if(this.ride){const o=this.ride;o.x=this.x;o.z=this.z;const t=this.carry(o);this.x=o.x;this.z=o.z;this.yaw-=t;this.aimYaw-=t;if(o.car.cat&&this.ground)this.y=this.floorY=o.car.y+o.car.box[3]}
   if(this.state==='Tumble')return this.tumble(dt,k);
   this.stun=max(0,this.stun-dt);
   if(this.state==='GetUp')return this.getUp(dt);
@@ -615,7 +616,7 @@ class Bird{
     const m=T.contact(this.x,this.y+a.center,this.z,a.r);if(!m)break;
     const N=m,e=m[4],cv=e?.car?[sin(e.car.a)*e.car.v,0,cos(e.car.a)*e.car.v]:[0,0,0];this.x+=N[0]*m[3];this.y+=N[1]*m[3];this.z+=N[2]*m[3];
     const rv=V.sub(this.v,cv),vn=V.dot(rv,N);if(this.hv*N[1]<0)this.hv=0;if(vn>=0)continue;const V1=hypot(...rv),s=-vn/V1;
-    if(!this.approach&&!e?.ped&&(-vn>10||s>.6&&-vn>5.5)){this.crash(N,-vn,e?.car?'撞上車子':N[1]>.6?'摔到地上':e?'撞上樹或停放的車':'撞上牆',e?.car);return}
+    if(!this.approach&&!e?.ped&&(-vn>10||s>.6&&-vn>5.5)){this.crash(N,-vn,e?.car?(e.car.cat?'撞到貓':'撞上車子'):N[1]>.6?'摔到地上':e?'撞上樹或停放的車':'撞上牆',e?.car);return}
     const keep=1-.22*s;this.v=V.add(V.scale(V.sub(rv,V.scale(N,vn*1.12)),keep),cv);
     if(N[1]>.6&&!this.approach&&!this.going){ // 沒有拍翅又碰到地:在地上滑一下,慢了就站住
      const g=T.floor(this.x,this.z,this.y+.12);if(!g.water&&g.n[1]>.7){if(hypot(rv[0],rv[2])<4.5){this.spot=this.surface(this.x,g.y,this.z,g.car);this.squatV+=clamp(-vn)*3;this.touch();return}const q=Math.exp(-7*h);this.v[0]*=q;this.v[2]*=q}}
@@ -808,6 +809,10 @@ window.BirdGame=function(E){
  async function mic(){if(mouth.state==='off'&&running&&document.pointerLockElement){let s='prompt';try{s=(await navigator.permissions.query({name:'microphone'})).state}catch{}if(s==='prompt'){pause();net?.heard('瀏覽器會問能不能用麥克風，請按允許')}}return mouth.toggle()}
  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===el)free=false;else if(active&&running&&!free)pause()});
  $('go').addEventListener('click',e=>{if(e.target.closest('#goM,#goS,#goN'))return;start()});
+ // C:到貓的旁邊。先去最近的,再按就換下一隻
+ let met=[];function visit(){const P=E.pets?.();if(!P?.list.length){bird.say('貓還在路上，等一下再試',1.6);return}if(met.length>=P.list.length)met=met.slice(-1);const c=P.list.filter(q=>!met.includes(q)).sort((a,b)=>hypot(a.x-bird.x,a.z-bird.z)-hypot(b.x-bird.x,b.z-bird.z))[0];met.push(c);
+  for(let i=0;i<40;i++){const a=c.a+(i%2?1:-1)*(i>>1)*.3,r=1.7+i*.02,x=c.x+sin(a)*r,z=c.z+cos(a)*r,f=town.floor(x,z,c.y+.6);if(f.water||abs(f.y-c.y)>.35||!P.world.free(x,z,f.y,.16)||!P.world.allowed(x,z))continue;
+   const k=bird.index;bird.reset();bird.index=k;bird.tune();bird.held=null;bird.x=x;bird.z=z;bird.y=bird.floorY=f.y;bird.floorN=f.n;bird.state='Idle';bird.alt=0;bird.yaw=bird.aimYaw=atan2(-(c.x-x),c.z-z);bird.aimPitch=0;town.wait=0;fx.bits.length=0;snap();bird.say(`${c.name}，在${c.where}，正在${P.doing(c)}`,2.6);return}bird.say('那邊擠不進去，再按一次',1.4)}
  $('goM').onclick=()=>E.setMode('map');
  addEventListener('keydown',e=>{
   if(!active||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.tagName==='INPUT'){if(e.code==='Enter')e.target.blur();return}
@@ -823,6 +828,7 @@ window.BirdGame=function(E){
   else if(e.code==='KeyF'){showF=!showF;ft=0;$('fps').hidden=!showF}
   else if(e.code==='KeyV'){setView(!F.on);bird.say(F.on?'第一人稱':'第三人稱',.9)}
   else if(e.code==='KeyR')mic();
+  else if(e.code==='KeyC')visit();
   else if(/^Digit[123]$/.test(e.code))bird.select(+e.code.slice(-1)-1)});
  addEventListener('keyup',e=>{const k=MAP[e.code];if(k)delete keys[k]});
  addEventListener('blur',()=>{if(active)pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)pause()});
