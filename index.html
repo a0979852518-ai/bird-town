@@ -52,7 +52,14 @@ body.gone #c{filter:grayscale(.85) brightness(.72);transition:filter .8s}body.go
 #tip{bottom:28px;font-size:15px}#say{bottom:62px;font-size:21px}
 #mark{position:fixed;left:0;top:0;pointer-events:none}#mark::before{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0006,inset 0 0 0 1px #0006}#mark span{position:absolute;left:20px;top:-12px;white-space:nowrap;font-size:14px;font-weight:700;text-shadow:0 1px 4px #000c}
 #go{position:fixed;inset:0;display:grid;place-content:center;background:#06224a66;cursor:pointer}
-#go .plate{position:static;padding:26px 34px 22px;width:min(440px,calc(100vw - 24px))}#go h2{margin:0;font-size:32px;font-weight:900;letter-spacing:.1em;line-height:1.2}
+#go .plate{position:static;padding:26px 32px 24px;width:min(860px,calc(100vw - 24px));max-height:calc(100vh - 20px);overflow:auto;display:grid;grid-template-columns:1.15fr 1fr;gap:0 36px;align-items:start}#go h2{grid-column:1/-1}#goR{margin-top:16px}
+#goN{display:grid;gap:10px;margin-bottom:18px;padding-bottom:18px;border-bottom:1.5px solid #ffffff40;cursor:default}#goN h3{margin:0;font-size:18px;font-weight:900}#goN p{margin:0;font-size:14px;line-height:1.55;color:var(--soft)}#goN label{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;font-weight:700}
+#goN input{min-width:0;width:100%;height:40px;padding:0 11px;border:1.5px solid #ffffff70;border-radius:6px;background:#ffffff14;color:#fff;font:inherit;font-weight:500}#goN input::placeholder{color:#ffffff80}#goN input:focus-visible{outline:2px solid #fff;outline-offset:1px}#nLink{font-size:14px!important}
+#goN button{min-height:44px;border:1.5px solid #fff;border-radius:6px;font-weight:900;font-size:16px}#goN button:disabled{opacity:.45}#nRoom{display:grid;grid-template-columns:1fr 1fr;gap:10px}#nRoom[hidden]{display:none}#nRoom p,#nRoom input{grid-column:1/-1}#goN #nLeave{border-color:#ffffff70;font-weight:700}
+#tags{position:fixed;inset:0;overflow:hidden}.tag{position:absolute;left:0;top:0;white-space:nowrap;font-size:15px;text-align:center;line-height:1.25;text-shadow:0 1px 4px #000c,0 0 2px #000a}.tag[hidden]{display:none}.tag b{display:block;font-weight:900}.tag span{font-size:13px;font-weight:700}.tag.out{opacity:.8}
+#mates{left:20px;top:20px;padding:11px 15px 12px;min-width:168px;font-size:14px}#mates[hidden],#fps[hidden]{display:none}#mates strong{font-weight:900}#mates p{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:8px 0 0}#mates b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mates i{grid-column:1/-1;grid-row:2;height:5px;border-radius:3px;background:#ffffff38;overflow:hidden}#mates u{display:block;height:100%;background:#7be08a;transform-origin:left}#mates span{color:var(--soft);font-weight:500;font-variant-numeric:tabular-nums}
+#fps{position:fixed;right:20px;top:18px;margin:0;font-size:15px;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000c}
+@media (max-width:760px){#go .plate{grid-template-columns:1fr}}#go h2{margin:0;font-size:32px;font-weight:900;letter-spacing:.1em;line-height:1.2}
 #go dl{display:grid;grid-template-columns:auto 1fr;gap:7px 18px;margin:16px 0 18px;font-size:16px}#go dt{font-weight:900}#go dd{margin:0;color:var(--soft)}
 #goB{width:100%;min-height:52px;background:#fff;color:var(--plate);border-radius:7px;font-size:19px;font-weight:900}#goM{width:100%;margin-top:6px;font-size:15px}
 #load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0b4a9e;font-weight:700;font-size:20px;transition:opacity .5s}
@@ -62,8 +69,8 @@ body.gone #c{filter:grayscale(.85) brightness(.72);transition:filter .8s}body.go
 <p id="msg"></p>
 <section class="plate" id="who" hidden><div><b id="wn"></b><span id="wd"></span></div><button id="wx">放開</button></section>
 <nav class="plate" id="bar"><button id="bBird" aria-pressed="false">當鳥</button><button id="bMap" aria-pressed="true">俯瞰</button><button id="bFol" aria-pressed="false">跟隨</button><button id="bFly" aria-pressed="false">巡覽</button><i></i><button id="bPause" aria-pressed="false">暫停</button><button id="bSpd" aria-label="模擬速度">1×</button></nav>
-<div id="fly" hidden><p id="say" hidden></p><p id="tip"></p><div id="mark" hidden><span id="markT"></span></div><div id="red"></div><div id="dead" hidden><h2>麻雀死了</h2><p id="deadT"></p><p>按 Space 重生</p></div><div class="plate" id="meter"><div class="hp"><span>血量</span><b id="hp">100</b></div><div class="bar"><i id="hbar"></i></div><b id="kmh" class="v">0</b><small>公里／時</small><div class="bar"><i id="kbar"></i></div><span>離地 <span id="alt">0.0</span> 公尺　<span id="mic"></span></span></div></div>
-<section id="go" hidden><div class="plate"><h2 id="goT">禾雀鎮</h2><dl><dt>滑鼠</dt><dd>控制方向</dd><dt>W</dt><dd>拍翅往前飛，放開就滑翔，太慢會掉下去</dd><dt>S</dt><dd>煞車，按住就拍翅停在空中</dd><dt>A　D</dt><dd>大角度轉彎</dd><dt>Shift</dt><dd>按住加速，往下衝時會收翅</dd><dt>Space</dt><dd>起飛，飛行時降落在圓圈標示處</dd><dt>V</dt><dd>切換第一人稱、第三人稱</dd><dt>其他</dt><dd>滾輪調鏡頭遠近、T 回起點、N 聲音、1 2 3 換體型、R 用麥克風控制鳥喙</dd></dl><label id="goS">飛行速度<input id="pace" type="range" min="0.5" max="1.8" step="0.05" value="1"><span id="paceT"></span></label><button id="goB">點一下開始飛</button><button id="goM">看小鎮地圖（Tab）</button></div></section>
+<div id="fly" hidden><p id="say" hidden></p><p id="tip"></p><div id="mark" hidden><span id="markT"></span></div><div id="red"></div><div id="tags"></div><div class="plate" id="mates" hidden><strong id="mateT"></strong></div><p id="fps" hidden></p><div id="dead" hidden><h2>麻雀死了</h2><p id="deadT"></p><p>按 Space 重生</p></div><div class="plate" id="meter"><div class="hp"><span>血量</span><b id="hp">100</b></div><div class="bar"><i id="hbar"></i></div><b id="kmh" class="v">0</b><small>公里／時</small><div class="bar"><i id="kbar"></i></div><span>離地 <span id="alt">0.0</span> 公尺　<span id="mic"></span></span></div></div>
+<section id="go" hidden><div class="plate"><h2 id="goT">禾雀鎮</h2><div id="goL"><dl><dt>滑鼠</dt><dd>控制方向</dd><dt>W</dt><dd>拍翅往前飛，放開就滑翔，太慢會掉下去</dd><dt>S</dt><dd>煞車，按住就拍翅停在空中</dd><dt>A　D</dt><dd>大角度轉彎</dd><dt>Shift</dt><dd>按住加速，往下衝時會收翅</dd><dt>Space</dt><dd>起飛，飛行時降落在圓圈標示處</dd><dt>V</dt><dd>切換第一人稱、第三人稱</dd><dt>其他</dt><dd>滾輪調鏡頭遠近、T 回起點、N 聲音、F 顯示 FPS、1 2 3 換體型、R 用麥克風控制鳥喙</dd></dl></div><div id="goR"><div id="goN"><h3>和朋友一起飛</h3><label>你的名字<input id="nName" maxlength="10" placeholder="麻雀" autocomplete="off"></label><button id="nOpen">開房間</button><div id="nRoom" hidden><p>把連結傳給朋友，打開就會出現在同一個小鎮。最多 4 個人。</p><input id="nLink" readonly aria-label="房間連結"><button id="nCopy">複製連結</button><button id="nLeave">離開房間</button></div><p id="nMsg" role="status" hidden></p></div><label id="goS">飛行速度<input id="pace" type="range" min="0.5" max="1.8" step="0.05" value="1"><span id="paceT"></span></label><button id="goB">點一下開始飛</button><button id="goM">看小鎮地圖（Tab）</button></div></div></section>
 <div id="load">正在蓋城鎮…</div>
 
 <!--
@@ -496,6 +503,7 @@ if(typeof module!=='undefined')module.exports=SIM;
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="bird/data.js"></script>
+<script src="bird/net.js"></script>
 <script src="bird/bird.js"></script>
 <script id="view">
 /* ============ 2. 畫面 ============ */
@@ -704,8 +712,18 @@ const inst=(g,n,m=MAT.plain,sh=1)=>{const o=new THREE.InstancedMesh(g,m,n);o.fru
 const put=(o,i,x,y,z,a,sx=1,sy=1,sz=1)=>{const m=o.instanceMatrix.array,k=i*16,c=Math.cos(a),s=Math.sin(a);m[k]=c*sx;m[k+1]=0;m[k+2]=-s*sx;m[k+3]=0;m[k+4]=0;m[k+5]=sy;m[k+6]=0;m[k+7]=0;m[k+8]=s*sz;m[k+9]=0;m[k+10]=c*sz;m[k+11]=0;m[k+12]=x;m[k+13]=y;m[k+14]=z;m[k+15]=1};
 const leg=(o,i,x,y,z,a,w,k0)=>{const m=o.instanceMatrix.array,k=i*16,c=Math.cos(a),s=Math.sin(a),C=Math.cos(w),q=Math.sin(w);m[k]=c*k0;m[k+1]=0;m[k+2]=-s*k0;m[k+3]=0;m[k+4]=s*q*k0;m[k+5]=C*k0;m[k+6]=c*q*k0;m[k+7]=0;m[k+8]=s*C*k0;m[k+9]=-q*k0;m[k+10]=c*C*k0;m[k+11]=0;m[k+12]=x;m[k+13]=y;m[k+14]=z;m[k+15]=1};
 /* 樹:近處用完整的樹枝與葉叢,遠處換成簡化樹形,每幾格重新分配一次 */
+// 把固定不動的一大群小物件依位置切塊,鏡頭外和太遠的整塊不畫(影子也一樣)
+const CHUNK=[];
+function chunk(o,cell,far){
+  const G=new Map,m=new THREE.Matrix4,p=new THREE.Vector3,q=new THREE.Quaternion,k=new THREE.Vector3;o.geometry.computeBoundingSphere();const R=o.geometry.boundingSphere.radius+o.geometry.boundingSphere.center.length();
+  for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);m.decompose(p,q,k);const id=Math.floor(p.x/cell)+'|'+Math.floor(p.z/cell);let g=G.get(id);if(!g)G.set(id,g={L:[],b:new THREE.Box3,k:0});g.L.push(i);g.b.expandByPoint(p);g.k=Math.max(g.k,k.x,k.y,k.z)}
+  for(const g of G.values()){
+    const e=new THREE.BufferGeometry,n=new THREE.InstancedMesh(e,o.material,g.L.length);for(const a in o.geometry.attributes)e.setAttribute(a,o.geometry.attributes[a]);e.setIndex(o.geometry.index);
+    e.boundingSphere=g.b.getBoundingSphere(new THREE.Sphere);e.boundingSphere.radius+=R*g.k;g.L.forEach((i,j)=>{o.getMatrixAt(i,m);n.setMatrixAt(j,m);if(o.instanceColor)n.setColorAt(j,new THREE.Color().fromArray(o.instanceColor.array,i*3))});
+    n.castShadow=o.castShadow;n.receiveShadow=o.receiveShadow;n.frustumCulled=true;n.userData={c:e.boundingSphere.center,r:e.boundingSphere.radius,far};scene.add(n);CHUNK.push(n)}
+  scene.remove(o)}
 let NEAR=phone?50:105;
-const TREES=S.trees.slice(),CAP=phone?36:130,near=[],far=[],swayT={value:0};
+const TREES=S.trees.slice(),CAP=phone?36:130,near=[],far=[],swayT={value:0};let TOPS=CAP,SEE=1; // 精細樹的上限、小物件可見距離的倍率
 for(let i=0;i<240;i++){const t=rnd()*6.283,q=rr(270,570),x=MID.x+Math.cos(t)*q*1.05,z=MID.z+Math.sin(t)*q;if((x>BOX.x0-46&&x<BOX.x1+46&&z>BOX.z0-46&&z<BOX.z1+46)||(x>cx0-7&&x<cx1+7))continue;TREES.push({x,z,y:0,a:rnd()*6.283,s:rr(.9,1.4),sp:pick([0,0,2,4,3])})}
 {
   const LV=[[],[],[],[]];for(let i=0;i<34;i++)LV[0].push([128+rr(-86,86),rr(16,196),46,21,rr(-1.2,1.2),pick(['#94c25a','#82b44e','#a9d26c','#6f9f45','#b6d87c'])]);
@@ -738,14 +756,15 @@ const mark=inst(new THREE.OctahedronGeometry(.075),1500,new THREE.MeshBasicMater
 function lod(){
   cam.updateMatrixWorld();frs.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const c=cam.position,cand=[],F=S.kinds.map(()=>[]),A=S.kinds.map(()=>[]);
   for(const t of TREES){const K=S.kinds[t.sp];ball.center.set(t.x,K.H*t.s*.5,t.z);ball.radius=K.H*t.s+22;if(!frs.intersectsSphere(ball))continue;const d=Math.hypot(t.x-c.x,4-c.y,t.z-c.z);d<(t.nr?NEAR*1.08:NEAR)?cand.push([d,t]):(t.nr=0,F[t.sp].push(t))}
-  cand.sort((a,b)=>a[0]-b[0]).forEach(([,t],i)=>{t.nr=i<CAP;(t.nr?A:F)[t.sp].push(t)});
+  cand.sort((a,b)=>a[0]-b[0]).forEach(([,t],i)=>{t.nr=i<TOPS;(t.nr?A:F)[t.sp].push(t)});
   const fill=(o,L)=>{if(!o)return;o.count=L.length;L.forEach((t,i)=>{put(o,i,t.x,t.y,t.z,t.a,t.s,t.s,t.s);o.setColorAt(i,t.col)});o.visible=!!L.length;o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true};
   S.kinds.forEach((K,i)=>{fill(near[i][0],A[i]);fill(near[i][1],A[i]);fill(far[i],F[i])});
+  for(const o of CHUNK)o.visible=view.mode!=='bird'||Math.hypot(o.userData.c.x-c.x,c.y,o.userData.c.z-c.z)<o.userData.far*SEE+o.userData.r;
   for(const o of cables)o.visible=Math.hypot(o.userData.x-c.x,c.y*.8,o.userData.z-c.z)<165;
   if(showP){const f=view.mode==='fly'||view.dist>90?90:Math.max(25,view.dist*1.2),q=S.nearPerches(view.mode==='fly'?c.x:view.x,view.mode==='fly'?c.y:5,view.mode==='fly'?c.z:view.z,f),n=Math.min(1500,q.length),k=Math.max(1,view.dist/28);mark.count=n;for(let i=0;i<n;i++){const p=q[i];put(mark,i,p.x,p.y+.06*k,p.z,p.a,k,k,k);mark.setColorAt(i,p.on==='電線'?MK[2]:p.open?MK[0]:MK[1])}mark.instanceMatrix.needsUpdate=true;if(mark.instanceColor)mark.instanceColor.needsUpdate=true}else mark.count=0}
 { // 遠方的雲
   const g=new THREE.IcosahedronGeometry(1,1),o=inst(g,48,new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x8a949c,fog:false}),0);let i=0;for(let k=0;k<8;k++){const t=k/8*6.28+rnd()*.5,r=rr(760,980),x=MID.x+Math.cos(t)*r,z=MID.z+Math.sin(t)*r,y=rr(210,330);for(let j=0;j<6;j++)put(o,i++,x+rr(-60,60),y+rr(-6,10),z+rr(-40,40),rnd()*6,rr(26,48),rr(9,17),rr(22,40))}scene.userData.cloud=o}
-for(const a of S.areas)if(a.reedG){const o=inst(a.reedG.build(),a.reeds.length);a.reeds.forEach((q,i)=>{put(o,i,q.x,.2,q.z,i*2.4,q.s,q.s,q.s);o.setColorAt(i,WH.clone().offsetHSL(0,0,-rnd()*.15))})}
+for(const a of S.areas)if(a.reedG){const o=inst(a.reedG.build(),a.reeds.length);a.reeds.forEach((q,i)=>{put(o,i,q.x,.2,q.z,i*2.4,q.s,q.s,q.s);o.setColorAt(i,WH.clone().offsetHSL(0,0,-rnd()*.15))});o.castShadow=false;chunk(o,34,170)}
 // 車體
 const GL=C(0x2c3a46),BK=C(0x25272a),mk={
   car(){const g=new Geo;g.frus(0,.32,0,1.78,4.25,1.72,4.12,.5,WH);g.frus(0,.82,-.15,1.62,2.5,1.34,1.55,.56,GL,{top:WH});g.frus(0,1.37,-.15,1.38,1.62,1.3,1.5,.05,WH);g.frus(0,.3,0,1.84,4.3,1.84,4.3,.16,BK);for(const x of[-.8,.8])for(const z of[-1.3,1.35])g.wheel(x,.33,z,.33,.24,BK);for(const x of[-.6,.6])g.quad([x-.2,.55,2.135],[x+.2,.55,2.135],[x+.2,.72,2.1],[x-.2,.72,2.1],C(0xfffbe8));return g},
@@ -755,7 +774,7 @@ const GL=C(0x2c3a46),BK=C(0x25272a),mk={
     if(r){const s=C(0xe3b48f),t=C(0x3f5f86);g.frus(0,.8,-.32,.4,.28,.46,.26,.58,t,{oz:.06});for(const x of[-.15,.15]){g.frus(x,.62,-.12,.16,.5,.16,.5,.18,C(0x3a3f4a));g.frus(x,.3,.14,.14,.16,.14,.16,.36,C(0x3a3f4a))}for(const x of[-.27,.27])g.quad([x-.05,1.28,-.2],[x+.05,1.28,-.2],[x+.05,1.03,.38],[x-.05,1.03,.38],t);g.frus(0,1.38,-.24,.2,.2,.18,.18,.12,s);g.frus(0,1.46,-.24,.27,.3,.2,.22,.28,WH)}return g}};
 const PAL={car:[0xf4f4f2,0xe8e8e6,0xc9ccd0,0x8d9298,0x3c4046,0x9b2d28,0x2f4d7a,0xd9d2c0,0x51656a].map(C),taxi:[C(0xf5c211)],truck:[0x2f69b5,0x2f69b5,0xf1f1ee].map(C),bus:[C(0x58a56a),C(0xe8a23a)],scooter:[0xf2f0ea,0xd8432f,0x2b2e33,0x7fb3b0,0xe3a93a,0x5f7fa8,0xb9bdc0].map(C)};
 const veh={};for(const t of['car','truck','bus','scooter'])veh[t]={list:S.cars.filter(c=>c.t===t||t==='car'&&c.t==='taxi')};
-for(const t in veh){const q=veh[t],pk=S.parked.filter(p=>p.t===t);q.m=inst(mk[t](1).build(),q.list.length);q.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);q.list.forEach((c,i)=>q.m.setColorAt(i,PAL[c.t][c.hue*PAL[c.t].length|0]));if(pk.length){const o=inst(mk[t](0).build(),pk.length);pk.forEach((p,i)=>{put(o,i,p.x,t==='scooter'?.18:.2,p.z,p.a);o.setColorAt(i,pick(PAL[t]))})}}
+for(const t in veh){const q=veh[t],pk=S.parked.filter(p=>p.t===t);q.m=inst(mk[t](1).build(),q.list.length);q.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);q.col=q.list.map(c=>PAL[c.t][c.hue*PAL[c.t].length|0]);q.list.forEach((c,i)=>q.m.setColorAt(i,q.col[i]));q.m.instanceColor.setUsage(THREE.DynamicDrawUsage);if(pk.length){const o=inst(mk[t](0).build(),pk.length);pk.forEach((p,i)=>{put(o,i,p.x,t==='scooter'?.18:.2,p.z,p.a);o.setColorAt(i,pick(PAL[t]))});chunk(o,90,260)}}
 const DIM={car:[1.78,4.3,.62],taxi:[1.78,4.3,.62],truck:[1.72,4.9,.62],bus:[2.5,10,.8],scooter:[.34,1.75,.55]},nc=S.cars.length;
 const unlit=o=>new THREE.MeshBasicMaterial({color:0xffffff,...o});
 const lampG=(()=>{const g=new Geo;for(const x of[-.38,.38])g.frus(x,-.07,0,.2,.06,.2,.06,.15,WH,{bot:1});return g.build()})(),tail=inst(lampG,nc,unlit(),0);
@@ -784,18 +803,20 @@ function signals(t){bulbs.forEach((b,i)=>{let on;if(i<heads.length){const f=S.li
 /* ---- 居民 ---- */
 const SHIRT=[0xe05a47,0xf2c14e,0x3f7fb0,0xf6f3ec,0x6fa56a,0xd98aa0,0x5c5f86,0x2f8f8a,0xe88f4a,0xbfc4c9].map(C),PANT=[0x3a4256,0x5a5148,0x2b2d33,0x7a8794,0x8a7a62].map(C),HAIR=[0x1f1b19,0x2c2420,0x3a2c24].map(C),np=S.peds.length;
 const body=(()=>{const g=new Geo;g.frus(0,.82,0,.34,.24,.46,.27,.6,WH);for(const x of[-.27,.27])g.frus(x,.84,0,.1,.13,.12,.15,.55,WH);return g.build()})(),head=(()=>{const g=new Geo,s=C(0xe8b894),H=C(0x2a211d);g.frus(0,1.42,0,.13,.13,.13,.13,.07,s);g.frus(0,1.48,.01,.22,.23,.25,.25,.18,s);g.frus(0,1.6,-.03,.28,.27,.22,.2,.17,H);g.frus(0,1.46,-.12,.26,.07,.27,.08,.2,H);return g.build()})(),legG=(()=>{const g=new Geo;g.frus(0,-.82,0,.13,.15,.17,.2,.84,WH);g.frus(0,-.82,.05,.14,.27,.13,.2,.09,C(0x444));return g.build()})();
-const pB=inst(body,np),pH=inst(head,np),pL=inst(legG,np),pR=inst(legG,np);S.peds.forEach((p,i)=>{const s=p.kid?C(0xffd84a):SHIRT[p.c1*10|0],t=p.kid?C(0x2f4d7a):PANT[p.c2*5|0];pB.setColorAt(i,s);pL.setColorAt(i,t);pR.setColorAt(i,t);pH.setColorAt(i,p.role==='elder'?C(0xffffff):C(0xf2e8e0))});
+const pB=inst(body,np),pH=inst(head,np),pL=inst(legG,np),pR=inst(legG,np);const pedCol=S.peds.map(p=>[p.kid?C(0xffd84a):SHIRT[p.c1*10|0],p.kid?C(0x2f4d7a):PANT[p.c2*5|0],p.role==='elder'?C(0xffffff):C(0xf2e8e0)]);for(const o of[pB,pH,pL,pR]){o.setColorAt(0,WH);o.instanceColor.setUsage(THREE.DynamicDrawUsage)}
 for(const o of[pB,pH,pL,pR,tail,blink,beam])o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 const RD=C(0xff2a1a),RD0=C(0x7a1c16),RN=C(0xc4231a);let nf=0;
 function agents(t){
   S.poseAll();
-  for(const k in veh){const q=veh[k];q.list.forEach((c,i)=>put(q.m,i,c.x,0,c.z,c.a));q.m.instanceMatrix.needsUpdate=true}
+  // 飛行時只畫看得到的車和人:太遠的、在鏡頭後面的都不畫
+  const fb=view.mode==='bird',cx=cam.position.x,cz=cam.position.z,e=cam.matrixWorld.elements,fx=-e[8],fz=-e[10],see=(o,R)=>{if(!fb)return true;const x=o.x-cx,z=o.z-cz;return x*x+z*z<R*R&&x*fx+z*fz>-22};
+  for(const k in veh){const q=veh[k];let n=0;q.list.forEach((c,i)=>{if(!see(c,380*SEE))return;put(q.m,n,c.x,0,c.z,c.a);q.m.setColorAt(n++,q.col[i])});q.m.count=n;q.m.visible=n>0;q.m.instanceMatrix.needsUpdate=q.m.instanceColor.needsUpdate=true}
   S.cars.forEach((c,i)=>{const[w,l,y]=DIM[c.t],s=Math.sin(c.a),k=Math.cos(c.a),bx=c.x-s*(l/2+.02),bz=c.z-k*(l/2+.02);put(tail,i,bx,y+.02,bz,c.a,c.t==='scooter'?.45:w/1.18,1,1);tail.setColorAt(i,c.brake?RD:nf>.3?RN:RD0);
     put(beam,i,c.x+s*l/2,.24,c.z+k*l/2,c.a,nf>.05?(c.t==='scooter'?2:3.6):0,1,10);
     const n=c.next,d=c.seg.lane?c.seg.len-c.s:0,tn=c.seg.lane?(d<26&&n?n.turn:'F'):c.seg.turn,on=tn!=='F'&&(t*1.5+c.hue)%1<.55?1:0,z=tn==='R'?-1:1;for(const e of[0,1]){const f=e?1:-1;put(blink,i*2+e,c.x+s*f*(l/2-.04)+k*z*(w/2-.1),y,c.z+k*f*(l/2-.04)-s*z*(w/2-.1),c.a,on,on,on)}});
   for(const o of[tail,blink,beam])o.instanceMatrix.needsUpdate=true;tail.instanceColor.needsUpdate=true;
-  S.peds.forEach((p,i)=>{const s=p.st==='in'?0:p.kid?.92:1.1,y=.18*(p.on?0:1),w=p.mv?Math.sin(p.ph)*.55:0,a=p.a,b=y+(p.mv?Math.abs(Math.cos(p.ph))*.04:0),k=Math.cos(a)*.1*s,q=-Math.sin(a)*.1*s;put(pB,i,p.x,b,p.z,a,s,s,s);put(pH,i,p.x,b,p.z,a,s,s,s);leg(pL,i,p.x-k,b+.84*s,p.z-q,a,w,s);leg(pR,i,p.x+k,b+.84*s,p.z+q,a,-w,s)});
-  for(const o of[pB,pH,pL,pR])o.instanceMatrix.needsUpdate=true}
+  let n=0;S.peds.forEach((p,i)=>{if(p.st==='in'||!see(p,170*SEE))return;const s=p.kid?.92:1.1,y=.18*(p.on?0:1),w=p.mv?Math.sin(p.ph)*.55:0,a=p.a,b=y+(p.mv?Math.abs(Math.cos(p.ph))*.04:0),k=Math.cos(a)*.1*s,q=-Math.sin(a)*.1*s,C3=pedCol[i];put(pB,n,p.x,b,p.z,a,s,s,s);put(pH,n,p.x,b,p.z,a,s,s,s);leg(pL,n,p.x-k,b+.84*s,p.z-q,a,w,s);leg(pR,n,p.x+k,b+.84*s,p.z+q,a,-w,s);pB.setColorAt(n,C3[0]);pL.setColorAt(n,C3[1]);pR.setColorAt(n,C3[1]);pH.setColorAt(n++,C3[2])});
+  for(const o of[pB,pH,pL,pR]){o.count=n;o.visible=n>0;o.instanceMatrix.needsUpdate=o.instanceColor.needsUpdate=true}}
 
 /* ---- 天色 ---- */
 const sun=new THREE.DirectionalLight(0xffffff,1),hemi=new THREE.HemisphereLight(0xffffff,0x9a917c,.6);scene.add(sun,sun.target,hemi);sun.castShadow=true;sun.shadow.mapSize.setScalar(phone?1536:2048);sun.shadow.bias=-.0006;sun.shadow.normalBias=.25;
@@ -853,8 +874,20 @@ const part=h=>h<5?'深夜':h<8?'清晨':h<11?'上午':h<13?'中午':h<17?'下午
 function hud(){const h=S.T.hour,m=Math.floor(h%1*60);$('hhmm').textContent=`${part(h)} ${String(h|0).padStart(2,'0')}:${String(m).padStart(2,'0')}`;$('count').textContent=`${S.cars.length} 車 ${S.peds.filter(p=>p.st!=='in').length} 人`;$('hour').value=h;info()}
 
 /* ---- 主迴圈 ---- */
-let every=phone?2:1,ratio=Math.min(devicePixelRatio||1,phone?1.75:2,Math.max(1,Math.sqrt(3.7e6/(innerWidth*innerHeight)))),level=0,slow=0,fr2=0,sig=0,last=0,hudT=0;
-const size=()=>{gl.setPixelRatio(ratio);gl.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;if(view.mode!=='bird')cam.fov=cam.aspect<.8?58:46;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
+const full=()=>Math.min(devicePixelRatio||1,phone?1.75:2,Math.max(1,Math.sqrt((phone?3.7e6:3.2e6)/(innerWidth*innerHeight))));
+// 畫質等級:[解析度, 影子幾格更新一次, 精細樹距離, 精細樹上限, 小物件距離]
+const QL=[[1,2,105,130,1],[1,3,85,90,.8],[.85,3,70,64,.7],[.72,4,55,44,.6],[.62,6,42,28,.5],[.52,10,30,16,.4]];
+let every=2,ratio=full(),level=0,sig=0,last=0,hudT=0,fps=60;const Qs={t:0,n:0,skip:1.5,good:0,top:0,worst:0};
+function quality(l){level=clamp(l,0,QL.length-1);const q=QL[level];ratio=full()*q[0];every=q[1];NEAR=phone?Math.min(50,q[2]):q[2];TOPS=Math.min(CAP,q[3]);SEE=q[4];size()}
+// 每一秒算一次平均。低於 50 FPS 就降一級,低於 32 降兩級;連續 12 秒都很順才試著升一級,升了又變慢就不再升。
+function pace(dt){
+  if(document.visibilityState!=='visible'||dt>.6){Qs.skip=1;Qs.t=Qs.n=0;return}if(Qs.skip>0){Qs.skip-=dt;return}
+  Qs.t+=dt;Qs.n++;if(Qs.t<1)return;fps=Qs.n/Qs.t;Qs.t=Qs.n=0;
+  if(level===0&&fps<50)Qs.f0=fps;if(Qs.lock)return;
+  if(level>=3&&fps<50&&fps<Qs.f0*1.1){Qs.lock=1;quality(1);return} // 降了畫質也沒變快,代表不是顯示卡的問題(例如省電模式鎖 30 FPS),把畫質還回來
+  if(fps<50&&level<QL.length-1){if(Qs.up)Qs.top=level+1;quality(level+(fps<32?2:1));Qs.good=0;Qs.up=0;Qs.skip=.6}
+  else if(fps>57&&level>Qs.top){if(++Qs.good>12){Qs.good=0;Qs.up=1;quality(level-1);Qs.skip=.6}}else{Qs.good=0;if(fps>54)Qs.up=0}}
+const size=()=>{gl.setPixelRatio(ratio);gl.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;if(view.mode!=='bird')cam.fov=cam.aspect<.8?58:46;cam.updateProjectionMatrix()};addEventListener('resize',()=>{ratio=full()*QL[level][0];size()});size();
 gl.shadowMap.autoUpdate=false;
 function render(dt){
   const t=performance.now()/1000,fb=view.mode==='bird';agents(t);if(fb)bird.update(dt);if(++sig%4===0||dt===0)signals(t);if(sig%6===1||dt===0)daylight(S.T.hour);
@@ -864,13 +897,12 @@ function render(dt){
   const x=Math.round(view.x/g)*g,z=Math.round(view.z/g)*g;sun.target.position.set(x,0,z);sun.position.set(x,0,z).addScaledVector(sun.userData.d,400);
   if(sig%6===2||dt===0)lod();swayT.value=t%1000;
   if(sig%every===0||dt===0)gl.shadowMap.needsUpdate=true;sky.position.copy(cam.position);wt.offset.y=S.T.time*.02%1;if(fb){cam.updateMatrixWorld();bird.wind(dt)}gl.render(scene,cam);if(fb){bird.post();bird.hud(dt)}}
-// 跟不上約 46 FPS 時逐級降畫質:解析度 → 陰影更新頻率 → 精細樹的距離
-function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.1,(ms-last)/1000||.016);last=ms;
+function loop(ms){requestAnimationFrame(loop);const raw=(ms-last)/1000||.016,dt=Math.min(.1,raw);last=ms;
   if(!paused){let q=Math.min(dt*speed,.5);while(q>0){const s=Math.min(q,.04);S.step(s);q-=s}}
   render(dt);if((hudT+=dt)>.25){hudT=0;hud()}
-  if(ms>6000&&document.visibilityState==='visible'){slow=slow*.97+dt*.03;if(++fr2>120&&slow>.0215&&level<5){fr2=0;level++;if(level===1||level===4){ratio=Math.max(level===1?1:.75,ratio*.72);size()}else if(level===2)every=Math.max(every,3);else if(level===3)NEAR=55;else every=6}}}
-const bird=!phone&&window.BIRD_DATA&&window.BirdGame?window.BirdGame({scene,cam,gl,S,soup:SOUP,view,el,setMode,level:()=>level}):null;SOUP.length=0;if(!bird)$('bBird').remove();
-window.TOWN={bird,sim:S,scene,cam,view,gl,render,setMode,hud,lod,near,cables,fly,info:()=>gl.info.render};
+  pace(raw)}
+const bird=!phone&&window.BIRD_DATA&&window.BirdGame?window.BirdGame({scene,cam,gl,S,soup:SOUP,view,el,setMode,level:()=>level,fps:()=>[Math.round(fps),QL.length-level,QL.length]}):null;SOUP.length=0;if(!bird)$('bBird').remove();
+window.TOWN={bird,quality,pace,get level(){return level},sim:S,scene,cam,view,gl,render,setMode,hud,lod,near,cables,fly,info:()=>gl.info.render};
 const old=window.claude?.hot?.data;if(old?.hour!=null)S.T.hour=old.hour;window.claude?.hot?.snapshot?.(()=>({hour:S.T.hour}));
 hud();const manual=window.TOWN_MANUAL;if(bird&&!window.TOWN_MAP)setMode('bird');if(!manual)requestAnimationFrame(loop);
 $('msg').textContent=phone?'單指移動，雙指縮放與旋轉；點車或人可以跟隨':'左鍵拖曳移動，右鍵旋轉，滾輪縮放；點車或人可以跟隨';setTimeout(()=>$('msg').style.opacity=0,9000);

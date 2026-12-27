@@ -19,7 +19,8 @@
 | 滾輪 | 鏡頭遠近 |
 | E / M / R | 啄 / 張嘴 / 用麥克風控制鳥喙（只在本機算音量，不錄音、不上傳） |
 | 1 2 3 | 停著的時候換體型 |
-| T / N / Esc / Tab | 回起點 / 聲音 / 暫停 / 看小鎮地圖 |
+| T / N / F | 回起點 / 聲音 / 顯示 FPS 和畫質等級 |
+| Esc / Tab | 暫停 / 看小鎮地圖 |
 
 ### 飛行規則
 
@@ -37,6 +38,16 @@
 - 血量歸零就死亡，按 Space 在附近的電線上重生。
 - 撞擊後骨架會放軟：頭、尾巴、翅膀和腳共 21 個關節，從撞上那一刻的姿勢和速度開始，各自碰到地板、牆或車，所以怎麼撞就怎麼彎。活著的話過一會兒會穩住或爬起來。
 
+## 和朋友一起飛
+
+1. 在開始畫面填名字，按「開房間」，把連結傳給朋友。
+2. 朋友打開連結就會進到同一個房間，最多 4 個人。
+3. 看得到彼此的位置、拍翅、撞擊時的骨架、血量和名字；兩隻鳥高速相撞會一起翻滾扣血。
+
+- 瀏覽器之間直接連線（WebRTC），沒有遊戲伺服器。配對用 [Trystero](https://github.com/dmotz/trystero)，只在互相找到對方時借用公開的 Nostr 中繼站，連上後遊戲資料不經過它。
+- 有些學校、公司或手機網路會擋直接連線，這時會顯示「有朋友連不上」，其中一邊換個網路再試。
+- 車、行人和紅綠燈目前每個人各自運作，還沒有同步。
+
 ## 看地圖
 
 | 裝置 | 移動 | 旋轉 | 縮放 | 跟隨 |
@@ -53,8 +64,11 @@
 | `index.html` | 小鎮。`<script id="sim">` 是地圖資料與模擬邏輯，`<script id="view">` 是畫面與操作 |
 | `bird/bird.js` | 鳥：碰撞、飛行、降落、撞擊、聲音、特效、鏡頭、操作 |
 | `bird/data.js` | 麻雀模型（29 段動作）、三種體型的數值、骨架對照 |
+| `bird/net.js` | 連線：房間、送收姿勢、補平順、互撞、名字標示 |
+| `bird/trystero.min.js` | Trystero 0.27.0，開房間時才載入 |
 | `vendor/three.min.js` | three.js r128，只給本機測試用；網頁版從 CDN 載入 |
 | `tools/test_bird.py` | 鳥的測試：起飛、速度、煞停、轉彎、貼地、穿橋、降落、傷害、骨架彎折、死亡重生、亂按 |
+| `tools/test_net.py` `tools/relay.js` | 連線測試：本機配對伺服器加 5 個瀏覽器視窗 |
 | `tools/test_page.py` | 網頁測試：按每個按鈕、真的用鍵盤飛，並檢查停棲點真的在樹枝或電線上 |
 | `tools/test_map.js` `tools/test_sim.js` | 地圖與交通測試（`node`） |
 
@@ -91,9 +105,10 @@
 
 ## 效能
 
-- 105 公尺內最多 130 棵樹用完整枝葉，其餘用簡化樹形；看不到的樹不畫。
-- 跟不上約 46 FPS 時會自動逐級降低畫質：解析度、邊緣模糊、陰影更新頻率、精細樹的距離。
+- 每格約畫 29 萬到 55 萬個三角形、約 170 次繪製，影子每兩格更新一次；程式運算每格約 1 毫秒。
+- 飛行時不畫鏡頭後面和太遠的車、行人、蘆葦、停放的車；105 公尺內最多 130 棵樹用完整枝葉。
+- 自動畫質：每秒量一次 FPS，低於 50 就降一級，低於 32 降兩級，連續 12 秒都順才升回來。依序調整解析度、影子更新頻率、精細樹和小物件的可見距離。遊戲中按 F 可以看目前的 FPS 和畫質等級。
 
 ## 授權
 
-交通核心改寫自 [RoadTrafficSimulator](https://github.com/volkhin/RoadTrafficSimulator)（MIT，Copyright (C) 2014 Artem Volkhin），完整授權聲明在 `index.html` 裡。樹木的分枝生長法改寫自 [EZ-Tree](https://github.com/dgreenheck/ez-tree)（MIT，Copyright (c) 2024 Daniel Greenheck）。three.js 也是 MIT 授權。
+交通核心改寫自 [RoadTrafficSimulator](https://github.com/volkhin/RoadTrafficSimulator)（MIT，Copyright (C) 2014 Artem Volkhin），完整授權聲明在 `index.html` 裡。樹木的分枝生長法改寫自 [EZ-Tree](https://github.com/dgreenheck/ez-tree)（MIT，Copyright (c) 2024 Daniel Greenheck）。three.js 和 Trystero 也是 MIT 授權。

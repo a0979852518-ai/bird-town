@@ -650,6 +650,12 @@ class Bird{
   if(this.dead||n<1)return;this.hp=max(0,this.hp-n/sqrt(this.a.scale));this.flash=clamp(this.flash+.25+n/70);this.hurtAt=this.clock;this.why=why;this.emit('hurt',clamp(n/60));
   if(this.hp<=0){this.dead=true;this.deadT=0;this.approach=false;this.emit('die');if(this.state!=='Tumble')this.loose(this.v,[0,0,0])}
  }
+ // 和別人的鳥相撞:兩隻一樣重,各分到一半多一點的速度變化。n 是自己被推開的方向,vn 是相對速度
+ meet(n,vn,who){
+  if(this.dead||this.state==='Tumble')return;const hit=vn*.6,v=V.add(this.v,V.scale(n,vn*.7));
+  if(hit>3.6){this.v=V.add(v,[0,this.flying?0:.9,0]);this.crash(n,hit,'和'+who+'相撞')}
+  else if(this.flying){this.v=v;this.emit('bump',clamp(hit/4,.15,1))}
+ }
  // 骨架放軟:每個關節帶著撞上那一刻的速度開始自己動
  loose(v,spin){
   this.q=this.attitude;this.rag=new Rag(this,this.rig,v,spin);this.approach=false;this.held=this.ride=this.spot=null;this.phase=[-1,-1];this.brake=this.gear=this.hov=this.hv=this.heave=this.stall=0;this.restT=0;this.near=this.prox=0;this.set('Tumble')
@@ -761,14 +767,18 @@ window.BirdGame=function(E){
  const home={x:spot.x,y:spot.y,z:spot.z,yaw:0,held:spot},bird=new Bird(D.profiles,town,home),fx=new Fx(town),sound=new Sound();
  bird.rig=rig;bird.beatForce=rig.stroke();const note=m=>bird.say(m,3),mouth=new Mouth(note);
  // 鳥的模型:骨架動作在 CPU 算,頂點在 GPU 變形
- const uni={value:rig.joints},g=new THREE.BufferGeometry(),ib=new THREE.InterleavedBuffer(rig.geo.vertices,17),at=(n,s,o)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(ib,s,o));
+ const g=new THREE.BufferGeometry(),ib=new THREE.InterleavedBuffer(rig.geo.vertices,17),at=(n,s,o)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(ib,s,o));
  at('position',3,0);at('normal',3,3);at('color',3,6);at('jn',4,9);at('wt',4,13);g.setIndex(new THREE.BufferAttribute(rig.geo.indices,1));
  const skin='mat4 rg=bones[int(jn.x)]*wt.x+bones[int(jn.y)]*wt.y+bones[int(jn.z)]*wt.z+bones[int(jn.w)]*wt.w;',head='attribute vec4 jn,wt;uniform mat4 bones[19];\n';
- const mat=new THREE.MeshLambertMaterial({vertexColors:true}),dep=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
- mat.onBeforeCompile=o=>{o.uniforms.bones=uni;o.vertexShader=head+o.vertexShader.replace('#include <beginnormal_vertex>',skin+'vec3 objectNormal=mat3(rg)*normal;').replace('#include <begin_vertex>','vec3 transformed=(rg*vec4(position,1.)).xyz;');o.fragmentShader=o.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=1.18;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*.17;')};
- dep.onBeforeCompile=o=>{o.uniforms.bones=uni;o.vertexShader=head+o.vertexShader.replace('#include <begin_vertex>',skin+'vec3 transformed=(rg*vec4(position,1.)).xyz;')};
- const body=new THREE.Mesh(g,mat);body.customDepthMaterial=dep;body.castShadow=true;body.frustumCulled=false;body.matrixAutoUpdate=false;
- const blob=new THREE.Mesh(new THREE.CircleGeometry(1,20).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x10151a,transparent:true,opacity:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+ const shadeG=new THREE.CircleGeometry(1,20).rotateX(-Math.PI/2),shadeM=new THREE.MeshBasicMaterial({color:0x10151a,transparent:true,opacity:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+ function figure(rig){
+  const uni={value:rig.joints},mat=new THREE.MeshLambertMaterial({vertexColors:true}),dep=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+  mat.onBeforeCompile=o=>{o.uniforms.bones=uni;o.vertexShader=head+o.vertexShader.replace('#include <beginnormal_vertex>',skin+'vec3 objectNormal=mat3(rg)*normal;').replace('#include <begin_vertex>','vec3 transformed=(rg*vec4(position,1.)).xyz;');o.fragmentShader=o.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=1.18;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*.17;')};
+  dep.onBeforeCompile=o=>{o.uniforms.bones=uni;o.vertexShader=head+o.vertexShader.replace('#include <begin_vertex>',skin+'vec3 transformed=(rg*vec4(position,1.)).xyz;')};
+  const body=new THREE.Mesh(g,mat);body.customDepthMaterial=dep;body.castShadow=true;body.frustumCulled=false;body.matrixAutoUpdate=false;
+  const blob=new THREE.Mesh(shadeG,shadeM.clone());return{rig,body,blob}
+ }
+ const me=figure(rig),{body,blob}=me;
  // 風絲:固定在世界裡,飛得越快拖得越長
  const LN=170,lp=new Float32Array(LN*6),seeds=Array.from({length:LN},()=>[Math.random()*30,Math.random()*15,Math.random()*30]),lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(lp,3).setUsage(THREE.DynamicDrawUsage));
  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,fog:false}));lines.frustumCulled=false;lines.renderOrder=2;
@@ -793,10 +803,10 @@ window.BirdGame=function(E){
  function start(){if(!free)lock();start.done=true;resume()}
  function pause(){if(!running)return;running=false;clear();$('go').hidden=false;$('goT').textContent='暫停中';$('goB').textContent='點一下繼續';mouth.stop();document.exitPointerLock?.()}
  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===el)free=false;else if(active&&running&&!free)pause()});
- $('go').addEventListener('click',e=>{if(e.target.closest('#goM,#goS'))return;start()});
+ $('go').addEventListener('click',e=>{if(e.target.closest('#goM,#goS,#goN'))return;start()});
  $('goM').onclick=()=>E.setMode('map');
  addEventListener('keydown',e=>{
-  if(!active||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!active||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.tagName==='INPUT'){if(e.code==='Enter')e.target.blur();return}
   if(e.code==='Tab'){e.preventDefault();if(!e.repeat)E.setMode('map');return}
   if(!running){if((e.code==='Space'||e.code==='Enter')&&!e.repeat){e.preventDefault();start()}return}
   if(e.code==='Escape'||e.code==='KeyH'){pause();return}
@@ -806,6 +816,7 @@ window.BirdGame=function(E){
   else if(e.code==='KeyE'){if(bird.state==='Idle')bird.set('Peck')}
   else if(e.code==='KeyT'){const i=bird.index;bird.reset();bird.index=i;bird.tune();fx.bits.length=0;snap()}
   else if(e.code==='KeyN')bird.say(sound.toggle()?'聲音開啟':'聲音關閉',.9);
+  else if(e.code==='KeyF'){showF=!showF;ft=0;$('fps').hidden=!showF}
   else if(e.code==='KeyV'){setView(!F.on);bird.say(F.on?'第一人稱':'第三人稱',.9)}
   else if(e.code==='KeyR')mouth.toggle();
   else if(/^Digit[123]$/.test(e.code))bird.select(+e.code.slice(-1)-1)});
@@ -870,6 +881,13 @@ window.BirdGame=function(E){
   for(const r of[6,16])for(const p of S.nearPerches(c[0]+d[0]*r,c[1]+d[1]*r,c[2]+d[2]*r,r*.62)){if(p===bird.held)continue;const q=V.sub([p.x,p.y,p.z],o),l=hypot(...q),t=V.dot(q,d)/l;if(t<.8)continue;const s=Math.acos(min(1,t))+l*.004+(p.open?0:.05);if(s<sc){sc=s;best=p}}
   const h=town.ray(o,d,38,false);if(sc>.09&&h&&h.n[1]>.74&&h.p[1]>-1){const f=town.floor(h.p[0],h.p[2],h.p[1]+.05);return bird.surface(h.p[0],f.y,h.p[2],f.car)}return best
  }
+ // 依照鳥的位置、姿勢擺好模型和腳下的影子
+ function place(b,{body,blob},own){
+  const a=b.a,ce=a.center,shake=b.shake>0?sin(b.shake*52)*.2*clamp(b.shake*3):0,N=b.floorN,tilt=b.ground||b.state==='LaunchReady'?M.mul(M.rot(0,atan2(N[2],N[1])),M.rot(2,-atan2(N[0],N[1]))):M.from();
+  const turn=b.limp?M.from(undefined,b.q):M.mul(tilt,M.mul(M.rot(1,-b.yaw),M.mul(M.rot(2,b.bank+shake),M.rot(0,-b.pitch*.9)))),abt=b.ground?[0,0,0]:[0,ce,0];
+  let mm=M.mul(M.mul(M.from(V.add([b.x,b.y-b.squat*.02,b.z],abt)),turn),M.from(V.scale(abt,-1),undefined,[a.size,a.size,a.size]));const sq=b.squash;if(abs(sq)>.004){const n=b.squashN,k=-sq,w=sq*.45,S=new Float32Array(16);for(let i=0;i<3;i++)for(let j=0;j<3;j++)S[i*4+j]=(i===j?1+w:0)+n[i]*n[j]*(k-w);S[15]=1;const o=b.middle;mm=M.mul(M.mul(M.mul(M.from(o),S),M.from(V.scale(o,-1))),mm)}body.matrix.fromArray(mm);body.matrixWorldNeedsUpdate=true;
+  const f=b.held?town.floor(b.x,b.z,b.y-.2):{y:b.floorY},h=b.y-f.y;blob.visible=h<7;blob.position.set(b.x,f.y+.012,b.z);const w=a.size*(.34+min(.5,h*.12));blob.scale.set(w,1,w);blob.material.opacity=.4*clamp(1-h/7)*(own&&F.on?clamp(h/.6-.25):1);return mm
+ }
  function update(dt){
   if(!active)return;
   if(running){
@@ -877,16 +895,15 @@ window.BirdGame=function(E){
    const k={...keys};if(M1.has(0)&&!bird.ground)k.w=1;if(M1.has(2))k.s=1;
    if(k.shift&&!k.s&&!wasBoost&&bird.air&&!bird.approach)sound.event('boost',1,0,bird);wasBoost=!!k.shift;
    const n=max(1,Math.ceil(dt*120-1e-6));for(let i=0;i<n;i++)bird.tick(dt/n,k);
+   if(net)net.collide();
    for(const[a,p,s]of bird.events){fx.event(a,p,bird);sound.event(a,p,s,bird);if(a==='crash'||a==='bump'&&p>.4)K.kick=max(K.kick,p)}bird.events.length=0;fx.step(dt,bird);
    if((scan-=dt)<0){scan=.12;target=bird.air&&!bird.approach&&bird.speed<15?pick():null}
   }
+  net?.update(dt);
   sound.update(bird,mouth.state==='on',!running);
   rig.update(bird,running?dt:0,mouth.sample(dt,keys.m));
-  const b=bird,a=b.a,ce=a.center,shake=b.shake>0?sin(b.shake*52)*.2*clamp(b.shake*3):0,N=b.floorN,tilt=b.ground||b.state==='LaunchReady'?M.mul(M.rot(0,atan2(N[2],N[1])),M.rot(2,-atan2(N[0],N[1]))):M.from();
-  const turn=b.limp?M.from(undefined,b.q):M.mul(tilt,M.mul(M.rot(1,-b.yaw),M.mul(M.rot(2,b.bank+shake),M.rot(0,-b.pitch*.9)))),abt=b.ground?[0,0,0]:[0,ce,0];
-  let mm=M.mul(M.mul(M.from(V.add([b.x,b.y-b.squat*.02,b.z],abt)),turn),M.from(V.scale(abt,-1),undefined,[a.size,a.size,a.size]));const sq=b.squash;if(abs(sq)>.004){const n=b.squashN,k=-sq,w=sq*.45,S=new Float32Array(16);for(let i=0;i<3;i++)for(let j=0;j<3;j++)S[i*4+j]=(i===j?1+w:0)+n[i]*n[j]*(k-w);S[15]=1;const o=b.middle;mm=M.mul(M.mul(M.mul(M.from(o),S),M.from(V.scale(o,-1))),mm)}drawn=mm;body.matrix.fromArray(mm);body.matrixWorldNeedsUpdate=true;
+  const b=bird,mm=drawn=place(b,me,true);
   fx.tips(b,['left','right'].map(k=>M.point(M.mul(mm,rig.world[rig.id[rig.map[k][2]]]),[0,.17,0]).slice(0,3)),dt);
-  const f=b.held?town.floor(b.x,b.z,b.y-.2):{y:b.floorY},h=b.y-f.y;blob.visible=h<7;blob.position.set(b.x,f.y+.012,b.z);const w=a.size*(.34+min(.5,h*.12));blob.scale.set(w,1,w);blob.material.opacity=.4*clamp(1-h/7)*(F.on?clamp(h/.6-.25):1)
  }
  function wind(dt){ // 畫面定案後再擺風絲和碎片
   const s=bird.air?bird.speed:0,k=calm?0:clamp((s-12)/20);lines.visible=k>.01&&E.level()<4;
@@ -899,8 +916,9 @@ window.BirdGame=function(E){
   const c=gl.domElement,w=c.width,h=c.height;if(!shot||shot.image.width!==w||shot.image.height!==h){shot?.dispose();shot=new THREE.DataTexture(null,w,h,THREE.RGBFormat);shot.minFilter=shot.magFilter=THREE.LinearFilter;shot.generateMipmaps=false;bm.uniforms.t.value=shot}
   gl.copyFramebufferToTexture(new THREE.Vector2(0,0),shot);bm.uniforms.k.value=.17*k;const a=gl.autoClear;gl.autoClear=false;gl.render(bs,bc);gl.autoClear=a
  }
- let ht=0;const put=(i,t)=>{const e=$(i);if(e.textContent!==t)e.textContent=t};
+ let ht=0,showF=false,ft=0;const put=(i,t)=>{const e=$(i);if(e.textContent!==t)e.textContent=t};
  function hud(dt){
+  net?.tags(dt);if(showF&&(ft-=dt)<0){ft=.5;const[q,l,m]=E.fps();put('fps',`${q} FPS　畫質 ${l} / ${m}`)}
   const b=bird,air=b.flying||b.state==='Tumble';put('kmh',String(Math.round(b.speed*3.6)));put('alt',(air?b.alt:0)<10?(air?b.alt:0).toFixed(1):String(Math.round(b.alt)));$('kbar').style.transform=`scaleX(${clamp(b.speed/42).toFixed(3)})`;
   $('say').hidden=!(b.ttl>0&&b.notice);if(b.ttl>0)put('say',b.notice);
   put('hp',String(Math.ceil(b.hp)));$('hbar').style.transform=`scaleX(${(b.hp/100).toFixed(3)})`;$('hbar').style.background=b.hp<30?'#ff5a45':b.hp<60?'#ffc04a':'#7be08a';$('red').style.opacity=(b.flash*.75+(b.hp<30&&!b.dead?.16+.08*sin(b.clock*5):0)).toFixed(2);
@@ -910,7 +928,9 @@ window.BirdGame=function(E){
   if(s&&running){v3.set(s.x,s.y+.03,s.z).project(cam);const on=v3.z<1&&abs(v3.x)<1&&abs(v3.y)<1;m.hidden=!on;if(on){m.style.transform=`translate(${((v3.x+1)/2*innerWidth).toFixed(1)}px,${((1-v3.y)/2*innerHeight).toFixed(1)}px)`;put('markT',b.approach?'':(s.name||s.on))}}else m.hidden=true
  }
  function enter(){active=true;group.visible=true;document.body.classList.add('bird');clear();if(!running){$('go').hidden=false;$('fly').hidden=true}snap();el.style.cursor='none'}
- function leave(){active=false;running=false;group.visible=false;document.body.classList.remove('bird');$('go').hidden=true;$('fly').hidden=true;$('mark').hidden=true;$('dead').hidden=true;$('red').style.opacity=0;document.body.classList.remove('gone');if(bird.dead)again();clear();mouth.stop();sound.update(bird,true,true);document.exitPointerLock?.();el.style.cursor='';if(start.done){$('goT').textContent='暫停中';$('goB').textContent='點一下繼續'}cam.fov=46;cam.updateProjectionMatrix();view.G.x=bird.x;view.G.z=bird.z}
- return{bird,town,rig,fx,sound,mouth,enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
+ function leave(){active=false;running=false;group.visible=false;document.body.classList.remove('bird');$('go').hidden=true;$('fly').hidden=true;$('mark').hidden=true;$('dead').hidden=true;$('red').style.opacity=0;document.body.classList.remove('gone');if(bird.dead)again();clear();mouth.stop();sound.update(bird,true,true);net?.hide();document.exitPointerLock?.();el.style.cursor='';if(start.done){$('goT').textContent='暫停中';$('goB').textContent='點一下繼續'}cam.fov=46;cam.updateProjectionMatrix();view.G.x=bird.x;view.G.z=bird.z}
+ // 連線模組在另一個檔案;沒有開房間就完全不會動到
+ const net=window.BirdNet?window.BirdNet({D,S,bird,town,fx,sound,cam,group,figure,place,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,damp,$,save,put,calm,state:()=>({active,running,started:!!start.done}),note}):null;
+ return{net,bird,town,rig,fx,sound,mouth,enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
 };
 })();
