@@ -13,6 +13,10 @@ const Q={
  norm(a){const l=hypot(a[0],a[1],a[2],a[3])||1;return[a[0]/l,a[1]/l,a[2]/l,a[3]/l]},
  rot(q,v){const[x,y,z,w]=q,a=y*v[2]-z*v[1]+w*v[0],b=z*v[0]-x*v[2]+w*v[1],c=x*v[1]-y*v[0]+w*v[2];return[v[0]+2*(y*c-z*b),v[1]+2*(z*a-x*c),v[2]+2*(x*b-y*a)]},
  fromTo(a,b){const la=hypot(...a)||1,lb=hypot(...b)||1,d=(a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/(la*lb);if(d<-.9999)return[1,0,0,0];return Q.norm([(a[1]*b[2]-a[2]*b[1])/(la*lb),(a[2]*b[0]-a[0]*b[2])/(la*lb),(a[0]*b[1]-a[1]*b[0])/(la*lb),1+d])},
+ slerp(a,b,t){let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];const s=d<0?-1:1;return Q.norm([0,1,2,3].map(i=>a[i]*(1-t)+b[i]*s*t))},
+ // 上方是 up、盡量朝向 fwd 的方向
+ basis(up,fwd){const l=hypot(...up)||1,y=up.map(v=>v/l),d=fwd[0]*y[0]+fwd[1]*y[1]+fwd[2]*y[2];let z=[fwd[0]-y[0]*d,fwd[1]-y[1]*d,fwd[2]-y[2]*d];let n=hypot(...z);if(n<1e-5){z=abs(y[1])<.9?[-y[0]*y[1],1-y[1]*y[1],-y[2]*y[1]]:[0,0,1];n=hypot(...z)}z=z.map(v=>v/n);const x=[y[1]*z[2]-y[2]*z[1],y[2]*z[0]-y[0]*z[2],y[0]*z[1]-y[1]*z[0]];
+  const m00=x[0],m11=y[1],m22=z[2],t=m00+m11+m22;let q;if(t>0){const s=sqrt(t+1)*2;q=[(y[2]-z[1])/s,(z[0]-x[2])/s,(x[1]-y[0])/s,s/4]}else if(m00>m11&&m00>m22){const s=sqrt(1+m00-m11-m22)*2;q=[s/4,(y[0]+x[1])/s,(z[0]+x[2])/s,(y[2]-z[1])/s]}else if(m11>m22){const s=sqrt(1+m11-m00-m22)*2;q=[(y[0]+x[1])/s,s/4,(z[1]+y[2])/s,(z[0]-x[2])/s]}else{const s=sqrt(1+m22-m00-m11)*2;q=[(z[0]+x[2])/s,(z[1]+y[2])/s,s/4,(x[1]-y[0])/s]}return Q.norm(q)},
  part(q,t){const s=q[3]<0?-1:1;return Q.norm([q[0]*t*s,q[1]*t*s,q[2]*t*s,mix(1,q[3]*s,t)])} // 只取這個旋轉的一部分
 };
 const S=10; // 每根骨頭的姿勢:位移 3、旋轉 4、縮放 3

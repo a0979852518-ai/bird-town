@@ -34,7 +34,7 @@ class Pet{
   if(!this.hop){const c=cos(this.a)*k,n=sin(this.a)*k,f=(q)=>this.world.floor(this.x+n*q,this.z+c*q,this.y+.3*k/.6).y,y0=this.world.floor(this.x,this.z,this.y+.3*k/.6).y;let y=(f(.12)+f(-.2))/2;if(abs(y-y0)>.12)y=y0;this.y+=clamp((y-this.y)*min(1,dt*11),-1.6*dt,1.2*dt)}
   this.v=this.speed*k;
   const place=this.place={x:this.x,y:this.y,z:this.z,yaw:this.a,scale:k};
-  M.update(dt,{speed:this.speed,turn:this.w,accel:clamp(acc,-4,4),place,look:this.lookAt,mood:this.mood,ground:detail>1?(x,z)=>this.world.floor(x,z,this.y+.2*k/.6).y:null},detail);
+  M.update(dt,{speed:this.speed,turn:this.w,accel:clamp(acc,-4,4),place,look:this.lookAt,mood:this.mood,ground:detail>1?p=>this.world.floor(p[0],p[2],this.y+.2*k/.6).y-this.y:null},detail);
   if(detail){const b=M.body.gp,p=M.b;const h=b[p.pelvis*3+1],q=b[p.spine[p.spine.length-1]*3+1];this.box[3]=((h+q)/2+this.p.hump+max(0,q-h)*.45)*k}
   const c=cos(this.a)*k,n=sin(this.a)*k,e=this.group.matrix.elements;e[0]=c;e[1]=0;e[2]=-n;e[4]=0;e[5]=k;e[6]=0;e[8]=n;e[9]=0;e[10]=c;e[12]=this.x;e[13]=this.y;e[14]=this.z;this.group.matrixWorldNeedsUpdate=true
  }

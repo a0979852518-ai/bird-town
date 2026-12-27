@@ -256,7 +256,7 @@ class Town{
   if((this.wait-=dt)>0)return;this.wait=.1;const S=this.S,L=this.live=[],R=48,near=(o,r=R)=>abs(o.x-x)<r&&abs(o.z-z)<r;
   for(const c of S.cars)if(near(c))for(const b of this.boxes(c.t))L.push({b,o:c,y:0,car:c});
   for(const q of this.still)if(near(q.o))L.push(q);
-  if(this.pets)for(const c of this.pets)if(near(c))L.push({b:c.box,o:c,y:c.y,car:c}); // 貓的背也站得上去,會跟著貓走
+  for(const P of[this.pets,this.guests])if(P)for(const c of P)if(!c.player&&c.up!==false&&near(c))L.push({b:c.box,o:c,y:c.y,car:c}); // 貓的背也站得上去,會跟著貓走
   for(const p of S.peds)if(p.st!=='in'&&near(p,40))L.push({ped:p,o:p,r:.24,y0:.1,y1:p.kid?1.6:1.9});
   this.trees=this.trunks.filter(t=>near(t));for(const t of this.trees)L.push({o:t,r:t.r,y0:t.y0,y1:t.y1})
  }
@@ -808,11 +808,21 @@ window.BirdGame=function(E){
  // 第一次開麥時瀏覽器會問要不要允許,先把滑鼠放出來才按得到
  async function mic(){if(mouth.state==='off'&&running&&document.pointerLockElement){let s='prompt';try{s=(await navigator.permissions.query({name:'microphone'})).state}catch{}if(s==='prompt'){pause();net?.heard('瀏覽器會問能不能用麥克風，請按允許')}}return mouth.toggle()}
  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===el)free=false;else if(active&&running&&!free)pause()});
- $('go').addEventListener('click',e=>{if(e.target.closest('#goM,#goS,#goN'))return;start()});
+ $('go').addEventListener('click',e=>{if(e.target.closest('#goM,#goS,#goN,#goR0'))return;start()});
+ function stand(x,z,f,yaw){const k=bird.index,h=bird.hp;bird.reset();bird.hp=h;bird.index=k;bird.tune();bird.held=null;bird.x=x;bird.z=z;bird.y=bird.floorY=f.y;bird.floorN=f.n;bird.state='Idle';bird.alt=0;bird.yaw=bird.aimYaw=yaw;bird.aimPitch=0;town.wait=0;fx.bits.length=0;snap()}
+ /* ---- 換角色:麻雀和貓 ---- */
+ let role='bird';const player=window.PET?.Player?new window.PET.Player({bird,town,fx,sound,note:t=>bird.say(t,1.8)}):null;
+ function become(r){if(!player||r===role)return false;
+  if(r==='cat'){const L=E.pets?.()?.list;if(!L?.length){bird.say('貓還在路上，等一下再試',1.6);net?.heard?.('貓還在載入，等一下再試');return false}if(bird.dead)again();const near=c=>hypot(c.x-bird.x,c.z-bird.z,c.y-bird.y),c=L.slice().sort((a,b)=>near(a)-near(b))[0];let at=null;
+   if(near(c)>14)for(let i=0;i<90&&!at;i++){const q=i*2.4,d=.32*sqrt(i),x=bird.x+sin(q)*d,z=bird.z+cos(q)*d,f=town.floor(x,z,bird.y+.3);if(!f.water&&!f.car&&f.n[1]>.75&&!town.contact(x,f.y+.2,z,.15,false))at=[x,f.y,z]}
+   if(F.on)setView(false),player.fp=true;body.visible=blob.visible=lines.visible=false;target=null;$('mark').hidden=true;player.take(c,at,at?-bird.aimYaw:null);if(!at)bird.aimYaw=-c.a;bird.aimPitch=-.18;player.snap();role='cat'}
+  else{const p=player.p,fp=player.fp;player.fp=false;player.drop();role='bird';body.visible=true;let ok=false;for(let i=0;i<60&&!ok;i++){const q=bird.aimYaw+i*2.4,d=.38+.05*i,x=p[0]+sin(q)*d,z=p[2]+cos(q)*d,f=town.floor(x,z,p[1]+.3);if(!f.water&&f.n[1]>.75&&abs(f.y-p[1])<.6&&!town.contact(x,f.y+.12,z,.07,false)){stand(x,z,f,bird.aimYaw);ok=true}}if(!ok)bird.respawn();if(fp)setView(true);snap()}
+  document.body.classList.toggle('cat',role==='cat');$('rBird').ariaPressed=role==='bird';$('rCat').ariaPressed=role==='cat';save('sparrow-role',role);ht=0;return true}
+ $('rBird').onclick=()=>become('bird');$('rCat').onclick=()=>become('cat');
  // C:到貓的旁邊。先去最近的,再按就換下一隻
  let met=[];function visit(){const P=E.pets?.();if(!P?.list.length){bird.say('貓還在路上，等一下再試',1.6);return}if(met.length>=P.list.length)met=met.slice(-1);const c=P.list.filter(q=>!met.includes(q)).sort((a,b)=>hypot(a.x-bird.x,a.z-bird.z)-hypot(b.x-bird.x,b.z-bird.z))[0];met.push(c);
   for(let i=0;i<40;i++){const a=c.a+(i%2?1:-1)*(i>>1)*.3,r=1.7+i*.02,x=c.x+sin(a)*r,z=c.z+cos(a)*r,f=town.floor(x,z,c.y+.6);if(f.water||abs(f.y-c.y)>.35||!P.world.free(x,z,f.y,.16)||!P.world.allowed(x,z))continue;
-   const k=bird.index;bird.reset();bird.index=k;bird.tune();bird.held=null;bird.x=x;bird.z=z;bird.y=bird.floorY=f.y;bird.floorN=f.n;bird.state='Idle';bird.alt=0;bird.yaw=bird.aimYaw=atan2(-(c.x-x),c.z-z);bird.aimPitch=0;town.wait=0;fx.bits.length=0;snap();bird.say(`${c.name}，在${c.where}，正在${P.doing(c)}`,2.6);return}bird.say('那邊擠不進去，再按一次',1.4)}
+   stand(x,z,f,atan2(-(c.x-x),c.z-z));bird.say(`${c.name}，在${c.where}，正在${P.doing(c)}`,2.6);return}bird.say('那邊擠不進去，再按一次',1.4)}
  $('goM').onclick=()=>E.setMode('map');
  addEventListener('keydown',e=>{
   if(!active||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.tagName==='INPUT'){if(e.code==='Enter')e.target.blur();return}
@@ -821,6 +831,8 @@ window.BirdGame=function(E){
   if(e.code==='Escape'||e.code==='KeyH'){pause();return}
   if(bird.dead){e.preventDefault();if(over&&!e.repeat&&(e.code==='Space'||e.code==='Enter'))again();return}
   const k=MAP[e.code];if(k){e.preventDefault();keys[k]=1}if(e.repeat)return;sound.start();
+  if(e.code==='KeyQ'){if(become(role==='bird'?'cat':'bird'))bird.say(role==='cat'?`你是${player.cat.name}`:'你是麻雀',1.4);return}
+  if(role==='cat'){if(e.code==='KeyT'){const h=player.cat.start;player.take(player.cat,[h.x,h.y,h.z]);return}if(e.code==='KeyV'){player.fp=!player.fp;player.K.eye=null;bird.say(player.fp?'第一人稱':'第三人稱',.9);return}if(player.press(e.code)||!['KeyN','KeyF','KeyR'].includes(e.code))return}
   if(e.code==='Space')bird.action(bird.air&&!bird.approach?pick():null);
   else if(e.code==='KeyE'){if(bird.state==='Idle')bird.set('Peck')}
   else if(e.code==='KeyT'){const i=bird.index;bird.reset();bird.index=i;bird.tune();fx.bits.length=0;snap()}
@@ -832,7 +844,7 @@ window.BirdGame=function(E){
   else if(/^Digit[123]$/.test(e.code))bird.select(+e.code.slice(-1)-1)});
  addEventListener('keyup',e=>{const k=MAP[e.code];if(k)delete keys[k]});
  addEventListener('blur',()=>{if(active)pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)pause()});
- el.addEventListener('mousedown',e=>{if(active&&running&&bird.dead){if(over)again();return}if(active&&running){M1.add(e.button);if(!free&&document.pointerLockElement!==el)lock();if(bird.ground&&e.button===0)bird.action()}});
+ el.addEventListener('mousedown',e=>{if(active&&running&&bird.dead){if(over)again();return}if(active&&running){M1.add(e.button);if(!free&&document.pointerLockElement!==el)lock();if(role==='cat'){if(document.pointerLockElement===el||free)player.press('Mouse'+e.button)}else if(bird.ground&&e.button===0)bird.action()}});
  addEventListener('mouseup',e=>M1.delete(e.button));
  addEventListener('mousemove',e=>{if(!active||!running)return;
   if(document.pointerLockElement===el){bird.aimYaw+=clamp(e.movementX,-160,160)*.0021;bird.aimPitch=clamp(bird.aimPitch-clamp(e.movementY,-160,160)*.0019,-1.35,1.25)}
@@ -868,6 +880,7 @@ window.BirdGame=function(E){
   const a=gl.autoClear,u=scene.autoUpdate;gl.autoClear=false;scene.autoUpdate=false;gl.clearDepth();gl.render(scene,near2);gl.autoClear=a;scene.autoUpdate=u
  }
  function camera(dt){
+  if(role==='cat')return player.camera(dt,cam,zoom,view);
   if(F.on)return eyes(dt);
   const b=bird,sp=b.speed,fast=smooth(7,33,sp),air=b.flying||b.state==='Tumble';K.t+=dt;
   K.yaw+=wrap(b.aimYaw-K.yaw)*(1-Math.exp(-20*dt));K.pit=damp(K.pit,b.limp?clamp(b.aimPitch,-.62,-.3):b.aimPitch,b.limp||K.soft>0?5:20,dt);K.soft=b.limp?.8:max(0,(K.soft||0)-dt);
@@ -898,19 +911,22 @@ window.BirdGame=function(E){
   let mm=M.mul(M.mul(M.from(V.add([b.x,b.y-b.squat*.02,b.z],abt)),turn),M.from(V.scale(abt,-1),undefined,[a.size,a.size,a.size]));const sq=b.squash;if(abs(sq)>.004){const n=b.squashN,k=-sq,w=sq*.45,S=new Float32Array(16);for(let i=0;i<3;i++)for(let j=0;j<3;j++)S[i*4+j]=(i===j?1+w:0)+n[i]*n[j]*(k-w);S[15]=1;const o=b.middle;mm=M.mul(M.mul(M.mul(M.from(o),S),M.from(V.scale(o,-1))),mm)}body.matrix.fromArray(mm);body.matrixWorldNeedsUpdate=true;
   const f=b.held?town.floor(b.x,b.z,b.y-.2):{y:b.floorY},h=b.y-f.y;blob.visible=h<7;blob.position.set(b.x,f.y+.012,b.z);const w=a.size*(.34+min(.5,h*.12));blob.scale.set(w,1,w);blob.material.opacity=.4*clamp(1-h/7)*(own&&F.on?clamp(h/.6-.25):1);return mm
  }
- function update(dt){
+ let asked=false;function update(dt){
   if(!active)return;
+  if(!asked&&E.pets?.()){asked=true;E.pets().ready.then(()=>{if(role==='bird'&&!start.done&&save('sparrow-role')==='cat')become('cat')})} // 記得上次選的角色
   if(running){
    if(free&&document.pointerLockElement!==el){const q=v=>Math.sign(v)*max(0,abs(v)-.06)**1.5;bird.aimYaw+=q(mx)*3.1*dt;bird.aimPitch=clamp(damp(bird.aimPitch,-my*1.15,5,dt),-1.35,1.25)}
+   if(role==='cat')player.update(dt,keys);else{
    const k={...keys};if(M1.has(0)&&!bird.ground)k.w=1;if(M1.has(2))k.s=1;
    if(k.shift&&!k.s&&!wasBoost&&bird.air&&!bird.approach)sound.event('boost',1,0,bird);wasBoost=!!k.shift;
    const n=max(1,Math.ceil(dt*120-1e-6));for(let i=0;i<n;i++)bird.tick(dt/n,k);
-   if(net)net.collide();
+   if(net)net.collide();}
    for(const[a,p,s]of bird.events){fx.event(a,p,bird);sound.event(a,p,s,bird);if(a==='crash'||a==='bump'&&p>.4)K.kick=max(K.kick,p)}bird.events.length=0;fx.step(dt,bird);
    if((scan-=dt)<0){scan=.12;target=bird.air&&!bird.approach&&bird.speed<15?pick():null}
   }
   net?.update(dt);
   sound.update(bird,mouth.state==='on'&&!net?.room,!running);
+  if(role==='cat'){mouth.sample(dt,0);if(!running)player.pose(dt);return}
   rig.update(bird,running?dt:0,mouth.sample(dt,keys.m));
   const b=bird,mm=drawn=place(b,me,true);
   fx.tips(b,['left','right'].map(k=>M.point(M.mul(mm,rig.world[rig.id[rig.map[k][2]]]),[0,.17,0]).slice(0,3)),dt);
@@ -929,6 +945,7 @@ window.BirdGame=function(E){
  let ht=0,showF=false,ft=0;const put=(i,t)=>{const e=$(i);if(e.textContent!==t)e.textContent=t};
  function hud(dt){
   net?.tags(dt);if(showF&&(ft-=dt)<0){ft=.5;const[q,l,m]=E.fps();put('fps',`${q} FPS　畫質 ${l} / ${m}`)}
+  if(role==='cat'){const p=player,h=p.height();put('kmh',String(Math.round(bird.speed*3.6)));put('alt',h<10?h.toFixed(1):String(Math.round(h)));$('kbar').style.transform=`scaleX(${clamp(p.speed/3.4).toFixed(3)})`;$('say').hidden=!(bird.ttl>0&&bird.notice);if(bird.ttl>0){bird.ttl-=dt;put('say',bird.notice)}$('red').style.opacity=0;$('mark').hidden=true;put('tip',p.tip());put('mic',mouth.state==='on'?'麥克風開':'');return}
   const b=bird,air=b.flying||b.state==='Tumble';put('kmh',String(Math.round(b.speed*3.6)));put('alt',(air?b.alt:0)<10?(air?b.alt:0).toFixed(1):String(Math.round(b.alt)));$('kbar').style.transform=`scaleX(${clamp(b.speed/42).toFixed(3)})`;
   $('say').hidden=!(b.ttl>0&&b.notice);if(b.ttl>0)put('say',b.notice);
   put('hp',String(Math.ceil(b.hp)));$('hbar').style.transform=`scaleX(${(b.hp/100).toFixed(3)})`;$('hbar').style.background=b.hp<30?'#ff5a45':b.hp<60?'#ffc04a':'#7be08a';$('red').style.opacity=(b.flash*.75+(b.hp<30&&!b.dead?.16+.08*sin(b.clock*5):0)).toFixed(2);
@@ -940,7 +957,7 @@ window.BirdGame=function(E){
  function enter(){active=true;group.visible=true;document.body.classList.add('bird');clear();if(!running){$('go').hidden=false;$('fly').hidden=true}snap();el.style.cursor='none'}
  function leave(){active=false;running=false;group.visible=false;document.body.classList.remove('bird');$('go').hidden=true;$('fly').hidden=true;$('mark').hidden=true;$('dead').hidden=true;$('red').style.opacity=0;document.body.classList.remove('gone');if(bird.dead)again();clear();mouth.stop();sound.update(bird,true,true);net?.hide();document.exitPointerLock?.();el.style.cursor='';if(start.done){$('goT').textContent='暫停中';$('goB').textContent='點一下繼續'}cam.fov=46;cam.updateProjectionMatrix();view.G.x=bird.x;view.G.z=bird.z}
  // 連線模組在另一個檔案;沒有開房間就完全不會動到
- net=window.BirdNet?window.BirdNet({mouth,mic,envelope:mouthEnvelope,D,S,bird,town,fx,sound,cam,group,figure,place,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,damp,$,save,put,calm,state:()=>({active,running,started:!!start.done}),note}):null;
- return{net,bird,town,rig,fx,sound,mouth,mic,enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
+ net=window.BirdNet?window.BirdNet({player,role:()=>role,kit:()=>E.pets?.()?.kit(),mouth,mic,envelope:mouthEnvelope,D,S,bird,town,fx,sound,cam,group,figure,place,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,damp,$,save,put,calm,state:()=>({active,running,started:!!start.done}),note}):null;
+ return{net,bird,town,rig,fx,sound,mouth,mic,player,become,idle:dt=>player?.on&&player.pose(dt),get role(){return role},enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
 };
 })();

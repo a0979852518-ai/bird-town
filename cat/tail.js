@@ -30,11 +30,11 @@ class Tail{
   const{ids,n,rho,vel,opt}=this;if(!this.on){rho.fill(0);vel.fill(0);this.prev=this.acc=null;return}
   const P=ids.map(i=>body.pos(i)),E=[];for(let i=0;i<n-1;i++)E.push([P[i+1][0]-P[i][0],P[i+1][1]-P[i][1],P[i+1][2]-P[i][2]]);E.push(E[n-2].slice()); // 最後一節沒有子骨頭,方向沿用前一節
   // 尾根和尾尖如果固定在身體上,在世界裡會有多大的加速度(尾巴自己的動畫不算進去)
-  const at=(q,r)=>{const c=cos(q.yaw),s=sin(q.yaw);return[q.x/q.scale+c*r[0]+s*r[2],q.y/q.scale+r[1]+(q.bob||0),q.z/q.scale-s*r[0]+c*r[2]]},ends=[P[0],P[n-1]],now={x:g.x,y:g.y,z:g.z,yaw:g.yaw,scale:g.scale,bob:g.bob||0};
+  const at=(o,r)=>{const v=Q.rot(o.q,[r[0],r[1]+(o.bob||0),r[2]]);return[o.x/o.scale+v[0],o.y/o.scale+v[1],o.z/o.scale+v[2]]},ends=[P[0],P[n-1]],now={x:g.x,y:g.y,z:g.z,q:g.q,scale:g.scale,bob:g.bob||0};
   if(this.prev&&dt>0&&dt<.12){const v=ends.map(r=>{const a=at(this.prev,r),b=at(now,r);return b.map((x,j)=>(x-a[j])/dt)}),f=1-exp(-dt/.05);
    if(this.v)this.acc=(this.acc||[[0,0,0],[0,0,0]]).map((A,k)=>A.map((x,j)=>x+(clamp((v[k][j]-this.v[k][j])/dt,-20,20)-x)*f));this.v=v}else{this.v=null;this.acc=null}
   this.prev=now;
-  const c=cos(g.yaw),s=sin(g.yaw),A=(this.acc||[[0,0,0],[0,0,0]]).map(a=>[c*a[0]-s*a[2],a[1]*.6,s*a[0]+c*a[2]]);
+  const back=Q.inv(g.q),hang=Q.rot(back,[0,-1,0]).map((v,j)=>(v+(j===1?1:0))*(opt.droop??2.2)),A=(this.acc||[[0,0,0],[0,0,0]]).map(a=>{const v=Q.rot(back,a);return[v[0]-hang[0],v[1]*.6-hang[1],v[2]-hang[2]]}); // 身體斜著或貼在牆上時,尾巴還是會往地面垂
   // 主動平衡:轉彎時往反方向偏,煞車時抬高、加速時往後伸
   const yaw=clamp((g.turn||0)*opt.counter,-.55,.55)/n,rise=clamp(-(g.accel||0)*.05,-.16,.3)/n;
   this.left=min(this.left+min(dt,.1),.1);
