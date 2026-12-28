@@ -71,7 +71,7 @@ class Motion{
  }
  /* 比原動作快的時候,不能只把動作加速(看起來會像快轉)。一半靠步頻,一半靠步子:
     amp 每一步跨大一點、hop 踩地的時間縮短(跑的時候四腳離地久一點)。上限是設定裡的 long 和 hop。 */
- gear(g,v){const most=(g.long||1)*(g.hop||1),s=most>1?clamp(sqrt(v*this.m.clips[g.clip].duration/g.stride),1,most):1,u=s>1?log(s)/log(most):0;return{s,amp:(g.long||1)**u,hop:(g.hop||1)**u,ends:g.ends}}
+ gear(g,v){const most=(g.long||1)*(g.hop||1),s=most>1?clamp(max(sqrt(v*this.m.clips[g.clip].duration/g.stride),g.cad?v/(g.stride*g.cad):0),1,most):1,u=s>1?log(s)/log(most):0;return{s,amp:(g.long||1)**u,hop:(g.hop||1)**u,ends:g.ends}}
  // 播放一個狀態:算出姿勢、腳掌該在哪、有沒有踩地
  play(n,dt,d){
   const m=this.m,s=n.s,put=(name,t,w,first,feet=1,z=null)=>{const F=this.feet[name];if(first){n.paw.fill(0);n.down.fill(0)}

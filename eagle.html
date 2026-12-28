@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>白頭海鵰動作檢視</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+:root{--plate:#0b4a9e;--soft:#cfe0f7}*{box-sizing:border-box;min-width:0}
+body{margin:0;overflow:hidden;background:#cfe3ea;color:#fff;font:500 16px/1.45 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.plate{position:fixed;background:var(--plate);border-radius:10px;box-shadow:inset 0 0 0 3px var(--plate),inset 0 0 0 5px #fff,0 3px 10px #0004}
+#list{left:12px;top:12px;bottom:12px;width:252px;padding:18px 18px 14px;overflow:auto}#list h1{margin:0 0 2px;font-size:23px;font-weight:900;letter-spacing:.06em}#list a{color:#fff;font-size:14px}
+#list h2{margin:14px 0 5px;font-size:14px;font-weight:700;color:var(--soft)}
+#list div{display:grid;grid-template-columns:1fr 1fr;gap:6px}button{font:inherit;font-weight:700;font-size:15px;color:#fff;background:none;border:1.5px solid #ffffff80;border-radius:6px;min-height:38px;cursor:pointer}button[aria-pressed=true]{background:#fff;color:var(--plate);border-color:#fff}
+#side{right:12px;top:12px;width:306px;padding:18px 20px}#side label{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin-bottom:9px;font-weight:700;cursor:pointer}#side label.c{grid-template-columns:20px 1fr}#side input[type=range]{width:100%;accent-color:#fff}#side input[type=checkbox]{width:18px;height:18px;accent-color:#fff;margin:0}#side p{margin:10px 0 0;font-size:14px;color:var(--soft)}
+#now{left:50%;bottom:22px;transform:translateX(-50%);padding:11px 24px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-width:900px){#side{top:auto;bottom:12px}#list{width:190px}#list div{grid-template-columns:1fr}#now{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="白頭海鵰 3D 檢視"></canvas>
+<section class="plate" id="list"><h1>白頭海鵰</h1><a href="index.html">回到禾雀鎮</a></section>
+<section class="plate" id="side">
+<label>左翼展開<input id="eL" type="range" min="0" max="1" step="0.01" value="1"></label>
+<label>右翼展開<input id="eR" type="range" min="0" max="1" step="0.01" value="1"></label>
+<label>左翼抬壓<input id="lL" type="range" min="-0.6" max="0.6" step="0.01" value="0"></label>
+<label>右翼抬壓<input id="lR" type="range" min="-0.6" max="0.6" step="0.01" value="0"></label>
+<label>左翼迎角<input id="iL" type="range" min="-0.25" max="0.25" step="0.01" value="0"></label>
+<label>右翼迎角<input id="iR" type="range" min="-0.25" max="0.25" step="0.01" value="0"></label>
+<label>側傾<input id="bk" type="range" min="-0.9" max="0.9" step="0.01" value="0"></label>
+<label>煞車<input id="br" type="range" min="0" max="1" step="0.01" value="0"></label>
+<label>失速<input id="st" type="range" min="0" max="1" step="0.01" value="0"></label>
+<label>走路速度<input id="wk" type="range" min="0" max="2.2" step="0.01" value="0"></label>
+<label>播放快慢<input id="slow" type="range" min="0.05" max="1" step="0.05" value="1"></label>
+<label class="c"><input id="bones" type="checkbox">顯示骨架</label>
+<p>左邊的按鈕播原始動作。拉右邊的滑桿會切到遊戲用的混合，左右翼可以分開調。拖曳旋轉，滾輪縮放。</p></section>
+<div class="plate" id="now" role="status">載入中…</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
+<script src="cat/rig.js"></script><script src="eagle/flight.js"></script><script src="eagle/bald.profile.js"></script><script src="eagle/rootmotion.js"></script><script src="eagle/motion.js"></script><script src="eagle/bald.glb.js"></script><script src="eagle/bald-demo.glb.js"></script>
+<script>
+(function(){'use strict';
+const $=i=>document.getElementById(i),P=RAPTOR.breeds.bald,{Q}=PET,model=new PET.Model(PET.decode(PET.glb[P.model]),P);model.extend(PET.decode(PET.glb['eagle/bald-demo.glb.js']),'none');
+const gl=new THREE.WebGLRenderer({canvas:$('c'),antialias:true}),scene=new THREE.Scene,cam=new THREE.PerspectiveCamera(32,1,.05,200);gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFSoftShadowMap;scene.background=new THREE.Color(0xcfe3ea);scene.fog=new THREE.Fog(0xcfe3ea,14,60);
+const sun=new THREE.DirectionalLight(0xfff6e6,.85);scene.add(sun,sun.target,new THREE.HemisphereLight(0xffffff,0x9a917c,.6));sun.castShadow=true;sun.shadow.mapSize.setScalar(2048);Object.assign(sun.shadow.camera,{left:-2.4,right:2.4,top:2.4,bottom:-2.4,near:.1,far:20});sun.shadow.bias=-.0005;sun.shadow.normalBias=.01;
+const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');x.fillStyle='#e9dfc8';x.fillRect(0,0,256,256);x.fillStyle='#dccfb2';x.fillRect(0,0,128,128);x.fillRect(128,128,128,128);const tx=new THREE.CanvasTexture(cv);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(300,300);tx.anisotropy=8;
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshLambertMaterial({map:tx}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const M=new RAPTOR.Motion(model,P),group=M.body.group;group.matrixAutoUpdate=false;scene.add(group);
+const NAME={LookAround:'地面觀察',Walk:'地面行走',GroundLaunch:'平地起飛',PerchLaunch:'高處起飛',Glide:'滑翔',PowerBurst:'強力拍翼',BankLeft:'向左側傾',BankRight:'向右側傾',Landing:'降落',Eagle_Flight:'完整展示（含位移）',Flight_InPlace:'完整展示（原地）'},btn={};
+for(const[h,L]of[['地面',['LookAround','Walk']],['起降',['GroundLaunch','PerchLaunch','Landing']],['飛行',['Glide','PowerBurst','BankLeft','BankRight']],['展示',['Eagle_Flight','Flight_InPlace']]]){const a=document.createElement('h2'),d=document.createElement('div');a.textContent=h;for(const n of L){const b=btn[n]=document.createElement('button');b.textContent=NAME[n];b.title=n;b.onclick=()=>play(n);d.append(b)}$('list').append(a,d)}
+let raw='LookAround',t=0,z=0,yaw=0;const play=n=>{raw=n;t=0;z=0;for(const k in btn)btn[k].ariaPressed=k===n};
+for(const i of['eL','eR','lL','lR','iL','iR','bk','br','st','wk'])$(i).oninput=()=>{raw=null;for(const k in btn)btn[k].ariaPressed=false};
+const G={yaw:-.75,pit:.2,dist:5},p=new THREE.Vector3(0,.5,0);let drag=null;$('c').onpointerdown=e=>{drag=[e.clientX,e.clientY];$('c').setPointerCapture(e.pointerId)};$('c').onpointerup=()=>drag=null;$('c').onpointermove=e=>{if(!drag)return;G.yaw-=(e.clientX-drag[0])*.007;G.pit=Math.min(1.5,Math.max(-1.2,G.pit+(e.clientY-drag[1])*.005));drag=[e.clientX,e.clientY]};$('c').onwheel=e=>{e.preventDefault();G.dist=Math.min(20,Math.max(1.2,G.dist*Math.exp(e.deltaY*.001)))};
+const lines=new THREE.LineSegments(new THREE.BufferGeometry,new THREE.LineBasicMaterial({color:0x0b4a9e,depthTest:false}));lines.renderOrder=9;lines.frustumCulled=false;group.add(lines);lines.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(model.N*6),3));
+const size=()=>{gl.setPixelRatio(Math.min(devicePixelRatio||1,2));gl.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
+const place=(pos,q)=>{const m=new THREE.Matrix4().compose(new THREE.Vector3(...pos),new THREE.Quaternion(...q),new THREE.Vector3(1,1,1));group.matrix.copy(m);group.matrixWorldNeedsUpdate=true};let up=0;
+function step(dt){t+=dt;
+ if(raw){const c=model.clips[raw],loop=['LookAround','Walk','Glide','Flight_InPlace'].includes(raw);if(!loop&&t>c.duration+.6)t=0;const u=loop?t%c.duration:Math.min(t,c.duration),o=M.out;model.sample(c,u,o);M.body.fk(o);M.body.commit();const r=RAPTOR.root.clips[raw];let pos=[0,0,0];if(r&&raw!=='Walk'){const i=Math.min(r.length-2,u*60|0),f=u*60-i;pos=r[i].map((v,j)=>v+(r[i+1][j]-v)*f);if(raw==='Landing')pos[1]+=2.7675;if(raw==='PerchLaunch')pos[1]+=1.93}else if(raw==='Walk')pos=[0,0,0];else if(['Glide','PowerBurst','BankLeft','BankRight'].includes(raw))pos=[0,1,0];place(pos,[0,0,0,1]);up=pos[1];const b=M.body.pos(M.b.body);p.set(pos[0]+b[0],pos[1]+b[1],pos[2]+b[2]);return}
+ const v=+$('wk').value,on=v>0;z+=v*dt;const pos=[0,on?0:1,z],q=[0,0,0,1],s=i=>+$(i).value;up=pos[1];M.update(dt,{mode:on?'ground':'air',v,t:0,turn:0,wing:[{ext:s('eL'),lift:P.flight.dihedral+s('lL'),inc:s('iL')},{ext:s('eR'),lift:P.flight.dihedral+s('lR'),inc:s('iR')}],bank:s('bk'),tail:{spread:.3+s('br')*.6,pitch:-s('br')*.3},stall:s('st'),brake:s('br'),legs:s('br'),air:12,open:Math.max(0,v-1.2),place:{p:pos,q,k:1},ground:()=>0});place(pos,q);p.set(0,pos[1]+.45,z)}
+function draw(){const c=Math.cos(G.pit)*G.dist;cam.position.set(p.x+Math.sin(G.yaw)*c,p.y+Math.sin(G.pit)*G.dist,p.z+Math.cos(G.yaw)*c);cam.lookAt(p);sun.target.position.copy(p);sun.position.set(p.x+3,p.y+7,p.z+2);
+ lines.visible=$('bones').checked;if(lines.visible){const a=lines.geometry.attributes.position,b=M.body.gp;let n=0;for(let i=0;i<model.N;i++){const q=model.parent[i];if(q<0)continue;a.array.set([b[i*3],b[i*3+1],b[i*3+2],b[q*3],b[q*3+1],b[q*3+2]],n);n+=6}a.needsUpdate=true;lines.geometry.setDrawRange(0,n/3)}gl.render(scene,cam)}
+let last=0;function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.05,(ms-last)/1000||.016)*$('slow').value;last=ms;step(dt);draw();$('now').textContent=raw?`${NAME[raw]}　${raw}　${(t%model.clips[raw].duration).toFixed(2)} 秒`:'遊戲用的混合'}
+window.VIEW={M,model,step,draw,play,G,cam,scene,gl,p,$,get raw(){return raw},set raw(v){raw=v},set t(v){t=v}};play('LookAround');model.ready.then(()=>{VIEW.ready=1;if(!window.VIEW_MANUAL)requestAnimationFrame(loop);else draw()});
+})();
+</script>
+</body>
+</html>
