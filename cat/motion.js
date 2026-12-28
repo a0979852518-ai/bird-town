@@ -119,6 +119,7 @@ class Motion{
  // 看東西:頭先快速轉過去再停住,耳朵比頭快,還會偶爾抖一下
  gaze(dt,d,s){
   const B=this.body,b=this.b,L=this.look,h=B.pos(b.head),free=s.look??1;let wy=0,wp=0;
+  this.lift=damp(this.lift||0,d.carry&&s.look!==0?1:0,6,dt);if(this.lift>.01){B.turn(b.neck,Q.axis(1,0,0,-.2*this.lift));B.turn(b.head,Q.axis(1,0,0,.08*this.lift))} // 叼著東西:脖子抬高一點
   if(d.look&&free>0){const g=d.place,t=Q.rot(Q.inv(this.q),[(d.look[0]-g.x)/g.scale,(d.look[1]-g.y)/g.scale,(d.look[2]-g.z)/g.scale]),y=t[1],X=t[0]-h[0],Z=t[2]-h[2],yaw=atan2(X,Z),R=this.p.gaze;
    if(abs(yaw)<R.give){wy=clamp(yaw,-R.yaw,R.yaw);wp=clamp(atan2(y-h[1],hypot(X,Z)),-R.down,R.up)}}
   L.w=damp(L.w,free,6,dt);const q=min(dt,.03),k=95,c=17;L.vy=clamp(L.vy+((wy-L.yaw)*k-L.vy*c)*q,-7,7);L.yaw+=L.vy*q;L.vp=clamp(L.vp+((wp-L.pitch)*k-L.vp*c)*q,-6,6);L.pitch+=L.vp*q;

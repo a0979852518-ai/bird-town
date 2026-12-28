@@ -23,6 +23,10 @@ PET.town=function({S,game,scene,cam,gl,view}){
     if(![[.13,0],[-.13,0],[0,.13],[0,-.13]].every(([p,q])=>abs(world.floor(X+p,Z+q,t.y+.1).y-t.y)<.02))continue;
     let best=null;for(let k=0;k<12;k++){const b=k/12*PI*2,u=sin(b),v=cos(b);for(let d=.14;d<.9;d+=.06){const f=world.floor(X+u*d,Z+v*d,t.y+.1);if(abs(f.y-y)<.07){const px=X+u*(d+.27),pz=Z+v*(d+.27);if((!best||d<best.d)&&abs(world.floor(px,pz,y+.2).y-y)<.07&&world.free(px,pz,y,.15)&&world.allowed(px,pz))best={d,x:px,z:pz};break}}}
     if(best)o.push({x:best.x,z:best.z,tx:X,tz:Z,ty:t.y})}return o},
+  // 小鳥。玩家當麻雀時停在地上也算
+  prey:game.flock&&{near(x,z,R){const o=game.flock.near(x,z,R).map(b=>({id:b.id,x:b.x,y:b.y,z:b.z}));if(game.easy?.()&&hypot(bird.x-x,bird.z-z)<R)o.push({id:'bird',x:bird.x,y:bird.y,z:bird.z});return o},where:id=>id==='bird'?game.easy()?bird:null:game.flock.where(id),grab:(id,p,r,c)=>id==='bird'?game.nab(c,p,r):game.flock.snatch(p,r),snatch:(p,r)=>game.snatch(p,r),finish:b=>game.flock.finish(b),warn(id,c,n){if(id==='bird')game.warn(c,n)}},
+  seen(c){game.people?.event([c.x,c.y+.2,c.z],'hunt')},
+  feather(p,n){if(p)game.fx.burst('feather',p,n,.7)},
   leaf(x,y,z,big){game.fx.burst('leaf',[x,y+.02,z],big?6:2,big?.55:.16)}};
  // 腳下的柔和陰影:小鎮的太陽影子解析度照顧整條街,貓這麼小需要補一片
  const soft=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),q=g.createRadialGradient(32,32,4,32,32,32);q.addColorStop(0,'rgba(16,21,26,.62)');q.addColorStop(.55,'rgba(16,21,26,.3)');q.addColorStop(1,'rgba(16,21,26,0)');g.fillStyle=q;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})(),plane=new THREE.PlaneGeometry(1,1).rotateX(-PI/2);
@@ -35,7 +39,7 @@ PET.town=function({S,game,scene,cam,gl,view}){
  const load=file=>new Promise((ok,no)=>{if(PET.glb?.[file])return ok();const s=document.createElement('script');s.src=file;s.onload=ok;s.onerror=()=>no(Error('讀不到 '+file));document.head.append(s)});
  const models={},get=async b=>models[b]||(models[b]=(async()=>{const p=PET.breeds[b],E=p.extra||[];await Promise.all([p.model,...E].map(load));const m=new Model(PET.decode(PET.glb[p.model]),p);for(const e of E)m.extend(PET.decode(PET.glb[e]),p.root);for(const e of[p.model,...E])delete PET.glb[e];await m.ready;return[m,p]})());
  const ready=(async()=>{for(const q of PLACES){const[m,p]=await get(q.breed||'tabby');spawn(m,p,q);models.tabbyKit={model:m,profile:p}}T.pets=cats;if(cats[0]){cats[0].group.updateMatrixWorld(true);gl.compile(scene,cam)}return cats})().catch(e=>{console.error('貓沒有載入',e);return cats});
- const DO={stroll:'散步',observe:'東張西望',watch:'盯著東西看',sniff:'聞味道',sit:'坐著休息',stretch:'伸懶腰',tap:'伸爪拍東西',play:'玩落葉',ledge:'找高的地方',dash:'突然想跑',startle:'嚇了一跳',aside:'讓路'};
+ const DO={stroll:'散步',observe:'東張西望',watch:'盯著東西看',sniff:'聞味道',sit:'坐著休息',stretch:'伸懶腰',tap:'伸爪拍東西',play:'玩落葉',ledge:'找高的地方',dash:'突然想跑',startle:'嚇了一跳',aside:'讓路',hunt:'抓小鳥',feast:'吃小鳥',enjoy:'給人摸'};
  return{list:cats,world,ready,kit:()=>models.tabbyKit,doing:c=>DO[c.brain.name]||'',
   nearest(x,z,skip){let b=null,d=1e9;for(const c of cats){const l=hypot(c.x-x,c.z-z);if(l<d&&c!==skip){d=l;b=c}}return b},
   update(dt){

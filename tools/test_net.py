@@ -43,6 +43,12 @@ try:
         a.wait_for_timeout(300); ok(any(m['rag'] for m in a.evaluate(ST)['mates']), '看得到朋友的骨架彎折')
         a.evaluate(PUT, dict(x=22, y=20, z=0, fly=1, k={'s': 1})); b.evaluate(PUT, dict(x=22, y=20, z=-16, v=20, k={'w': 1, 'shift': 1})); until(lambda: a.evaluate(ST)['crash'], 4); A = a.evaluate(ST); ok(A['crash'] > 0 and A['hp'] < 58, f"停在空中被朋友高速撞上,血量剩 {A['hp']}")
         a.wait_for_timeout(3500); b.evaluate("()=>TOWN.bird.bird.hurt(500,'撞上牆')"); ok(until(lambda: a.evaluate(ST)['mates'][0]['dead'], 5) is not None, '朋友死亡,這邊看得到')
+        # 朋友的貓抓到這隻麻雀
+        until(lambda: a.evaluate("!!TOWN.bird.player&&TOWN.bird.become('cat')"), 60); at = b.evaluate("()=>{const f=TOWN.bird.flock,c=f.flocks[0].c;return[c[0],f.good(...c),c[1]]}"); got = None
+        for k in range(5):
+            b.evaluate(PUT, dict(x=at[0], y=at[1] + .02, z=at[2])); b.wait_for_timeout(700); a.evaluate("([x,y,z])=>{const G=TOWN.bird,P=G.player;for(const k in G.keys)delete G.keys[k];P.take(P.cat,[x,y,z+1.15],Math.PI);G.bird.aimYaw=-Math.PI;P.snap()}", at); a.wait_for_timeout(500); a.evaluate("()=>TOWN.bird.player.press('Mouse2')"); got = until(lambda: b.evaluate('!!TOWN.bird.bird.jaws'), 2.5)
+            if got is not None: break
+        b.wait_for_timeout(1200); B = b.evaluate(ST); m = a.evaluate("()=>{const m=[...TOWN.bird.net.mates.values()][0],P=TOWN.bird.player;const r=[m.p.dead,Math.hypot(m.p.x-P.p[0],m.p.z-P.p[2]),m.fig.body.visible,!!P.cat.prey];P.press('KeyE');return r}"); ok(got is not None and '抓住' in B['why'] and m[0] and m[1] < .6 and not m[2] and m[3] and until(lambda: a.evaluate("()=>!TOWN.bird.player.cat.prey"), 25) is not None, f"朋友的貓撲到這隻麻雀:「{B['why']}」,兩邊都看到在貓的嘴邊(離貓 {m[1]:.2f} 公尺),按 E 可以吃掉 {m}"); a.evaluate("()=>TOWN.bird.become('bird')")
         b.evaluate('()=>{for(const k in TOWN.bird.keys)delete TOWN.bird.keys[k];TOWN.bird.pause()}'); ok(until(lambda: a.evaluate(ST)['mates'][0]['idle'], 5) is not None, '朋友暫停,這邊顯示暫停中')
         n = a.evaluate('''()=>{const N=TOWN.bird.net,k=[...N.mates.keys()][0],m=N.mates.get(k),x=m.p.x;let e=0;for(const d of [new ArrayBuffer(3),new Float32Array(34).fill(NaN),new Float32Array(9),'x',null])try{N.test.onState(d,k)}catch{e++}for(const d of [null,{n:[1,2]},{n:[0,1,0],v:NaN},{n:['a',0,0],v:5}])try{N.test.onHit(d,k)}catch{e++}return e}'''); ok(n == 0, '亂給的封包會被丟掉,不會出錯')
         rest = [page(br, link, i) for i in (2, 3)]; t = until(lambda: all(len(q.evaluate(ST)['mates']) == 3 for q in [a, b, *rest]), 30); ok(t is not None, f'四個人互相都看得到({t or 0:.1f} 秒)')

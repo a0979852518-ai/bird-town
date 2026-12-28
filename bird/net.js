@@ -1,6 +1,6 @@
 // 和朋友一起飛:瀏覽器之間直接連線(WebRTC,用 Trystero 配對)。每個人算自己的鳥,把姿勢和說話聲送給大家;沒開房間時這個檔案不做任何事。
 window.BirdNet=function(X){'use strict';
- const {D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit,eagle,poo}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
+ const {D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit,eagle,poo,jaws,eaten}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
  const APP='bird-town.a0979852518-ai.github.io',SITE='https://a0979852518-ai.github.io/bird-town/',MAX=4,DELAY=.11,HEAD=34,
   STATES=['Idle','Hop','Peck','LaunchReady','Liftoff','Glide','Fly','Dive','Air_Brake','Landing','Tumble','GetUp'],JOINTS=Object.keys(RAG),ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   able=/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname),mates=new Map,v3=new THREE.Vector3,now=()=>performance.now()/1000;
@@ -39,7 +39,7 @@ window.BirdNet=function(X){'use strict';
   if(c.length>HEAD){const e=a.length===b.length?b:c,l={};JOINTS.forEach((k,i)=>{const j=HEAD+i*3;l[k]=[0,1,2].map(h=>mix(c===b?b[j+h]:a.length>HEAD?a[j+h]:c[j+h],e[j+h],u))});p.rag={id:c[28],local:l}}else if(p.state!=='GetUp')p.rag=null;
   const g=town.floor(p.x,p.z,p.y+.06);p.floorY=g.y;p.floorN=p.ground?g.n:[0,1,0];
   if(p.state==='Tumble'&&was!=='Tumble'&&m.seen){const d=Math.hypot(p.x-bird.x,p.y-bird.y,p.z-bird.z);if(d<60)fx.burst('feather',p.middle,p.dead?20:9,1.8,p.v,.1);if(d<25)sound.event('crash',.7*(1-d/25),0,bird)}
-  m.seen=true;m.fig.body.visible=true;m.rig.update(p,dt,p.dead?0:voice?.lines.get(m.id)?.mouth||0);place(p,m.fig,false);const D2=(p.x-cam.position.x)**2+(p.z-cam.position.z)**2;m.fig.body.castShadow=D2<1600;m.fig.body.visible=D2<160000;if(D2>2500)m.fig.blob.visible=false
+  m.seen=true;m.fig.body.visible=true;m.rig.update(p,dt,p.dead?0:voice?.lines.get(m.id)?.mouth||0);place(p,m.fig,false);const D2=(p.x-cam.position.x)**2+(p.z-cam.position.z)**2;m.fig.body.castShadow=D2<1600;m.fig.body.visible=D2<160000&&!(p.dead&&eaten(p));if(D2>2500)m.fig.blob.visible=false
  }
  // 收起不是現在這個角色的模型
  function stow(m,keep){if(m.isCat&&keep!=='cat'){m.isCat=false;m.cat.group.visible=false;m.cat.body.up=false}if(m.isEagle&&keep!=='eagle'){m.isEagle=false;m.eagle.group.visible=false}}
@@ -64,7 +64,9 @@ window.BirdNet=function(X){'use strict';
    const rv=V.sub(bird.v,p.v),s=Math.hypot(...rv);if(s<.8)continue;let n=l>.02?V.scale(r,1/l):V.scale(rv,-1/s);if(V.dot(rv,n)>-s*.35)n=V.norm(V.add(n,V.scale(rv,-1/s)));const vn=-V.dot(rv,n);if(vn<=.6)continue;
    m.met=t;sHit.send({n:n.map(v=>+(-v).toFixed(3)),v:+vn.toFixed(2)},{target:m.id}).catch(()=>{});bird.meet(n,vn,m.name)}
  }
- function onHit(d,id){const m=mates.get(id),t=now();if(!m||role()!=='bird'||!state().running||t-m.met<.9||!d||!Array.isArray(d.n)||d.n.length!==3||!d.n.every(Number.isFinite)||!Number.isFinite(d.v))return;const l=Math.hypot(...d.n);if(l<.5||l>1.5||d.v<0)return;m.met=t;bird.meet(d.n.map(v=>v/l),Math.min(d.v,90),m.name)}
+ // 我的貓撲到朋友的麻雀
+ function prey(p,r){for(const m of mates.values()){const q=m.p;if(!m.seen||m.isCat||m.isEagle||q.dead||q.idle||Math.hypot(q.x-p[0],q.y+.05-p[1],q.z-p[2])>r+.06)continue;sHit.send({cat:1},{target:m.id}).catch(()=>{});return m.name}return null}
+ function onHit(d,id){const m=mates.get(id),t=now();if(m&&d&&d.cat===1){if(m.isCat&&role()==='bird'&&state().running&&!bird.dead&&Math.hypot(m.p.x-bird.x,m.p.y-bird.y,m.p.z-bird.z)<2.5)jaws({motion:m.cat.motion,group:m.cat.group,get prey(){return m.cat.prey}},m.name);return}if(!m||role()!=='bird'||!state().running||t-m.met<.9||!d||!Array.isArray(d.n)||d.n.length!==3||!d.n.every(Number.isFinite)||!Number.isFinite(d.v))return;const l=Math.hypot(...d.n);if(l<.5||l>1.5||d.v<0)return;m.met=t;bird.meet(d.n.map(v=>v/l),Math.min(d.v,90),m.name)}
  function onHi(d,id){const m=mates.get(id);if(!m||!d)return;const first=m.name==='朋友';m.name=String(d.n||'麻雀').replace(/\s+/g,' ').trim().slice(0,10)||'麻雀';m.mic=!!d.m;if(!m.mic)voice?.detach(id);if(first&&!m.told){m.told=1;bird.say(m.name+'加入了',2);if(Number.isFinite(d.a)&&Number.isFinite(d.h)&&d.a>now()-born+1)S.T.hour=((d.h%24)+24)%24}say()}
 
  /* ---- 說話:開麥後把聲音直接送給每個朋友 ---- */
@@ -121,5 +123,5 @@ window.BirdNet=function(X){'use strict';
  $('nLink').onclick=e=>e.target.select();if(!able){$('nOpen').disabled=true;$('nVoice').hidden=true;say('連線請用網站：a0979852518-ai.github.io/bird-town')}
  const invited=()=>/^#room=([A-Z0-9]{4,10})$/i.exec(location.hash)?.[1].toUpperCase();if(able&&invited())open(invited());
  addEventListener('hashchange',()=>{const c=invited();if(able&&c&&c!==code){if(room)close();history.replaceState(null,'','#room='+c);open(c)}});addEventListener('pagehide',()=>{room?.leave().catch(()=>{})});
- return{test:{onState,onHit},update,collide,tags,open,close,mates,voice,heard,get room(){return room},get code(){return code},get status(){return status},hide(){for(const m of mates.values())m.tag.hidden=true}}
+ return{test:{onState,onHit},prey,update,collide,tags,open,close,mates,voice,heard,get room(){return room},get code(){return code},get status(){return status},hide(){for(const m of mates.values())m.tag.hidden=true}}
 };

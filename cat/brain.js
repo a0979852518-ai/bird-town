@@ -1,6 +1,6 @@
 /* 四足動物 4/4:身體移動(Pet)和自然行為(Brain)。
    Brain 用 generator 寫成一段一段的「正在做的事」,每次的長度、順序、對象都不同;看到有興趣的東西會停下來看。
-   沒有戰鬥、捕食、傷害:飛撲只用在玩落葉。 */
+   抓小鳥寫在 cat/hunt.js。貓和貓之間沒有戰鬥。 */
 (function(){'use strict';
 const PET=window.PET,{Motion,math:{clamp,mix,smooth,wrap,damp}}=PET,{sin,cos,hypot,max,min,abs,atan2,exp,PI,sqrt}=Math;
 const R=(a=1,b=0)=>b+(a-b)*Math.random(),chance=p=>Math.random()<p,span=m=>m*(.45+.55*(Math.random()+Math.random())); // span:平均 m,每次都不同
@@ -34,7 +34,7 @@ class Pet{
   if(!this.hop){const c=cos(this.a)*k,n=sin(this.a)*k,f=(q)=>this.world.floor(this.x+n*q,this.z+c*q,this.y+.3*k/.6).y,y0=this.world.floor(this.x,this.z,this.y+.3*k/.6).y;let y=(f(.12)+f(-.2))/2;if(abs(y-y0)>.12)y=y0;this.y+=clamp((y-this.y)*min(1,dt*11),-1.6*dt,1.2*dt)}
   this.v=this.speed*k;
   const place=this.place={x:this.x,y:this.y,z:this.z,yaw:this.a,scale:k};
-  M.update(dt,{speed:this.speed,turn:this.w,accel:clamp(acc,-4,4),place,look:this.lookAt,mood:this.mood,ground:detail>1?p=>this.world.floor(p[0],p[2],this.y+.2*k/.6).y-this.y:null},detail);
+  M.update(dt,{speed:this.speed,turn:this.w,accel:clamp(acc,-4,4),place,carry:!!this.prey,look:this.lookAt,mood:this.mood,ground:detail>1?p=>this.world.floor(p[0],p[2],this.y+.2*k/.6).y-this.y:null},detail);
   if(detail){const b=M.body.gp,p=M.b;const h=b[p.pelvis*3+1],q=b[p.spine[p.spine.length-1]*3+1];this.box[3]=((h+q)/2+this.p.hump+max(0,q-h)*.45)*k}
   const c=cos(this.a)*k,n=sin(this.a)*k,e=this.group.matrix.elements;e[0]=c;e[1]=0;e[2]=-n;e[4]=0;e[5]=k;e[6]=0;e[8]=n;e[9]=0;e[10]=c;e[12]=this.x;e[13]=this.y;e[14]=this.z;this.group.matrixWorldNeedsUpdate=true
  }
@@ -54,6 +54,7 @@ class Brain{
  // 尾巴和耳朵跟著情緒:興奮時擺得快、累了就慢
  mood(){const k=this.pet.motion.p.tails[this.pet.motion.state]||{},d=this.pet.motion.p.tails.default,x=this.excite||0;return{rate:(k.rate??d.rate)*mix(.8,1.45,clamp(x+.25*(1-this.tired)))*(this.beat||1),flick:(k.flick??d.flick)*mix(.7,2.6,x),tension:(k.tension??d.tension)*mix(.92,1.25,x),back:this.scared>0?.5:0}}
  choose(){
+  if(this.pet.prey){this.start('feast');return} // 嘴裡還叼著獵物
   const n=this.n,c=this.pet,sit=this.M.group==='sit',ago=k=>1-exp(-(this.t-(this.last[k]??-200))/({observe:9,sit:45,stretch:90,sniff:22,tap:70,play:80,ledge:60,dash:75}[k]||12)); // 剛做過的事比較不會馬上再做
   const L={stroll:3.2*(1-this.tired*.8)*(.5+n.energy),observe:1.5*(.5+n.nosy),sniff:1.3*(.4+n.nosy),sit:1.4*(.3+n.lazy+this.tired*1.6),stretch:.5+(this.rested>14?1.6:0),tap:.35*(.4+n.energy),play:.55*n.energy*(1-this.tired),dash:.4*n.energy*(1-this.tired),ledge:c.world.ledges?.6*(.4+n.energy):0};
   let sum=0;const A=Object.entries(L).map(([k,v])=>[k,v*=ago(k)*(k===this.name?.25:1),sum+=v]),r=R(sum);this.rested=this.name==='sit'?this.rested:0;this.beat=R(1.25,.8);this.start((A.find(q=>q[2]>=r)||A[0])[0])}
@@ -70,7 +71,7 @@ class Brain{
    if(!best||s>best.score)best={...m,score:s,d};
    if(d<1.1&&m.speed>4&&m.kind!=='bird'&&!(this.calm>this.t)&&this.M.group==='stand'&&!this.M.busy){this.calm=this.t+R(20,9);this.focus={...m,score:2,d};this.scared=R(5,2.5);this.start('startle',m);return}
    if(m.kind==='person'&&d<.75&&m.speed>.4&&!(this.dodge>this.t)&&this.M.group==='stand'&&!this.M.busy){this.dodge=this.t+4;this.start('aside',m);return}}
-  const old=this.focus;
+  const old=this.focus;this.smell?.();
   if(best&&best.score>(old?.id===best.id?.1:.2+.12*n.lazy))this.focus=best;else if(old)this.focus=null;
   // 新東西:停下來看清楚
   if(this.focus&&this.focus.id!==old?.id&&this.focus.score>.42-.15*n.nosy&&this.t>(this.next||0)&&['stroll','observe','sniff','dash'].includes(this.name)){this.next=this.t+R(16,5);this.start('watch')}
@@ -112,6 +113,9 @@ class Brain{
  // 站著慢慢轉身,腳會跟著一步一步踩
  *face(x,z,near=.06){const c=this.pet;yield*this.stance('Move');const t0=this.t;yield()=>{const e=wrap(atan2(x-c.x,z-c.z)-c.a);if(abs(e)<near||this.t-t0>6){c.spin=0;return true}c.spin=clamp(e*3,-1.5,1.5);return false}}
  *startle(m){const c=this.pet;c.stop();if(c.still&&chance(.65))c.leap('Jump',c.x,c.z,c.y),yield()=>this.M.state==='Jump',yield()=>this.M.state!=='Jump';const p=this.spot(1.5,6,m);if(p)yield*this.walk(p.x,p.z,R(2.4,1.3));yield*this.halt();yield*this.stance('Alert');yield span(3);yield*this.stance('Move');yield span(1)}
+ // 有人蹲下來摸:坐著享受,抬頭看著他,摸完再走
+ enjoy_(p){if(['hunt','feast','enjoy','startle'].includes(this.name)||this.M.busy)return;this.start('enjoy',p)}
+ *enjoy(p){yield*this.halt();this.focus=null;this.next=this.t+12;this.eye=[p.x,this.pet.y+.9,p.z];this.glanceT=20;this.beat=.6;if(chance(.6))yield*this.stance('Sit');const t0=this.t;yield()=>{this.focus=null;return p.r?.kind!=='pet'||this.t-t0>14};yield span(1);this.glanceT=0;yield*this.stance('Move');yield span(.6)}
  *aside(m){const p=this.spot(.8,3,m);if(p)yield*this.walk(p.x,p.z,R(1.15,.7));yield*this.halt();yield span(1)}
 }
 PET.Pet=Pet;PET.Brain=Brain;

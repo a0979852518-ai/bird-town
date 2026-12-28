@@ -36,7 +36,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 <div class="plate" id="now" role="status">載入中…</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
-<script src="cat/rig.js"></script><script src="cat/tail.js"></script><script src="cat/motion.js"></script><script src="cat/brain.js"></script><script src="cat/fall.js"></script><script src="cat/player.js"></script><script src="cat/tabby.profile.js"></script><script src="cat/tabby.glb.js"></script><script src="cat/tabby-climb.glb.js"></script><script src="cat/tabby-run.glb.js"></script>
+<script src="cat/rig.js"></script><script src="cat/tail.js"></script><script src="cat/motion.js"></script><script src="cat/brain.js"></script><script src="cat/fall.js"></script><script src="cat/player.js"></script><script src="cat/tabby.profile.js"></script><script src="cat/tabby.glb.js"></script><script src="cat/tabby-climb.glb.js"></script><script src="cat/tabby-run.glb.js"></script><script src="cat/tabby-hunt.glb.js"></script>
 <script>
 (function(){'use strict';
 const $=i=>document.getElementById(i),B=PET.breeds.tabby,model=new PET.Model(PET.decode(PET.glb[B.model]),B),gl=new THREE.WebGLRenderer({canvas:$('c'),antialias:true}),scene=new THREE.Scene,cam=new THREE.PerspectiveCamera(32,1,.02,60);
@@ -52,7 +52,7 @@ const wtx=tx.clone();wtx.needsUpdate=true;wtx.repeat.set(12,200);const wall=new 
 const inBox=(X,Z,m)=>steps.find(([a,b,w,l])=>Math.abs(X-a)<w/2+m&&Math.abs(Z-b)<l/2+m),mouse={id:'mouse',kind:'bird',x:9,y:0,z:9,speed:0,size:.05,on:0};
 const world={floor:(X,Z,lim=9)=>{const s=inBox(X,Z,0);return{y:s&&s[4]<=lim?s[4]:0}},free:(X,Z,y,r)=>{const s=inBox(X,Z,r);return!s||y>=s[4]-.01},allowed:(X,Z)=>Math.hypot(X,Z)<6,movers:()=>mouse.on>0?[{...mouse}]:[],ledges:()=>steps.map(([a,b,w,l,h])=>({x:a-w/2-.3,z:b,tx:a-w/2+.2,tz:b,ty:h}))};
 const cat=new PET.Pet(model,B,world,{x:0,z:0,a:.7,range:3}),M=cat.motion;scene.add(cat.group);cat.brain.on=false;
-const GROUPS=[['日常',['Idle','呼吸待機'],['LookAround','左右張望'],['Alert','警戒'],['Sniff','低頭嗅聞'],['Stretch','伸懶腰']],['爬牆',['ClimbWall_Loop','爬牆']],['移動',['Walk','散步'],['Trot','小跑'],['Run','奔跑'],['Sprint','衝刺'],['Stalk','潛行']],['姿勢',['Crouch','伏低'],['CrouchIdle','伏低待機'],['Rise','起身'],['SitDown','坐下'],['SitIdle','坐姿待機'],['StandUp','站起來']],['互動',['Jump','跳躍'],['Pounce','飛撲'],['PawTap','伸爪拍擊']],['尾巴',['TailSway','慢擺'],['TailFlick','甩尾尖']]],NAME={};
+const GROUPS=[['日常',['Idle','呼吸待機'],['LookAround','左右張望'],['Alert','警戒'],['Sniff','低頭嗅聞'],['Stretch','伸懶腰']],['爬牆',['ClimbWall_Loop','爬牆']],['抓鳥',['Wiggle','扭屁股'],['Catch','抓住咬住'],['Feast','趴著吃'],['Groom','洗臉']],['移動',['Walk','散步'],['Trot','小跑'],['Run','奔跑'],['Sprint','衝刺'],['Stalk','潛行']],['姿勢',['Crouch','伏低'],['CrouchIdle','伏低待機'],['Rise','起身'],['SitDown','坐下'],['SitIdle','坐姿待機'],['StandUp','站起來']],['互動',['Jump','跳躍'],['Pounce','飛撲'],['PawTap','伸爪拍擊']],['尾巴',['TailSway','慢擺'],['TailFlick','甩尾尖']]],NAME={};
 let clip='Idle',raw=null,t=0,queue=[];const btn={};
 for(const[h,...L]of GROUPS){const a=document.createElement('h2'),d=document.createElement('div');a.textContent=h;for(const[n,z]of L){NAME[n]=z;const b=btn[n]=document.createElement('button');b.textContent=z;b.title=n;b.onclick=()=>play(n);d.append(b)}$('list').append(a,d)}
 const SPEED={Walk:.42,Trot:.95,Run:3.72,Sprint:5.58,Stalk:.26,ClimbWall_Loop:.19};

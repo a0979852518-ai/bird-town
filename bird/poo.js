@@ -18,7 +18,7 @@ window.BirdPoo=function(E){'use strict';
  // 平面上的基準方向。牆面朝下,地面朝 +z
  const base=n=>{const d=abs(n[1])>.9?[0,0,1]:[0,-1,0],k=d[0]*n[0]+d[1]*n[1]+d[2]*n[2],v=d.map((q,i)=>q-n[i]*k),l=hypot(...v);return v.map(q=>q/l)};
  const pose=(p,n,rot,r,long,turn=0)=>{Y.set(...n);Z.set(...base(n));if(rot)Z.applyAxisAngle(Y,rot);X.crossVectors(Y,Z);const w=r/sqrt(long);m4.makeBasis(X.multiplyScalar(w),Y.multiplyScalar(r),Z.multiplyScalar(r*long));if(turn){const c=cos(turn),s=sin(turn),e=m4.elements;for(const i of[0,4,8]){const x=e[i],z=e[i+2];e[i]=c*x+s*z;e[i+2]=-s*x+c*z}}m4.setPosition(p[0],p[1],p[2]);return m4};
- const cellOf=(x,z)=>floor(x/CELL)+','+floor(z/CELL),host=h=>h>0?S.cars[h-1]:S.peds[-h-1],name=v=>v.slice(0,3).map(q=>q.toFixed(2)).join()+v[10];
+ const cellOf=(x,z)=>floor(x/CELL)+','+floor(z/CELL),host=h=>h>0?S.cars[h-1]:(people?people.folk:S.peds)[-h-1],name=v=>v.slice(0,3).map(q=>q.toFixed(2)).join()+v[10];
  // 自己拉的一定會留下;朋友重新連線時會把舊的再送一次,那種才跳過重複的
  function add(v,friend){const k=name(v);if(friend&&seen.has(k))return false;if(v[10]&&!host(v[10]))return false;seen.add(k);list.push(v);if(v[10])riders.push(v);else{const c=cellOf(v[0],v[2]);let L=cells.get(c);if(!L)cells.set(c,L=[]);L.push(v)}stale=true;look=0;return true}
  // 滿了(2 萬坨)才會從最舊的開始換掉
@@ -32,7 +32,7 @@ window.BirdPoo=function(E){'use strict';
  /* ---- 掉下來 ---- */
  function drop(p,v,r){if(drops.length>=FALL)drops.shift();const j=()=>(Math.random()-.5)*.24;drops.push({p:[...p],v:[v[0]+j(),v[1]+j(),v[2]+j()],r:r*(.85+Math.random()*.35),t:0,left:0});const e=ear();if(sound.ctx&&sound.on&&!sound.quiet){sound.puff(r>.08?300:900,.09,.16,1.2,.5);sound.tone(r>.08?150:420,.07,.07,'sine',.6)}}
  // 附近會動的東西:車(黏上去跟著走)、停著的車、樹幹、人
- function around(x,y,z){const T=Object.create(town),L=T.live=[],near=(o,R)=>abs(o.x-x)<R&&abs(o.z-z)<R;for(const c of S.cars)if(near(c,9))for(const b of town.boxes(c.t))L.push({b,o:c,y:0,car:c});for(const q of town.still)if(near(q.o,9))L.push(q);for(const t of town.trunks)if(near(t,4))L.push({o:t,r:t.r,y0:t.y0,y1:t.y1});return T}
+ function around(x,y,z){const T=Object.create(town),L=T.live=[],near=(o,R)=>abs(o.x-x)<R&&abs(o.z-z)<R;for(const c of S.cars)if(near(c,9))for(const b of c.t==='scooter'&&people?town.boxes(c.t,1):town.boxes(c.t))L.push({b,o:c,y:0,car:c});for(const q of town.still)if(near(q.o,9))L.push(q);for(const t of town.trunks)if(near(t,4))L.push({o:t,r:t.r,y0:t.y0,y1:t.y1});return T}
  function land(d,q,T){
   const n=q.n,flat=abs(n[1])>.6,vh=hypot(d.v[0],d.v[2]),car=q.who?.car&&!q.who.car.cat?q.who.car:null;let[x,y,z]=q.p;
   if(!car&&!q.who&&flat){const f=T.floor(x,z,y+.06);if(f.water){fx.burst('water',[x,y,z],r0(d)>.08?9:4,r0(d)>.08?1.6:.8);plop(d,q.p,.5);return}y=town.skin(x,z,y)}
@@ -49,7 +49,7 @@ window.BirdPoo=function(E){'use strict';
  function keep(v){v=open(pack(v));room();if(!add(v))return;v.mine=true;mine++;dirty++;out.sent?.(v);if(dirty>=20)store()}
  function hit(d,o,q){ // 有沒有掉在路人身上。頭頂、臉、肩膀、背都算,那個人會有反應
   const h=people?.strike(o,d.p,q?hypot(q.p[0]-o[0],q.p[1]-o[1],q.p[2]-o[2]):9);if(!h)return false;
-  note(h.head?'正中路人的頭':'砸到路人身上了');plop(d,h.w);fx.burst('dust',h.w,3,.3);keep([...h.v,...h.n,min(d.r,h.n[1]>.5?.1:.085),h.n[1]>.5?Math.random()*6.28:0,h.n[1]>.5?1:1.4,Math.random()*3|0,-1-S.peds.indexOf(h.p)]);people.hit(h.p,h.head,h.at);return true}
+  note(h.head?'正中路人的頭':'砸到路人身上了');plop(d,h.w);fx.burst('dust',h.w,3,.3);keep([...h.v,...h.n,min(d.r,h.n[1]>.5?.1:.085),h.n[1]>.5?Math.random()*6.28:0,h.n[1]>.5?1:1.4,Math.random()*3|0,-1-people.folk.indexOf(h.p)]);people.hit(h.p,h.head,h.at);return true}
  function update(dt){
   for(let i=drops.length;i--;){const d=drops[i],vt=d.r>.08?24:15;d.t+=dt;d.left=min(d.left+dt,.1);const T=around(...d.p);let done=d.t>25;
    while(d.left>=H&&!done){d.left-=H;const V=hypot(...d.v),k=9.8/(vt*vt)*V;d.v[1]-=9.8*H;for(let j=0;j<3;j++)d.v[j]*=Math.exp(-k*H);const o=[...d.p],l=hypot(...d.v)*H||1e-6,q=T.ray(o,d.v.map(v=>v*H/l),l+.004,false);for(let j=0;j<3;j++)d.p[j]+=d.v[j]*H;if(hit(d,o,q))done=true;else if(q){land(d,q,T);done=true}}
