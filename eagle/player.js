@@ -92,13 +92,16 @@ class Player{
  begin(){
   const s=this.s,d=this.facing,W=this.held,e=this.edge(d,W?1.6:1),deep=W?this.p[1]-this.town.floor(this.p[0]+d[0]*.9,this.p[2]+d[2]*.9,this.p[1]-.3).y:e?e.h:0;this.go=null;
   if(W||e&&e.h>=s.edge&&e.d<.95){ // 高處:先看前面和下面有沒有空間
-   const o=[this.p[0]+d[0]*.2,this.p[1]+.5,this.p[2]+d[2]*.2],mid=[o[0]+d[0]*5,o[1]-1.1,o[2]+d[2]*5],far=[o[0]+d[0]*11,o[1]-1.6,o[2]+d[2]*11];
-   if(this.clear(d,6.5,this.p,[.3,.75],.6)<6||deep>2&&!(this.open_(o,mid,.95)&&this.open_(mid,far,1.05))){this.note('前面太擠了，換個方向');return false}if(W&&this.slide(this.p,this.a,3)<2.9){if(this.clear(d,s.runway)<s.runway-.05){this.note('下面有東西擋著，換個方向');return false}this.stretch=1.4;this.lift('launch',0);return true}if(!W&&deep<1.1){this.note('下面空間不夠');return false}
+   // 蹬出去以後往下滑的那條路,有多長是空的(最多看 40 公尺)
+   const reach=b=>{const u=[sin(b),0,cos(b)],o=[this.p[0]+u[0]*.2,this.p[1]+.5,this.p[2]+u[2]*.2],at=(l,y)=>[o[0]+u[0]*l,o[1]-y,o[2]+u[2]*l];if(this.clear(u,6.5,this.p,[.3,.75],.6)<6||deep>2&&!this.open_(o,at(5,1.1),.95))return 0;let l=5;for(const[q,y]of[[11,1.6],[18,1.9],[28,1.9],[40,1.9]]){if(!this.open_(at(l,l<6?1.1:l<12?1.6:1.9),at(q,y),1.05))return l;l=q}return l};
+   // 正前方不夠遠(電線對面就是房子):蹲下時先轉向街道空的那一側,再蹬出去
+   let far=reach(this.a);this.twist=0;if(far<28)for(const b of[.45,-.45,.8,-.8,1.1,-1.1,1.4,-1.4]){const q=reach(this.a+b)-abs(b)*3;if(q>far+3){far=q;this.twist=b}}
+   if(far<13){this.twist=0;this.note('前面太擠了，換個方向');return false}if(W&&this.slide(this.p,this.a,3)<2.9){if(this.clear(d,s.runway)<s.runway-.05){this.note('下面有東西擋著，換個方向');return false}this.stretch=1.4;this.lift('launch',0);return true}if(!W&&deep<1.1){this.note('下面空間不夠');return false}
    this.lift('perch',this.speed>1?.3:0);return true}
   if(this.clear(d,s.runway)<s.runway-.05&&(!e||e.d>1)){this.note('前面空間不夠助跑，換個方向');return false}
   // 平地:頂風的時候不用跑那麼快。已經在跑就跳過蹲下和張翅
   const wind=-dot(this.sky.at(this.p[0],1,this.p[2]),d);this.stretch=clamp((s.off_speed-wind)/3.2,1.15,1.7);let t=0;if(this.speed>.7)for(t=.6;t<1.1&&pace('GroundLaunch',t)*this.stretch<this.speed;t+=.02);this.lift('launch',t);return true}
- lift(mode,t){if(this.mode!==mode)this.join(.18);this.mode=mode;this.clock=t;this.free=false;this.goal=null;this.wait=0;this.deep=null;this.from=[...this.p]}
+ lift(mode,t){if(mode!=='perch')this.twist=0;if(this.mode!==mode)this.join(.18);this.mode=mode;this.clock=t;this.free=false;this.goal=null;this.wait=0;this.deep=null;this.from=[...this.p]}
  abort(why){if(why)this.note(why);this.join(.3);this.mode='ground';this.open=1;this.cool=.6}
  launch(h){
   if(this.free)return this.soar(h);const L=this.profile.launch,s=this.s,p=this.p,f=this.facing,t0=this.clock,t1=this.clock+=h;const v=max(this.speed>.7&&t0<1?this.speed:0,pace('GroundLaunch',t1)*this.stretch);this.speed=t1>L.open-.2?max(this.speed,v):v;
@@ -108,6 +111,7 @@ class Player{
   const g=this.town.floor(q[0],q[2],p[1]+.32);if(g.water&&p[1]-g.y<1){this.abort('前面是水');return}p[0]=q[0];p[2]=q[2];if(p[1]-g.y>.5){this.takeAir(this.speed,.7);return}p[1]=damp(p[1],g.y,26,h);if(g.car&&!g.car.cat){p[0]+=sin(g.car.a)*g.car.v*h;p[2]+=cos(g.car.a)*g.car.v*h}
   if(t1>=L.off)this.takeAir(max(this.speed,3.2*this.stretch),s.off_up)}
  perch(h){if(this.free)return this.soar(h);const L=this.profile.perch,s=this.s,f=this.facing;this.clock+=h;const v=max(this.speed,pace('PerchLaunch',this.clock)*.8);if(this.speed>0){this.p[0]+=f[0]*this.speed*h*.6;this.p[2]+=f[2]*this.speed*h*.6}
+  if(this.twist){const u=min(1,h/max(h,L.off-.05-this.clock)),t=clamp(this.twist*u*1.6,-3.6*h,3.6*h);this.twist-=t;this.a=wrap(this.a+t);this.bird.aimYaw-=t}
   if(this.clock>=L.off)this.takeAir(max(s.push,this.speed+1.6),.55);else this.w=0}
  // 離開地面:之後的位置和姿勢全部交給飛行物理
  takeAir(v,up){const f=this.facing,c=this.profile.center,q=yawQ(this.a),car=this.car&&!this.car.cat?this.car:null;this.free=true;this.held=null;this.car=null;const V=[f[0]*v,up,f[2]*v];if(car){V[0]+=sin(car.a)*car.v;V[2]+=cos(car.a)*car.v}const st=this.f.stamina,off=Q.rot(q,c);this.f.reset(add(this.p,off),V,this.a,0);this.f.stamina=st;this.v=V;this.last=[...this.f.x];this.show=null;this.airT=0;this.offAt=[...this.p];this.lowest=this.p[1];this.sound.event('leap',1,0,this.ear);this.fx.burst('dust',add(this.p,UP,.03),9,.9)}
@@ -155,7 +159,9 @@ class Player{
  // 這一小步之後:離地多高、有沒有撞到
  after(h){
   const f=this.f,T=this.town,s=this.s,c=f.x,was=this.last||c,d=sub(c,was),l=hypot(...d);
-  if(l>.08){const q=this.cast(was,d.map(v=>v/l),l+.05,true);if(q&&!q.who?.ped){for(let i=0;i<3;i++)c[i]=q.p[i]+q.n[i]*.06}}
+  // 只查「上一小步到這一小步」中間有沒有牆,飛再快也不會穿過去。每一步都要更新 last,也絕對不能拿很久以前的位置來比
+  if(l>.02&&l<1.5){const q=this.cast(was,d.map(v=>v/l),l+.05,true);if(q&&!q.who?.ped){for(let i=0;i<3;i++)c[i]=q.p[i]+q.n[i]*.06}}
+  this.last=[...c];
   const g=T.floor(c[0],c[2],c[1]+.05);this.under=g;this.high=c[1]-this.profile.center[1]-g.y;this.p=[c[0],c[1]-this.profile.center[1],c[2]];
   for(let i=0;i<2;i++){const m=T.contact(c[0],c[1],c[2],s.body,true);if(!m)break;if(!this.bump(m))return;}
   // 腳碰到地面
