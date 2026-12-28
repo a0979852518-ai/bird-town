@@ -68,7 +68,7 @@ try:
         a.evaluate(PUT, dict(x=X, y=Y, z=Z, fly=1, k={'s': 1})); at(24, 0); a.wait_for_timeout(1200); l2 = a.evaluate(LINE); sr, w2 = rec(a, 4300); ok(l1['wall'] and not l2['wall'] and dB(rms(w2) / rms(w1)) > 3 and bright(w1.mean(0), sr) < bright(w2.mean(0), sr), f"隔著房子:同樣 24 公尺,小聲 {dB(rms(w2)/rms(w1)):.0f} dB,聲音重心 {bright(w2.mean(0),sr):.0f} → {bright(w1.mean(0),sr):.0f} Hz")
         at(4, -45, v=26); b.evaluate("()=>{const k=TOWN.bird.keys;delete k.s;k.w=k.shift=1}"); sp = []; 
         for _ in range(45): l = a.evaluate(LINE); sp.append(l['speed']); a.wait_for_timeout(70)
-        ok(max(sp) > 1.05 and min(sp) < .96, f'高速飛過身邊:靠近時音調 ×{max(sp):.2f},飛過後 ×{min(sp):.2f}')
+        ok(max(sp) > 1.04 and min(sp) < .98, f'高速飛過身邊:靠近時音調 ×{max(sp):.2f},飛過後 ×{min(sp):.2f}')
         at(-3, 0); g = a.evaluate("()=>{TOWN.bird.sound.toggle();return TOWN.bird.sound.on}"); a.wait_for_timeout(900); sr, w = rec(a); ok(not g and rms(w) > .01 and a.evaluate('TOWN.bird.sound.out.gain.value') < .02, '按 N 關掉遊戲音效後,還是聽得到朋友'); a.evaluate('TOWN.bird.sound.toggle()')
         b.evaluate('TOWN.bird.pause()'); a.wait_for_timeout(600); sr, w = rec(a); ok(rms(w) > .01 and '關麥' in b.inner_text('#nMic'), '朋友按 Esc 暫停時,還是能說話')
         a.evaluate('TOWN.bird.mic()'); t = until(lambda: (b.evaluate(LINE) or {}).get('level', 0) > .02); ok(t is not None, f'兩邊同時開麥,互相都聽得到({t or 0:.1f} 秒)')

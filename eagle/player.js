@@ -273,7 +273,7 @@ class Player{
   else if(m==='perch')d={mode:'perch',t:this.clock,v:0,look,lookW:.4};
   else if(m==='hop')d=this.free||this.clock<.56?{mode:'perch',t:this.clock,v:0,look,lookW:.5}:{};
   else d={mode:'ground',v:this.speed,turn:this.w,open:this.open,look:abs(look.yaw)>2.2?{yaw:0,pitch:0}:look,lookW:1};
-  d.place=place;d.ground=ground;this.last_=d;M.update(dt,d);if(this.ease&&this.ease.step(dt,P,q,k))this.ease=null;PET.frame(this.group,P,q,k);this.world(this.p)}
+  d.place=place;d.ground=ground;d.tailUp=this.tailUp||0;this.last_=d;M.update(dt,d);if(this.ease&&this.ease.step(dt,P,q,k))this.ease=null;PET.frame(this.group,P,q,k);this.world(this.p)}
  // 給其他系統(連線、聲音、貓)用的位置
  world(p){const e=this.bird;e.x=p[0];e.y=p[1]+(this.flying?.3:0);e.z=p[2];e.v=this.flying||this.limp?[...this.v]:this.facing.map(v=>v*this.speed);e.speed=hypot(...e.v)}
  get ear(){return{a:{scale:4.5},x:this.p[0],y:this.p[1],z:this.p[2],flying:this.flying,state:this.limp?'Tumble':'',speed:hypot(...this.v),near:0,v:this.v}}

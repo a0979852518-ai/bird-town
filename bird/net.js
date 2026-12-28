@@ -1,10 +1,10 @@
 // 和朋友一起飛:瀏覽器之間直接連線(WebRTC,用 Trystero 配對)。每個人算自己的鳥,把姿勢和說話聲送給大家;沒開房間時這個檔案不做任何事。
 window.BirdNet=function(X){'use strict';
- const {D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit,eagle}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
+ const {D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit,eagle,poo}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
  const APP='bird-town.a0979852518-ai.github.io',SITE='https://a0979852518-ai.github.io/bird-town/',MAX=4,DELAY=.11,HEAD=34,
   STATES=['Idle','Hop','Peck','LaunchReady','Liftoff','Glide','Fly','Dive','Air_Brake','Landing','Tumble','GetUp'],JOINTS=Object.keys(RAG),ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   able=/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname),mates=new Map,v3=new THREE.Vector3,now=()=>performance.now()/1000;
- let room=null,code='',born=0,send=0,sState,sHi,sHit,status='',tick=0,name=(save('sparrow-name')||'').slice(0,10);
+ let room=null,code='',born=0,send=0,sState,sHi,sHit,sPoo,status='',tick=0,name=(save('sparrow-name')||'').slice(0,10);
 
  /* ---- 送出自己的姿勢 ---- */
  function pack(){
@@ -22,7 +22,7 @@ window.BirdNet=function(X){'use strict';
   const rig=new Rig(fromBase64(D.glb),D.skeleton),p=Object.create(Bird.prototype),fig=figure(rig),tag=document.createElement('div'),row=document.createElement('p');
   Object.assign(p,{profiles:D.profiles,index:0,events:[],state:'Idle',time:0,x:0,y:-50,z:0,yaw:0,pitch:0,bank:0,roll:0,v:[0,0,0],phase:[-1,-1],tuck:[0,0],brake:0,gear:0,load:1,speed:0,squat:0,shake:0,squash:0,squashN:[0,1,0],flinch:[0,0],floorY:0,floorN:[0,1,0],held:null,rag:null,dead:false,q:[0,0,0,1],launch:{ready:0,beat:-1,stride:0,speed:0,mask:3},spin:[0,0,0],life:1,heave:0});p.tune();
   tag.className='tag';tag.innerHTML='<b></b><span></span>';$('tags').append(tag);row.innerHTML='<b></b><i><u></u></i><span></span>';$('mates').insertBefore(row,$('mine'));fig.body.visible=fig.blob.visible=false;group.add(fig.body,fig.blob);
-  mates.set(id,{id,name:'朋友',p,rig,fig,tag,row,snaps:[],off:null,met:-9,prev:null,seen:false,last:0,mic:false});hello(id);if(mouth.stream)share(mouth.stream,id);beam();say();sound.event('leap',1,0,bird)}
+  mates.set(id,{id,name:'朋友',p,rig,fig,tag,row,snaps:[],off:null,met:-9,prev:null,seen:false,last:0,mic:false});hello(id);past(id);if(mouth.stream)share(mouth.stream,id);beam();say();sound.event('leap',1,0,bird)}
  function leave(id){const m=mates.get(id);if(!m)return;mates.delete(id);voice?.detach(id);m.tag.remove();m.row.remove();group.remove(m.fig.body,m.fig.blob);if(m.cat){group.remove(m.cat.group);town.guests?.delete(m.cat.body)}if(m.eagle)group.remove(m.eagle.group);m.fig.body.material.dispose();m.fig.body.customDepthMaterial.dispose();m.fig.blob.material.dispose();bird.say(m.name+'離開了',1.6);say()}
  function onState(d,id){const m=mates.get(id),f=m&&read(d);if(!f)return;const t=now();m.last=t;const o=t-f[0];m.off=m.off===null||Math.abs(o-m.off)>3?o:o<m.off?o:m.off+(o-m.off)*.01; // 取最快到的那幾包當時間基準
   const L=m.snaps;if(L.length&&f[0]<=L[L.length-1][0])return;L.push(f);while(L.length>40)L.shift()}
@@ -73,6 +73,10 @@ window.BirdNet=function(X){'use strict';
  function mine(){const on=mouth.state==='on';$('nMic').textContent=on?'關麥（R）':'開麥（R）';$('nMic').classList.toggle('on',on);put('mine',on?mouth.level>.12?'說話中…':'麥克風開著（R 關閉）':'按 R 開麥');$('mine').classList.toggle('on',on)}
  function heard(t){const e=$('vMsg');e.textContent=t||'';e.hidden=!t;clearTimeout(heard.t);if(t)heard.t=setTimeout(()=>heard(''),6000);mine()}
 
+ /* ---- 大便:朋友的也看得到。剛連上時互相把以前的補給對方 ---- */
+ function onPoo(d,id){const m=mates.get(id),u=d instanceof ArrayBuffer?new Uint8Array(d):ArrayBuffer.isView(d)?new Uint8Array(d.buffer,d.byteOffset,d.byteLength):null;if(!m||!poo||!u||!u.length||u.length%40||u.length>40*600||(m.poo||0)>6000)return;m.poo=(m.poo||0)+poo.receive(new Float32Array(u.slice().buffer),600)}
+ async function past(id){if(!poo)return;const L=poo.own();for(let i=0;i<L.length&&mates.has(id);i+=400){await sPoo.send(poo.flat(L.slice(i,i+400)),{target:id}).catch(()=>{});await new Promise(r=>setTimeout(r,60))}}
+
  /* ---- 房間 ---- */
  const lib=()=>window.TRYSTERO?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='bird/trystero.min.js';s.onload=ok;s.onerror=()=>no(Error('連線程式沒有載入'));document.head.append(s)});
  async function open(c){
@@ -81,7 +85,7 @@ window.BirdNet=function(X){'use strict';
   try{
    await lib();const mine=code;if(mine!==c)return;const T=window.BIRD_NET_TEST||{};
    room=TRYSTERO.joinRoom({appId:APP,maxUsers:MAX,identity:'none',relayConfig:T.urls?{urls:T.urls}:{redundancy:7},...(T.rtc?{rtcConfig:T.rtc}:{})},'room-'+code);
-   sState=room.makeAction('pose');sHi=room.makeAction('hi');sHit=room.makeAction('hit');
+   sState=room.makeAction('pose');sHi=room.makeAction('hi');sHit=room.makeAction('hit');sPoo=room.makeAction('poo');if(poo){poo.sent=v=>{if(mates.size&&!v[10])sPoo.send(poo.flat([v])).catch(()=>{})};sPoo.onMessage((d,{peerId})=>onPoo(d,peerId))}
    sState.onMessage((d,{peerId})=>onState(d,peerId));sHi.onMessage((d,{peerId})=>onHi(d,peerId));sHit.onMessage((d,{peerId})=>onHit(d,peerId));room.onPeerStream((s,{peerId})=>{if(mates.has(peerId)&&s.getAudioTracks().length)voice?.attach(peerId,s)});
    room.onPeerJoin(({peerId})=>join(peerId));room.onPeerLeave(({peerId})=>leave(peerId));
    room.onError(e=>{console.info('連線',e.code,e.message);if(e.code==='room-full')say('房間滿了，最多 '+MAX+' 個人');else if(e.code==='relay-failed')say('連不到配對伺服器，換個網路再試');else if(e.code==='peer-connect-failed')say('有朋友連不上：其中一邊的網路擋住了直接連線，換成手機熱點再試')});

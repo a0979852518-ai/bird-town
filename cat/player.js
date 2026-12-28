@@ -18,7 +18,7 @@ class Player{
  take(c,at,yaw){
   if(this.cat!==c){this.hp=min(R.hp,(c.hp??R.hp)+(c.hpAt?(performance.now()-c.hpAt)/1000*R.heal:0));this.flash=0;this.calmT=0}
   this.limp=this.ease=null;this.dead=false;this.deadT=0;this.why='';this.cat=c;c.player=true;c.brain.on=false;c.stop();c.hop=null;c.lookAt=null;c.mood={};c.group.visible=true;c.late=0;if(at){[c.x,c.y,c.z]=at}
-  if(yaw!=null)c.a=yaw;this.p=[c.x,c.y,c.z];this.show=[...this.p];this.v=[0,0,0];this.a=c.a;this.w=0;this.speed=0;this.acc=0;this.q=Q.axis(0,1,0,c.a);this.n=UP;this.mode='ground';this.left=0;this.push=0;this.cool=0;this.clock=0;this.t=0;this.low=false;this.sit=false;this.ride=null;this.path=null;this.safe=[...this.p];this.prep=0;this.dyno=0;this.tired=0;this.gait=0;this.act=null;this.still=0;this.bored=7;this.calm=0;this.watch=null;c.motion.force('Move');this.town.wait=0;this.snap()}
+  if(yaw!=null)c.a=yaw;this.p=[c.x,c.y,c.z];this.out=null;this.show=[...this.p];this.v=[0,0,0];this.a=c.a;this.w=0;this.speed=0;this.acc=0;this.q=Q.axis(0,1,0,c.a);this.n=UP;this.mode='ground';this.left=0;this.push=0;this.cool=0;this.clock=0;this.t=0;this.low=false;this.sit=false;this.ride=null;this.path=null;this.safe=[...this.p];this.prep=0;this.dyno=0;this.tired=0;this.gait=0;this.act=null;this.still=0;this.bored=7;this.calm=0;this.watch=null;c.motion.force('Move');this.town.wait=0;this.snap()}
  drop(){const c=this.cat;if(!c)return;this.cat=null;this.limp=this.ease=null;c.hp=this.dead?R.hp:this.hp;c.hpAt=performance.now();this.dead=false;c.player=false;c.speed=0;c.v=0;c.w=0;const g=this.floor(c.x,c.z,c.y+.3),w=c.world;c.y=max(g.y,-3);c.motion.force('Move');c.brain.on=true;c.brain.focus=null;c.lost=!w.allowed(c.x,c.z)||g.water||g.y>c.homeY+.6;if(!c.lost)c.home={x:c.x,z:c.z,r:c.home.r};c.brain.start('observe')}
  snap(){const c=this.cat;this.K.yaw=this.bird.aimYaw;this.K.pit=this.bird.aimPitch;this.K.f=null;this.K.open=9}
  /* ---- 腳下的面、面前的牆 ---- */
@@ -26,6 +26,8 @@ class Player{
  climbable(h){return h&&abs(h.n[1])<.42&&!(h.who&&(h.who.ped||h.who.b))} // 牆、柱子、電線桿、樹幹、雕像都可以;人和車不行
  cast(o,d,L){return this.town.ray(o,d,L,false)}
  // 牆面外面有多少空間。兩棟房子中間的窄縫裡,檢查點不能跑到對面的牆裡
+ // 頭頂上有天花板(騎樓、陽台底下):往下放一點,身體才不會卡到天花板上面那一層
+ duck(p,h){const q=this.cast([p[0],p[1]-.4,p[2]],UP,.4+h);if(q&&q.n[1]<-.3&&q.p[1]>p[1]-.3&&q.p[1]-h>this.town.floor(p[0],p[2],p[1]).y)p[1]=min(p[1],q.p[1]-h);return p}
  room(p,n,L){const h=this.cast(add(p,n,.004),n,L+.03);return h?max(.02,min(L,h.t-.02)):L}
  wall(p,dir,L=.34){for(const y of[.2,.1]){const h=this.cast([p[0],p[1]+y,p[2]],dir,L);if(this.climbable(h)&&dot(h.n,dir)<-.35&&this.room(h.p,unit(h.n),.2)>.12)return h}return null}
  /* ---- 按鍵 ---- */
@@ -57,6 +59,8 @@ class Player{
   // 滑鼠決定視線,WASD 相對於視線
   const Y=this.bird.aimYaw,F=[-sin(Y),0,cos(Y)],L=[cos(Y),0,sin(Y)],iz=(k.w||k.up?1:0)-(k.s||k.down?1:0),ix=(k.a?1:0)-(k.d?1:0),n=hypot(ix,iz)||1;this.wish=[(F[0]*iz+L[0]*ix)/n,0,(F[2]*iz+L[2]*ix)/n];this.in={ix,iz,L,any:!!(ix||iz),run:!!k.shift,jump:!!k.jump};this.idle_(dt);
   this.left=min(this.left+dt,.1);while(this.left>=STEP&&!this.limp){this.left-=STEP;this[{ground:'ground',air:'air',wall:'climb',move:'move'}[this.mode]](STEP)}
+  // 保險:每 0.2 秒查一次,萬一卡進房子裡就放回剛才還在外面的位置
+  if((this.checkT=(this.checkT||0)-dt)<0&&!this.limp&&(this.mode==='ground'||this.mode==='air')){this.checkT=.2;const p=this.p;if(!this.town.buried(p[0],p[1]+.25,p[2]))this.out=[...p];else if(this.out){this.p=[...this.out];this.show=[...this.p];this.v=[0,0,0];this.speed=0;this.path=null;this.fall('Leap',.62)}}
   this.pose(dt)}
  /* ---- 血量、失去平衡、摔傷 ---- */
  fallHurt(v){return v<=R.safe?0:100*((v-R.safe)/(R.deadly-R.safe))**1.6}
@@ -112,7 +116,8 @@ class Player{
  move(h){const m=this.path;m.t+=h/m.T;const u=clamp(m.t),s=smooth(0,1,u)*.55+u*.45,P=m.pts,L=P.length-1,B=L===3?[(1-s)**3,3*s*(1-s)**2,3*s*s*(1-s),s**3]:[(1-s)**2,2*s*(1-s),s*s];const o=[...this.p];this.p=[0,1,2].map(j=>P.reduce((a,x,i)=>a+x[j]*B[i],0));this.v=this.p.map((x,j)=>(x-o[j])/h);this.q=Q.slerp(m.q0,m.q1,smooth(.15,.95,u));if(m.clock)this.clock=mix(m.clock[0],m.clock[1],u);this.speed=m.then==='wall'?1:0;
   if(u>=1){this.path=null;this.v=[0,0,0];if(m.then==='wall'){this.mode='wall';this.n=m.n;this.wv=[0,0];this.cat.motion.force('Climb')}else{this.mode='ground';this.n=m.n;this.gn=m.n;this.a=atan2(m.f[0],m.f[2]);this.w=0;this.speed=this.in.any?.5:0;this.soft=1;if(m.clock)this.clock=1.13;else this.cat.motion.force('Move');this.cool=.12}}}
  /* ---- 空中 ---- */
- fall(state,clock=.62){this.mode='air';this.clock=clock;this.airT=0;this.top=this.p[1];this.path=null;this.dyno=0;if(this.rise===undefined)this.rise=0;this.cat.motion.force(state)}
+ fall(state,clock=.62){if(this.mode==='wall'){const n=this.n,e=min(.13,this.room(this.p,n,.3)*.5);this.p=this.duck(add(this.p,n,e),.38)} // 放開牆:先離開牆面一點。腳剛好在牆面上的話,在窄縫裡會被對面的牆推進房子
+  this.mode='air';this.clock=clock;this.airT=0;this.top=this.p[1];this.path=null;this.dyno=0;if(this.rise===undefined)this.rise=0;this.cat.motion.force(state)}
  air(h){
   const I=this.in,p=this.p,v=this.v;this.airT+=h;v[1]-=G*h;if(this.rise>0&&I.jump&&v[1]>0){v[1]+=R.hold*h;this.rise-=h}else this.rise=0;v[1]=max(v[1],-24);if(v[1]<-R.slip){const y=this.floor(p[0],p[2],p[1]).y;if(sqrt(v[1]*v[1]+2*G*max(0,p[1]-y))>R.tip){const f=this.facing,s=Math.random()<.5?-1:1;this.lose([f[2]*3.2+f[0]*s*4.6,(Math.random()-.5)*3,-f[0]*3.2+f[2]*s*4.6]);return}} // 太高了:來不及轉正,開始翻滾
   
@@ -128,7 +133,7 @@ class Player{
    if(this.speed>R.walk&&hit<6)this.cat.motion.force('Move');if(hit>2){this.fx.burst('dust',[p[0],p[1]+.02,p[2]],Math.round(3+hit),.4+hit*.05);this.sound.event('land',clamp(hit/10,.2,1),0,this.bird)}if(pain>=1){this.sound.event('crash',clamp(hit/20),0,this.bird);this.v=[f0*.4,0,f2*.4];this.hurt(pain,'從太高的地方摔下來')}return}
   const t=v[1]>0?mix(.75,.47,clamp(v[1]/3.4)):mix(.75,1.07,clamp(-v[1]/4));this.clock=damp(this.clock,t,14,h);this.n=unit(this.n.map((x,i)=>damp(x,UP[i],9,h)))}
  /* ---- 牆上 ---- */
- grab(h){const n=unit(h.n),air=this.mode==='air';this.mode='wall';this.n=n;this.p=[h.p[0],this.p[1]+(air?.14:.32),h.p[2]];this.wv=[clamp(this.v[1]*.5,-1.5,2),0];this.v=[0,0,0];this.speed=0;this.push=0;this.ride=null;this.dyno=0;this.tilt=0;this.stuck=0;this.act=null;this.cat.motion.phase=.3;this.cat.motion.force('Climb');this.sound.event('step',1,0,this.bird);const e=this.room(this.p,n,.22),q=this.cast(add(this.p,n,e),n.map(x=>-x),e+.23);if(q&&this.climbable(q)){this.p=q.p;this.n=unit(q.n)}}
+ grab(h){const n=unit(h.n),air=this.mode==='air';this.mode='wall';this.n=n;this.p=[h.p[0],this.p[1]+(air?.14:.32),h.p[2]];this.wv=[clamp(this.v[1]*.5,-1.5,2),0];this.v=[0,0,0];this.speed=0;this.push=0;this.ride=null;this.dyno=0;this.tilt=0;this.stuck=0;this.act=null;this.cat.motion.phase=.3;this.cat.motion.force('Climb');this.sound.event('step',1,0,this.bird);const e=this.room(this.p,n,.22),q=this.cast(add(this.p,n,e),n.map(x=>-x),e+.23);if(q&&this.climbable(q)){this.p=q.p;this.n=unit(q.n)}this.p[1]=this.duck(add(this.p,this.n,.09),.3)[1]}
  offWall(){const n=this.n,I=this.in,t=this.tangent();if(I.iz>0){if(this.dyno)return;this.dyno=1;this.clock=.45;this.cat.motion.force('Leap');this.sound.event('leap',1,0,this.bird);return}
   const s=dot(cross(n,t),I.L)>=0?1:-1,side=cross(n,t),o=I.ix*s;this.v=[n[0]*2.5+side[0]*o*1.6,3.1,n[2]*2.5+side[2]*o*1.6];this.cool=.35;this.rise=R.holdTime;this.fall('Leap',.45);this.sound.event('leap',1,0,this.bird)}
  tangent(){const n=this.n;return unit([-n[0]*n[1],1-n[1]*n[1],-n[2]*n[1]])}
@@ -157,10 +162,11 @@ Player.prototype.climb=function(h){
  if(abs(vx)>.02){const e=S.map(x=>x*sign(vx)),o=add(add(P,neg,.12),e,.3),r=this.cast(o,e.map(x=>-x),.42);if(r&&this.climbable(r)&&dot(r.n,e)>.3){this.script([this.p,add(add(this.p,e,.14),n,.1),add(r.p,neg,.04)],.24,unit(r.n),t,'wall');return}}
  this.wv[0]=min(0,this.wv[0]);this.wv[1]=0};
 // 翻上牆頂。上面要站得下一隻貓
-Player.prototype.top_=function(P,neg){const d=unit([neg[0],0,neg[2]]);for(const r of[.12,.2,.3,.07]){const x=P[0]+d[0]*r,z=P[2]+d[2]*r,g=this.floor(x,z,P[1]+.42);if(g.water||g.y<P[1]-.35||g.n[1]<.55)continue;if(this.town.contact(x,g.y+.21,z,.09,false))continue;const to=[x,g.y,z],edge=[P[0]+this.n[0]*.1,g.y+.1,P[2]+this.n[2]*.1];this.script([this.p,edge,to],.4,g.n[1]>.8?g.n:UP,d,'ground',null,null,g);this.cat.motion.force('Climb');return true}return false};
+Player.prototype.top_=function(P,neg){const d=unit([neg[0],0,neg[2]]);for(const r of[.12,.2,.3,.07]){const x=P[0]+d[0]*r,z=P[2]+d[2]*r,g=this.floor(x,z,P[1]+.42);if(g.water||g.y<P[1]-.35||g.n[1]<.55)continue;if(this.town.contact(x,g.y+.21,z,.09,false))continue;if(this.town.buried(x,g.y+.21,z))continue; // 房子裡的樓板不是屋頂
+ const to=[x,g.y,z],edge=[P[0]+this.n[0]*.1,g.y+.1,P[2]+this.n[2]*.1];this.script([this.p,edge,to],.4,g.n[1]>.8?g.n:UP,d,'ground',null,null,g);this.cat.motion.force('Climb');return true}return false};
 // 凸出來的招牌、窗台、雨遮:凸得不多就翻過去
 Player.prototype.around=function(q){const n=unit([this.n[0],0,this.n[2]]),y=q.p[1];for(let d=.1;d<=1.06;d+=.06){const o=[this.p[0]+n[0]*d,y-.42,this.p[2]+n[2]*d];if(this.cast(o,UP,.85))continue;const e=d+.22,r=this.cast([this.p[0]+n[0]*e,y+.2,this.p[2]+n[2]*e],n.map(x=>-x),e+.1);if(r&&this.climbable(r)){this.script([this.p,[this.p[0]+n[0]*(d+.16),y-.02,this.p[2]+n[2]*(d+.16)],r.p],.34,unit(r.n),UP,'wall');return true}
-  const g=this.floor(this.p[0]+n[0]*(d-.1),this.p[2]+n[2]*(d-.1),y+.6);if(g.y>y-.35&&g.n[1]>.6&&!this.town.contact(this.p[0]+n[0]*(d-.1),g.y+.21,this.p[2]+n[2]*(d-.1),.09,false)){const to=[this.p[0]+n[0]*(d-.1),g.y,this.p[2]+n[2]*(d-.1)];this.script([this.p,[this.p[0]+n[0]*(d+.2),g.y+.14,this.p[2]+n[2]*(d+.2)],to],.44,UP,n.map(x=>-x),'ground');this.cat.motion.force('Climb');return true}return false}return false};
+  const g=this.floor(this.p[0]+n[0]*(d-.1),this.p[2]+n[2]*(d-.1),y+.6);if(g.y>y-.35&&g.n[1]>.6&&!this.town.contact(this.p[0]+n[0]*(d-.1),g.y+.21,this.p[2]+n[2]*(d-.1),.09,false)&&!this.town.buried(this.p[0]+n[0]*(d-.1),g.y+.21,this.p[2]+n[2]*(d-.1))){const to=[this.p[0]+n[0]*(d-.1),g.y,this.p[2]+n[2]*(d-.1)];this.script([this.p,[this.p[0]+n[0]*(d+.2),g.y+.14,this.p[2]+n[2]*(d+.2)],to],.44,UP,n.map(x=>-x),'ground');this.cat.motion.force('Climb');return true}return false}return false};
 Player.prototype.toGround=function(q){const n=unit([this.n[0],0,this.n[2]]),x=this.p[0]+n[0]*.27,z=this.p[2]+n[2]*.27,g=this.floor(x,z,this.p[1]+.12);this.script([this.p,[x,mix(this.p[1],g.y,.35),z],[x,g.y,z]],.34,UP,n.map(v=>-v),'ground');this.cool=.4};
 /* ---- 把物理結果交給動作系統 ---- */
 Player.prototype.pose=function(dt){
