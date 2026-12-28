@@ -36,7 +36,7 @@ with sync_playwright() as p:
     n = g.evaluate('()=>{PT.store();return[PT.count,JSON.stringify(PT.list[3].map(q=>+q.toFixed(3)))]}'); g.close(); g = page(b, URL, ctx=ctx); m = g.evaluate('[PT.count,JSON.stringify(PT.list[3].map(q=>+q.toFixed(3)))]'); ok(n == m and n[0] > 500, f'關掉網頁再打開:{n[0]} 坨都還在,位置一樣'); ok(g.evaluate('PT.riders.length') >= 2, '黏在車和人身上的也還在')
     g.evaluate("()=>{PERCH();STEP(10)}"); g.mouse.click(480, 200, button='middle'); g.evaluate('STEP(150)'); g.evaluate("()=>window.dispatchEvent(new Event('pagehide'))"); n = g.evaluate('PT.count'); ok(n == m[0] + 1, '可以繼續累加')
     # 兩萬坨
-    r = g.evaluate("""()=>{const S=SIM,L=PT.list.length;for(let i=L;i<PT.MAX;i++){const near=i<L+2500,x=near?22+rnd()*20:S.BOX.x0+rnd()*(S.BOX.x1-S.BOX.x0),z=near?-140+rnd()*30:S.BOX.z0+rnd()*(S.BOX.z1-S.BOX.z0);PT.receive(new Float32Array([x,.2,z,0,1,0,rnd()<.5?.045:.15,rnd()*6,1,rnd()*3|0]))}
+    r = g.evaluate("""()=>{const S=SIM,L=PT.list.length;for(let i=L;i<PT.MAX;i++){const near=i<L+2500,x=near?22+rnd()*20:S.BOX.x0+rnd()*(S.BOX.x1-S.BOX.x0),z=near?-140+rnd()*30:S.BOX.z0+rnd()*(S.BOX.z1-S.BOX.z0);PT.receive(new Float32Array([x,.2,z,0,1,0,rnd()<.5?.045:.15,rnd()*6,1,rnd()*3|0,0]))}
       const c=TOWN.cam,t=[];for(let i=0;i<120;i++){c.position.set(30,3,-150+i*.5);c.updateMatrixWorld();const a=performance.now();PT.draw(c,1/60);t.push(performance.now()-a)}t.sort((a,b)=>a-b);let shown=0;TOWN.scene.traverse(o=>{if(o.isInstancedMesh&&o.geometry.attributes.position.count%3===0&&o.instanceMatrix.count===420)shown+=o.count});const a=performance.now();PT.store();return[PT.list.length,t.reduce((a,b)=>a+b)/120,t[119],shown,(localStorage.getItem('town-poo')||'').length/1024]}"""); ok(r[0] > 19900 and r[1] < 1 and r[2] < 20, f"{r[0]} 坨:每格平均 {r[1]:.2f} 毫秒、最久 {r[2]:.1f},同時畫 {r[3]} 坨")
     # 清除按鈕要按兩次
     r = g.evaluate("""()=>{const G=TOWN.bird,b=document.getElementById('goP');G.pause();const a=[b.hidden,b.textContent];b.click();const m=[PT.count>0,b.textContent];b.click();return[a,m,PT.count,PT.list.length,b.hidden,localStorage.getItem('town-poo')]}"""); ok(not r[0][0] and r[1][0] and r[2] == 0 and r[3] == 0 and r[4], f'暫停畫面「{r[0][1]}」按一次會再確認「{r[1][1]}」,再按才清空'); ok(not g.err, f'沒有錯誤 {g.err[:2]}'); b.close()
@@ -44,10 +44,10 @@ with sync_playwright() as p:
     relay = subprocess.Popen(['node', str(ROOT / 'tools/relay.js'), '8174'], stdout=subprocess.DEVNULL); web = subprocess.Popen([sys.executable, '-m', 'http.server', '8175', '-d', str(ROOT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         b = p.chromium.launch(args=ARGS); I = "window.TOWN_MANUAL=1;window.BIRD_NET_TEST={urls:['ws://localhost:8174']}"; a = page(b, 'http://localhost:8175/index.html', I); a.evaluate("()=>{for(let i=0;i<30;i++)ONE([20+i*.5,5,-140])}"); a.evaluate("document.getElementById('nOpen').click()"); a.wait_for_timeout(1000); c = page(b, a.input_value('#nLink'), I)
-        LOOP = "()=>{TOWN.gl.render=()=>{};let last=performance.now();setInterval(()=>{const t=performance.now(),dt=Math.min(.1,(t-last)/1000);last=t;SIM.step(dt);TOWN.render(dt)},16)}"
+        LOOP = "()=>{TOWN.gl.render=()=>{};let last=performance.now();setInterval(()=>{const t=performance.now(),dt=Math.min(.1,(t-last)/1000);last=t;TOWN.advance(dt)},16)}"
         for q in (a, c): q.evaluate(LOOP)
         t = until(lambda: c.evaluate('PT.list.length') >= a.evaluate('PT.own().length') > 0, 25); ok(t is not None, f"朋友加入 {t or 0:.1f} 秒後,看到之前就有的 {c.evaluate('PT.list.length')} 坨")
         n = a.evaluate('PT.list.length'); c.evaluate("()=>{ONE([30,5,-120])}"); t = until(lambda: a.evaluate('PT.list.length') == n + 1, 8); ok(t is not None and c.evaluate('PT.count') == 1, '朋友新大的一坨,這邊馬上出現;各自只存自己的')
-        r = a.evaluate("()=>{const n=PT.list.length;PT.receive(new Float32Array([NaN,0,0,0,1,0,.05,0,1,0, 1e9,0,0,0,1,0,.05,0,1,0, 5,1,5,0,1,0,9,0,1,0]));return PT.list.length-n}"); ok(r == 0 and not a.err + c.err, f'格式不對的資料會丟掉,連線沒有錯誤 {(a.err + c.err)[:2]}'); b.close()
+        r = a.evaluate("()=>{const n=PT.list.length;PT.receive(new Float32Array([NaN,0,0,0,1,0,.05,0,1,0,0, 1e9,0,0,0,1,0,.05,0,1,0,0, 5,1,5,0,1,0,9,0,1,0,0, 5,1,5,0,1,0,.05,0,1,0,9999]));return PT.list.length-n}"); ok(r == 0 and not a.err + c.err, f'格式不對的資料會丟掉,連線沒有錯誤 {(a.err + c.err)[:2]}'); b.close()
     finally: relay.kill(); web.kill()
 sys.exit(bad)

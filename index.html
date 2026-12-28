@@ -395,6 +395,8 @@ const nearPerches=(x,y,z,R)=>{const o=[];for(let i=Math.floor((x-R)/CELL);i<=Mat
 /* ---- 車輛 ---- */
 const TYPES={car:{len:4.3,v0:11.5,ac:2.2,b:3,name:'自用車'},taxi:{len:4.3,v0:12,ac:2.4,b:3,name:'計程車'},truck:{len:4.9,v0:10.5,ac:1.8,b:2.8,name:'小貨車'},scooter:{len:1.9,v0:12,ac:2.8,b:3.4,name:'機車'},bus:{len:10,v0:9.5,ac:1.4,b:2.2,name:'公車'}};
 const cars=[];
+// 連線時只有一個人的電腦決定車和人要做什麼(town/sync.js)。follow:跟著別人的,自己不做決定;on:要把做了決定的車、人、號誌記下來送出去
+const sync={follow:false,on:false,cars:new Set,peds:new Set,nodes:new Set},told=(k,q)=>{if(sync.on)sync[k].add(q)};
 function route(c){const L=c.seg;
   if(c.r){const v=L.b,k=v.i+','+v.j,n=c.r[(c.r.indexOf(k)+1)%c.r.length];c.next=L.outs.find(q=>q.to.b.i+','+q.to.b.j===n);if(c.next)return}
   const w=L.outs.map(q=>q.turn==='F'?5:q.turn==='R'?2.6:2.2);let t=rnd()*w.reduce((a,b)=>a+b,0),i=0;while((t-=w[i])>0&&i<w.length-1)i++;c.next=L.outs[i]}
@@ -413,7 +415,7 @@ function canEnter(c,q,d,first){
   let room=T.len;for(const x of T.cars)room-=x.len+2.2;for(const o of q.users)if(o!==c&&o.seg!==T)room-=o.len+2.2;if(room<c.len+2.5)return false; // 出口整條停滿時也要塞得下自己,不然車尾會卡在路口中間
   if(!(tail&&tail.v>4)){for(const o of q.users)if(o!==c&&o.seg!==T)sp-=o.len+2;if(sp<c.len+2.5)return false} // 出口沒位置就不進路口
   if(q.turn==='L'&&v.sig&&v.ph[v.pi].mv==='LFR'){ // 左轉讓對向直行
-    if(c.wait>14)v.urg=c;
+    if(c.wait>14){if(!sync.follow)v.urg=c}
     else for(const o of q.conf)if((o.k+2)%4===q.k)for(const x of o.from.cars)if(x.next===o){const dx=o.from.len-x.s;if(dx<7+x.v*3.4)return false}}
   return true}
 function drive(c,dt){
@@ -424,10 +426,10 @@ function drive(c,dt){
     if(i===0)for(const o of g.outs){const x=o.cars.at(-1);if(x&&(o===q||x.s-x.len<7))see(x,d+x.s-x.len)}
     if(i===0&&c.res){const x=q.to.cars.at(-1);if(x)see(x,d+q.len+x.s-x.len)}
     if(q.turn!=='F')v0=Math.min(v0,Math.sqrt((q.turn==='R'?20:36)+3.6*Math.max(0,d)));
-    if(c.res&&(c.v<.3||d>.05&&c.v*c.v/15<d)&&light(q.v,q.k,q.turn)==='R'){q.users.delete(c);c.res=null} // 被前車拖慢、還煞得住就不搶紅燈
-    if(c.res&&c.wait>3){q.users.delete(c);c.res=null} // 還停在線前就別佔著路口,不然兩個路口會互相等,整條路塞死
-    if(!c.res&&d<c.v*c.v/5+14){const ok=canEnter(c,q,d,i===0);if(!ok)stop=d;else if(i===0&&d<c.v*c.v/6+4){c.res=q;q.users.add(c);if(q.v.urg===c)q.v.urg=null}}
-    if(c.t==='bus'&&g.stop&&c.done!==g&&c.s<g.stop+.5){const e=g.stop-c.s;stop=Math.min(stop,Math.max(e+.6,.05));if(e<1.6&&c.v<.25){c.dwell+=dt;if(c.dwell>7){c.done=g;c.dwell=0}}}
+    if(c.res&&!sync.follow&&(c.v<.3||d>.05&&c.v*c.v/15<d)&&light(q.v,q.k,q.turn)==='R'){q.users.delete(c);c.res=null;told('cars',c)} // 被前車拖慢、還煞得住就不搶紅燈
+    if(c.res&&!sync.follow&&c.wait>3){q.users.delete(c);c.res=null;told('cars',c)} // 還停在線前就別佔著路口,不然兩個路口會互相等,整條路塞死
+    if(!c.res&&d<c.v*c.v/5+14){const ok=canEnter(c,q,d,i===0);if(!ok)stop=d;else if(!sync.follow&&i===0&&d<c.v*c.v/6+4){c.res=q;q.users.add(c);if(q.v.urg===c)q.v.urg=null;told('cars',c)}}
+    if(c.t==='bus'&&g.stop&&c.done!==g&&c.s<g.stop+.5){const e=g.stop-c.s;stop=Math.min(stop,Math.max(e+.6,.05));if(e<1.6&&c.v<.25){c.dwell+=dt;if(c.dwell>7&&!sync.follow){c.done=g;c.dwell=0;told('cars',c)}}}
   }else{
     v0=g.turn==='R'?4.5:g.turn==='L'?6:v0;
     const x=g.to.cars.at(-1);if(i===0&&x)see(x,g.len-c.s+x.s-x.len);
@@ -445,12 +447,13 @@ function move(c,dt){
     if(g.lane&&!c.res){c.s=g.len;c.v=0;return}
     g.cars.splice(g.cars.indexOf(c),1);c.s-=g.len;c.prev=g;
     if(g.lane){c.seg=c.out=c.next;c.res=null}else{c.seg=g.to;c.next=null}
-    c.seg.cars.push(c);if(c.seg.lane)route(c)}
+    c.seg.cars.push(c);if(c.seg.lane)route(c);told('cars',c)}
   if(c.out&&c.seg!==c.out&&c.s>c.len+.3){c.out.users.delete(c);c.out=null}} // 車尾離開路口才釋放佔用
 function pose(c){
   const at=s=>{if(s>=0||!c.prev)return segAt(c.seg,s);return segAt(c.prev,c.prev.len+s)};
   const f=at(c.s-c.len*.14),r=at(c.s-c.len*.86);c.a=Math.atan2(f.x-r.x,f.z-r.z);
-  c.x=(f.x+r.x)/2-Math.cos(c.a)*c.lat;c.z=(f.z+r.z)/2+Math.sin(c.a)*c.lat}
+  c.x=(f.x+r.x)/2-Math.cos(c.a)*c.lat;c.z=(f.z+r.z)/2+Math.sin(c.a)*c.lat;
+  if(c.off){c.x+=c.off[0];c.z+=c.off[1];c.a+=c.off[2]}} // 剛依照別人的電腦修正過:先留在原地,再慢慢移過去
 
 /* ---- 居民:有家、有作息,會找路、等小綠人 ---- */
 const ROLE={student:{n:62,name:'學生',v:1.5},worker:{n:124,name:'上班族',v:1.55},elder:{n:72,name:'長輩',v:1.05},parent:{n:78,name:'居民',v:1.35},clerk:{n:44,name:'店員',v:1.45}};
@@ -481,18 +484,18 @@ function go(p){const q=goal(p);if(!q||q===p.at){p.dwell=rr(6,25);return}
 let pid=0;
 for(const role in ROLE)for(let i=0;i<ROLE[role].n;i++){const h=pick(byKind.home),p={ped:1,id:pid++,role,name:ROLE[role].name,v:ROLE[role].v*rr(.88,1.12),home:h,at:h,to:null,x:h.x,z:h.z,a:0,ox:rr(-.85,.85),oz:rr(-.85,.85),st:'in',dwell:rr(0,40),path:null,pi:0,on:null,ph:rnd()*6,mv:0,c1:rnd(),c2:rnd(),c3:rnd(),kid:role==='student'};h.n++;peds.push(p)}
 function step1(p,dt){
-  p.mv=0;if(p.busy&&!p.walkOn)return; // 正在甩貓、擦鳥屎(town/people.js),先不走路
+  p.mv=0;if(p.pause>0){p.pause-=dt;return}if(p.busy&&!p.walkOn)return; // 正在甩貓、擦鳥屎(town/people.js),先不走路
   if(p.rush>0)p.rush-=dt;
-  if(p.st==='in'||p.st==='stay'){const n=T.hour<5||T.hour>21;p.dwell-=n&&p.at!==p.home?dt*6:dt;if(p.dwell<=0){if(n&&p.at===p.home&&rnd()<.93)p.dwell=rr(15,60);else go(p)}return}
+  if(p.st==='in'||p.st==='stay'){const n=T.hour<5||T.hour>21;p.dwell-=n&&p.at!==p.home?dt*6:dt;if(p.dwell<=0){if(n&&p.at===p.home&&rnd()<.93)p.dwell=rr(15,60);else if(sync.follow)p.dwell=0;else{go(p);told('peds',p)}}return}
   const s=p.path[p.pi],cw=s.e.cw;
   if(cw&&!p.on){ // 等小綠人
-    if(walk(cw.v,cw.k)!=='G'||cw.conns.some(c=>c.users.size)){p.st='wait';cw.q++;const b=s.g;p.want=Math.atan2(b.x-p.x,b.z-p.z);turn(p,dt);return}
-    p.on=cw;cw.peds++;p.half=0}
+    if(sync.follow&&!p.r?.g||walk(cw.v,cw.k)!=='G'||cw.conns.some(c=>c.users.size)){p.st='wait';cw.q++;const b=s.g;p.want=Math.atan2(b.x-p.x,b.z-p.z);turn(p,dt);return}
+    p.on=cw;cw.peds++;p.half=0;told('peds',p)}
   p.st='walk';
   const j=s.g.j,tx=s.g.x+p.ox*j,tz=s.g.z+p.oz*j,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz),v=(p.on?Math.max(1.6,p.v*1.15):p.v)*(p.rush>0?p.likes==='scared'?1.6:1.3:1)*(p.walkOn?.62:1),m=v*dt;
   if(p.on&&d<1.6){p.on.peds--;p.on=0} // 踏上對面人行道就釋放斑馬線
   if(d<=m){p.x=tx;p.z=tz;p.on=null;p.pi++;
-    if(p.pi>=p.path.length){p.at=p.to;p.to=null;p.st=p.at.vis?'stay':'in';p.want=p.at.face;const k=p.at.kind;p.dwell=k==='home'?rr(20,60):k==='school'?rr(40,110):rr(20,75)}}
+    if(p.pi>=p.path.length){p.at=p.to;p.to=null;p.st=p.at.vis?'stay':'in';p.want=p.at.face;const k=p.at.kind;p.dwell=k==='home'?rr(20,60):k==='school'?rr(40,110):rr(20,75);told('peds',p)}}
   else{p.x+=dx/d*m;p.z+=dz/d*m;p.want=Math.atan2(dx,dz);p.mv=v;p.ph+=v*dt*4.2}
   turn(p,dt)}
 const turn=(p,dt)=>{let d=(p.want??p.a)-p.a;d=Math.atan2(Math.sin(d),Math.cos(d));p.a+=d*Math.min(1,dt*8)};
@@ -502,12 +505,13 @@ const demand=(v,p,d)=>v.ins.some(L=>L.k%2===p.ax&&L.cars.some(c=>L.len-c.s<d&&p.
 function step(dt){
   T.time+=dt;T.hour=(T.hour+dt*24/T.DAY)%24;
   for(const v of nodes)if(v.sig){v.t+=dt;const p=v.ph[v.pi];for(const w of v.cw)if(w){w.want=w.q;w.q=0}
-    if(v.t<p.g&&v.t>5&&(v.chk=(v.chk||0)+dt)>.5){v.chk=0;if(!demand(v,p,24)&&v.ph.some(o=>o!==p&&demand(v,o,45)))v.t=p.g} // 沒車沒人就提早換燈
-    if(v.t>p.g+YEL+RED){v.t=0;const n=v.ph.length;let i=1;while(i<n&&!demand(v,v.ph[(v.pi+i)%n],45))i++;v.pi=(v.pi+(i<n?i:1))%n}}
+    if(sync.follow){v.t=Math.min(v.t,p.g+YEL+RED);continue} // 等對方說換燈才換
+    if(v.t<p.g&&v.t>5&&(v.chk=(v.chk||0)+dt)>.5){v.chk=0;if(!demand(v,p,24)&&v.ph.some(o=>o!==p&&demand(v,o,45))){v.t=p.g;told('nodes',v)}} // 沒車沒人就提早換燈
+    if(v.t>p.g+YEL+RED){v.t=0;const n=v.ph.length;let i=1;while(i<n&&!demand(v,v.ph[(v.pi+i)%n],45))i++;v.pi=(v.pi+(i<n?i:1))%n;told('nodes',v)}}
   for(const p of peds){step1(p,dt);if(p.st==='stay')turn(p,dt)}
   for(const c of cars)drive(c,dt);for(const c of cars)move(c,dt)}
 const poseAll=()=>{for(const c of cars)pose(c)};
-return{BOX,MID,kinds,perches,nearPerches,WIRE,WN,WR,wireAt,topOf,D,R,VX,HZ,CANAL,SW,CW,SET,half,nl,nodes,edges,lanes,conns,G,blds,trees,places,solids,parked,benches,areas,stalls,statue,poles,wires,lamps,stops,cars,peds,SIGNS,ROLE,T,light,walk,step,poseAll,rnd,rr,pick,findPath}
+return{BOX,MID,kinds,perches,nearPerches,WIRE,WN,WR,wireAt,topOf,D,R,VX,HZ,CANAL,SW,CW,SET,half,nl,nodes,edges,lanes,conns,G,blds,trees,places,solids,parked,benches,areas,stalls,statue,poles,wires,lamps,stops,cars,peds,SIGNS,ROLE,T,light,walk,step,sync,pose,poseAll,rnd,rr,pick,findPath}
 })();
 if(typeof module!=='undefined')module.exports=SIM;
 </script>
@@ -516,6 +520,7 @@ if(typeof module!=='undefined')module.exports=SIM;
 <script src="town/statue.js"></script>
 <script src="town/people.js"></script>
 <script src="town/birds.js"></script>
+<script src="town/sync.js"></script>
 <script src="bird/data.js"></script>
 <script src="bird/voice.js"></script>
 <script src="bird/net.js"></script>
@@ -840,8 +845,8 @@ function signals(t){bulbs.forEach((b,i)=>{let on;if(i<heads.length){const f=S.li
   else{const w=S.walk(b.v,b.k);on=b.i?w==='G'||w==='B'&&t*2.5%1<.55:w==='R'}lampM.setColorAt(i,on?ON[i<heads.length?b.i:b.i*2]:dark)});lampM.instanceColor.needsUpdate=true}
 /* ---- 居民 ---- */
 // 身體、走路、被貓抓到或被大便砸到的反應都在 town/people.js
-const people=window.TownPeople({S,THREE,Geo,C,inst,put,leg,sound:()=>bird?.sound,ear:()=>view.mode==='bird'&&bird?[bird.bird.x,bird.bird.y,bird.bird.z]:null,cat:()=>bird?.role==='cat'?bird.player.show:null,cats:()=>pets?.list,say:t=>bird?.bird.say(t,2.2),
-  bird:()=>{if(view.mode!=='bird'||!bird?.running)return null;const e=bird.eagle;return bird.role==='bird'&&!bird.bird.dead?{x:bird.bird.x,y:bird.bird.y,z:bird.bird.z,speed:bird.bird.speed,near:.55}:bird.role==='eagle'&&e.flying?{x:e.p[0],y:e.p[1]+.3,z:e.p[2],speed:Math.hypot(...e.v),near:1.5,big:true}:null}});
+const people=window.TownPeople({S,THREE,Geo,C,inst,put,leg,sound:()=>bird?.sound,ear:()=>view.mode==='bird'&&bird?[bird.bird.x,bird.bird.y,bird.bird.z]:null,say:t=>bird?.bird.say(t,2.2),
+  me:()=>bird?.seen.me(),mine:()=>bird?.seen.mine(),cats:()=>bird?bird.seen.cats():pets?.list,boss:()=>!bird||bird.seen.boss(),tell:d=>bird?.seen.tell(d),before:()=>bird?.seen.before(),thing:k=>bird?.seen.thing(k),where:k=>bird?.seen.where(k),birds:()=>bird?bird.seen.birds():[]});
 for(const o of[tail,blink,beam])o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 const RD=C(0xff2a1a),RD0=C(0x7a1c16),RN=C(0xc4231a);let nf=0;
 function agents(t){
@@ -906,7 +911,7 @@ $('bPer').onclick=()=>{showP=!showP;$('bPer').ariaPressed=showP;$('bPer').textCo
 $('bBird').onclick=()=>setMode('bird');addEventListener('keydown',e=>{if(e.code==='Tab'&&bird&&view.mode!=='bird'&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();setMode('bird')}});$('bMap').onclick=()=>setMode('map');$('bFol').onclick=()=>setMode('follow',rndWho());$('bFly').onclick=()=>setMode('fly');$('wx').onclick=()=>{const w=view.who;setMode('map',null);view.G.x=w.x;view.G.z=w.z};
 let speed=1,paused=false;$('bPause').onclick=()=>{paused=!paused;$('bPause').ariaPressed=paused;$('bPause').textContent=paused?'繼續':'暫停'};
 $('bSpd').onclick=()=>{speed=speed===1?3:speed===3?8:1;$('bSpd').textContent=speed+'×'};
-$('hour').oninput=e=>{S.T.hour=+e.target.value%24;hud()};
+$('hour').oninput=e=>{S.T.hour=+e.target.value%24;if(bird?.sync?.follow)bird.net.tell({e:'hour',h:S.T.hour},bird.sync.lead);hud()};
 const part=h=>h<5?'深夜':h<8?'清晨':h<11?'上午':h<13?'中午':h<17?'下午':h<19?'傍晚':h<23?'晚上':'深夜';
 function hud(){const h=S.T.hour,m=Math.floor(h%1*60);$('hhmm').textContent=`${part(h)} ${String(h|0).padStart(2,'0')}:${String(m).padStart(2,'0')}`;$('count').textContent=`${S.cars.length} 車 ${S.peds.filter(p=>p.st!=='in').length} 人`;$('hour').value=h;info()}
 
@@ -934,13 +939,16 @@ function render(dt){
   const x=Math.round(view.x/g)*g,z=Math.round(view.z/g)*g;sun.target.position.set(x,0,z);sun.position.set(x,0,z).addScaledVector(sun.userData.d,400);
   if(sig%6===2||dt===0)lod();swayT.value=t%1000;
   if(sig%every===0||dt===0)gl.shadowMap.needsUpdate=true;sky.position.copy(cam.position);wt.offset.y=S.T.time*.02%1;if(fb){cam.updateMatrixWorld();bird.wind(dt)}bird?.poo?.draw(cam,dt);gl.render(scene,cam);if(fb){bird.post();bird.hud(dt)}}
+// 有朋友在的時候,小鎮的速度由運轉的那台電腦決定,不能暫停或快轉
+function advance(dt){const y=bird?.sync,live=y?.live;if(live&&(paused||speed!==1)){paused=false;speed=1;$('bPause').ariaPressed=false;$('bPause').textContent='暫停';$('bSpd').textContent='1×'}
+  if(!paused){let q=Math.min(dt*speed*(live?y.pace():1),.5);while(q>0){const s=Math.min(q,.04);S.step(s);q-=s}}
+  render(dt);y?.update(dt)}
 function loop(ms){requestAnimationFrame(loop);const raw=(ms-last)/1000||.016,dt=Math.min(.1,raw);last=ms;
-  if(!paused){let q=Math.min(dt*speed,.5);while(q>0){const s=Math.min(q,.04);S.step(s);q-=s}}
-  render(dt);if((hudT+=dt)>.25){hudT=0;hud()}
+  advance(dt);if((hudT+=dt)>.25){hudT=0;hud()}
   pace(raw)}
 const bird=!phone&&window.BIRD_DATA&&window.BirdGame?window.BirdGame({scene,cam,gl,S,people,soup:SOUP,view,el,setMode,pets:()=>pets,level:()=>level,fps:()=>[Math.round(fps),QL.length-level,QL.length]}):null;SOUP.length=0;if(!bird)$('bBird').remove();
 const pets=bird&&window.PET?.town?PET.town({S,game:bird,scene,cam,gl,view}):null;
-window.TOWN={bird,pets,people,quality,pace,get level(){return level},sim:S,scene,cam,view,gl,render,setMode,hud,lod,near,cables,fly,info:()=>gl.info.render};
+window.TOWN={bird,pets,people,advance,quality,pace,get level(){return level},sim:S,scene,cam,view,gl,render,setMode,hud,lod,near,cables,fly,info:()=>gl.info.render};
 const old=window.claude?.hot?.data;if(old?.hour!=null)S.T.hour=old.hour;window.claude?.hot?.snapshot?.(()=>({hour:S.T.hour}));
 hud();const manual=window.TOWN_MANUAL;if(bird&&!window.TOWN_MAP)setMode('bird');if(!manual)requestAnimationFrame(loop);
 $('msg').textContent=phone?'單指移動，雙指縮放與旋轉；點車或人可以跟隨':'左鍵拖曳移動，右鍵旋轉，滾輪縮放；點車、人或貓可以跟隨';setTimeout(()=>$('msg').style.opacity=0,9000);

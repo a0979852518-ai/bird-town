@@ -49,7 +49,7 @@ with sync_playwright() as p:
     try:
         b = p.chromium.launch(args=ARGS); I = "window.TOWN_MANUAL=1;window.BIRD_NET_TEST={urls:['ws://localhost:8154']};try{localStorage.setItem('sparrow-name','%s')}catch{}"
         a = page(b, 'http://localhost:8155/index.html', I % '小明'); a.click('#nOpen'); a.wait_for_timeout(1000); c = page(b, a.input_value('#nLink'), I % '阿華')
-        LOOP = "()=>{TOWN.gl.render=()=>{};let last=performance.now();setInterval(()=>{const t=performance.now(),dt=Math.min(.1,(t-last)/1000);last=t;SIM.step(dt);TOWN.render(dt)},16)}"
+        LOOP = "()=>{TOWN.gl.render=()=>{};let last=performance.now();setInterval(()=>{const t=performance.now(),dt=Math.min(.1,(t-last)/1000);last=t;TOWN.advance(dt)},16)}"
         for q in (a, c): q.evaluate(SETUP); q.evaluate(LOOP)
         until(lambda: a.evaluate('TOWN.bird.net.mates.size') and c.evaluate('TOWN.bird.net.mates.size')); c.evaluate("()=>{TOWN.bird.become('cat');const o=SIM.statue;AT(o.x+1,.2,o.z+15,Math.PI)}"); M = "()=>{const m=[...TOWN.bird.net.mates.values()][0];return m&&m.isCat?{x:m.cat.body.x,y:m.cat.body.y,z:m.cat.body.z,s:m.cat.motion.state,v:m.cat.group.visible}:null}"
         t = until(lambda: a.evaluate(M), 10); ok(t is not None, f'阿華變成貓,小明 {t or 0:.1f} 秒後看到貓'); c.evaluate("()=>{TOWN.bird.keys.w=1}"); a.wait_for_timeout(5000); m = a.evaluate(M); me = c.evaluate('[...P.show,P.mode,P.cat.motion.state]'); a.wait_for_timeout(300)

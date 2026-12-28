@@ -16,7 +16,7 @@ PET.town=function({S,game,scene,cam,gl,view}){
   quick(){const o=[];if(game.active&&game.running&&(game.role==='bird'&&!bird.dead||game.role==='eagle'&&!game.eagle.dead))o.push({id:'bird',kind:'bird',x:bird.x,y:bird.y,z:bird.z,speed:bird.speed,size:game.role==='eagle'?.3:.05});if(game.net)for(const m of game.net.mates.values())if(m.seen&&!m.p.dead&&!m.p.idle&&!m.isCat)o.push({id:'mate'+m.id,kind:'bird',x:m.p.x,y:m.p.y,z:m.p.z,speed:m.p.speed,size:.05});return o},
   movers(x,z,R){const o=[],add=(id,kind,q,y,speed,size)=>{if(abs(q.x-x)<R&&abs(q.z-z)<R)o.push({id,kind,x:q.x,y,z:q.z,speed,size})};
    if(game.active&&(game.role==='bird'&&!bird.dead||game.role==='eagle'&&!game.eagle.dead))add('bird','bird',bird,bird.y,game.running?bird.speed:0,game.role==='eagle'?.3:.05);if(game.net)for(const m of game.net.mates.values())if(m.seen&&!m.p.dead)add('mate'+m.id,m.isCat?'cat':'bird',m.p,m.p.y,m.p.idle?0:m.p.speed,.05);
-   for(const c of S.cars)add(c,'car',c,.2,c.v,.7);for(const p of S.peds)if(p.st!=='in')add(p,'person',p,.2,p.mv||0,p.kid?1.1:1.5);for(const c of cats)add(c,'cat',c,c.y,c.v,.2);return o},
+   for(const c of S.cars)add(c,'car',c,.2,c.v,.7);for(const p of S.peds)if(p.st!=='in')add(p,'person',p,.2,p.mv||0,p.kid?1.1:1.5);for(const c of cats)if(!c.away)add(c,'cat',c,c.y,c.v,.2);return o},
   // 可以跳上去的矮平台:長椅、雕像底座、花台
   ledges(x,z,R){const o=[],y=world.floor(x,z,T.floor(x,z,1.2).y+.1).y;const known=S.benches.map(b=>[b.x,b.z]);if(S.statue)for(let k=0;k<10;k++){const a=Math.random()*PI*2;known.push([S.statue.x+sin(a)*7,S.statue.z+cos(a)*7])}const pts=known.filter(q=>hypot(q[0]-x,q[1]-z)<R);for(let i=0;i<40;i++){const a=Math.random()*PI*2,r=Math.sqrt(Math.random())*R;pts.push([x+sin(a)*r,z+cos(a)*r])}
    for(const[X,Z]of pts){if(o.length>=4)break;const t=world.floor(X,Z,y+.56);if(t.water||t.y-y<.16||t.y-y>.5||t.n[1]<.97||!world.allowed(X,Z)||!world.free(X,Z,t.y,.14))continue;
@@ -24,7 +24,7 @@ PET.town=function({S,game,scene,cam,gl,view}){
     let best=null;for(let k=0;k<12;k++){const b=k/12*PI*2,u=sin(b),v=cos(b);for(let d=.14;d<.9;d+=.06){const f=world.floor(X+u*d,Z+v*d,t.y+.1);if(abs(f.y-y)<.07){const px=X+u*(d+.27),pz=Z+v*(d+.27);if((!best||d<best.d)&&abs(world.floor(px,pz,y+.2).y-y)<.07&&world.free(px,pz,y,.15)&&world.allowed(px,pz))best={d,x:px,z:pz};break}}}
     if(best)o.push({x:best.x,z:best.z,tx:X,tz:Z,ty:t.y})}return o},
   // 小鳥。玩家當麻雀時停在地上也算
-  prey:game.flock&&{near(x,z,R){const o=game.flock.near(x,z,R).map(b=>({id:b.id,x:b.x,y:b.y,z:b.z}));if(game.easy?.()&&hypot(bird.x-x,bird.z-z)<R)o.push({id:'bird',x:bird.x,y:bird.y,z:bird.z});return o},where:id=>id==='bird'?game.easy()?bird:null:game.flock.where(id),grab:(id,p,r,c)=>id==='bird'?game.nab(c,p,r):game.flock.snatch(p,r),snatch:(p,r)=>game.snatch(p,r),finish:b=>game.flock.finish(b),warn(id,c,n){if(id==='bird')game.warn(c,n)}},
+  prey:game.flock&&{near(x,z,R){const o=game.flock.near(x,z,R).map(b=>({id:b.id,x:b.x,y:b.y,z:b.z}));if(game.easy?.()&&hypot(bird.x-x,bird.z-z)<R)o.push({id:'bird',x:bird.x,y:bird.y,z:bird.z});for(const m of game.net?.easy?.()||[])if(hypot(m.p.x-x,m.p.z-z)<R)o.push({id:'m'+m.id,x:m.p.x,y:m.p.y,z:m.p.z});return o},where:id=>id==='bird'?game.easy()?bird:null:id[0]==='m'?game.net.easy(id.slice(1))[0]?.p:game.flock.where(id),grab:(id,p,r,c)=>id==='bird'?game.nab(c,p,r):id[0]==='m'?game.net.nab(id.slice(1),c,p,r):game.flock.snatch(p,r,'n'+c.id),snatch:(p,r)=>game.snatch(p,r),finish:b=>game.flock.finish(b),warn(id,c,n){if(id==='bird')game.warn(c,n);else if(id[0]==='m')game.net.warn(id.slice(1),c,n)}},
   seen(c){game.people?.event([c.x,c.y+.2,c.z],'hunt')},
   feather(p,n){if(p)game.fx.burst('feather',p,n,.7)},
   leaf(x,y,z,big){game.fx.burst('leaf',[x,y+.02,z],big?6:2,big?.55:.16)}};
@@ -41,15 +41,16 @@ PET.town=function({S,game,scene,cam,gl,view}){
  const ready=(async()=>{for(const q of PLACES){const[m,p]=await get(q.breed||'tabby');spawn(m,p,q);models.tabbyKit={model:m,profile:p}}T.pets=cats;if(cats[0]){cats[0].group.updateMatrixWorld(true);gl.compile(scene,cam)}return cats})().catch(e=>{console.error('貓沒有載入',e);return cats});
  const DO={stroll:'散步',observe:'東張西望',watch:'盯著東西看',sniff:'聞味道',sit:'坐著休息',stretch:'伸懶腰',tap:'伸爪拍東西',play:'玩落葉',ledge:'找高的地方',dash:'突然想跑',startle:'嚇了一跳',aside:'讓路',hunt:'抓小鳥',feast:'吃小鳥',enjoy:'給人摸'};
  return{list:cats,world,ready,kit:()=>models.tabbyKit,doing:c=>DO[c.brain.name]||'',
-  nearest(x,z,skip){let b=null,d=1e9;for(const c of cats){const l=hypot(c.x-x,c.z-z);if(l<d&&c!==skip){d=l;b=c}}return b},
+  nearest(x,z,skip){let b=null,d=1e9;for(const c of cats){if(c.away)continue;const l=hypot(c.x-x,c.z-z);if(l<d&&c!==skip){d=l;b=c}}return b},
   update(dt){
    const e=cam.matrixWorld.elements,fx=-e[8],fy=-e[9],fz=-e[10];
-   for(const c of cats){if(c.player){c.blob.visible=c.group.visible;if(!game.active)game.idle?.(dt);const p=game.player,g=p.mode==='wall'?null:world.floor(c.x,c.z,c.y+.05);if(!g)c.blob.visible=false;else{const k=c.scale/(1+max(0,c.y-g.y)*1.6);c.blob.position.set(c.x,g.y+.01,c.z);c.blob.rotation.y=c.a;c.blob.scale.set(k*.5,1,k*.92);c.blob.material.opacity=.85/(1+max(0,c.y-g.y)*2.5)}for(const m of c.motion.body.meshes)m.castShadow=true;continue}
-    if(c.lost){const far=hypot(c.x-e[12],c.z-e[14])>28;if(far){const h=c.start;c.x=h.x;c.y=h.y;c.z=h.z;c.home={x:h.x,z:h.z,r:h.r};c.lost=false;c.motion.force('Move');c.brain.start('observe')}} // 被玩家留在屋頂或馬路上的貓,等你走遠了就回自己的地盤
+   const far=!!game.sync?.follow,when=far?game.sync.time():0;
+   for(const c of cats){if(c.away&&!c.player){c.group.visible=c.blob.visible=false;continue}if(c.player){c.blob.visible=c.group.visible;if(!game.active)game.idle?.(dt);const p=game.player,g=p.mode==='wall'?null:world.floor(c.x,c.z,c.y+.05);if(!g)c.blob.visible=false;else{const k=c.scale/(1+max(0,c.y-g.y)*1.6);c.blob.position.set(c.x,g.y+.01,c.z);c.blob.rotation.y=c.a;c.blob.scale.set(k*.5,1,k*.92);c.blob.material.opacity=.85/(1+max(0,c.y-g.y)*2.5)}for(const m of c.motion.body.meshes)m.castShadow=true;continue}
+    if(c.lost&&!far){const far=hypot(c.x-e[12],c.z-e[14])>28;if(far){const h=c.start;c.x=h.x;c.y=h.y;c.z=h.z;c.home={x:h.x,z:h.z,r:h.r};c.lost=false;c.motion.force('Move');c.brain.start('observe')}} // 被玩家留在屋頂或馬路上的貓,等你走遠了就回自己的地盤
     const dx=c.x-e[12],dy=c.y-e[13],dz=c.z-e[14],d=hypot(dx,dy,dz)*(cam.fov>50?1:.7),seen=d<95&&(d<5||(dx*fx+dy*fy+dz*fz)>-1.5);
     c.late+=dt;const every=!seen?.1:d>38?.03:0;if(c.late<every)continue;const t=min(c.late,.4);c.late=0;c.group.visible=seen;
     if(seen){const far=d>30;for(const m of c.motion.body.meshes)m.castShadow=!far}
-    for(let q=t;q>1e-6;q-=.05)c.update(min(q,.05),!seen?0:d>38?1:2);
+    for(let q=t;q>1e-6;q-=.05){const h=min(q,.05),D=!seen?0:d>38?1:2;if(far)c.mirror(h,D,when-max(0,q-h));else c.update(h,D)}
     const b=c.blob;b.visible=seen&&d<45;if(b.visible){const B=c.motion.body.gp,m=c.motion.b,up=max(0,(B[m.pelvis*3+1]-.4)*c.scale),g=c.hop?world.floor(c.x,c.z,c.y+.05).y:c.y,k=c.scale/(1+up*2.4);b.position.set(c.x+sin(c.a)*.02,g+.008,c.z+cos(c.a)*.02);b.rotation.y=c.a;b.scale.set(k*.5,1,k*.92);b.material.opacity=.85/(1+up*6)}}}}
 };
 })();

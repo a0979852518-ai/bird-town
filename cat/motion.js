@@ -46,7 +46,7 @@ class Motion{
  route(){
   const G=this.p.states[this.goal],now=this.group,need=G.group;if(this.state===this.goal&&!this.again)return null;
   if(now===need||G.also?.includes(now))return this.goal;return this.p.bridge[now+'>'+need]||this.p.bridge[now+'>stand']}
- go(name){const from=this.top,s=this.p.states[name],f=this.p.fades,fade=f[from.name+'>'+name]??f['>'+name]??f[from.name+'>']??.3,low=from.s.to==='low'||from.s.group==='low';
+ go(name){this.turns=(this.turns||0)+1;const from=this.top,s=this.p.states[name],f=this.p.fades,fade=f[from.name+'>'+name]??f['>'+name]??f[from.name+'>']??.3,low=from.s.to==='low'||from.s.group==='low';
   this.nodes.push(this.node(name,fade,s.kind==='once'?(low&&s.lowStart||0):undefined));if(name===this.goal)this.again=false;this.log.push([this.time,name,fade]);if(this.log.length>80)this.log.shift()}
  /* d:{speed 前進速度(模型單位/秒), turn 轉速(弧度/秒), accel, place:{x,y,z,yaw,scale}, ground(x,z)→高度或 null, look:[x,y,z]|null, mood} */
  update(dt,d,detail=2){

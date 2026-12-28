@@ -32,13 +32,30 @@ class Pet{
   if(mv&&!this.hop){this.x=nx;this.z=nz}
   if(this.hop){const h=this.hop;if(M.state===h.name){h.on=true;const u=glide(M.top.t,s.air[0]-.09,s.air[1]+.13);this.x=mix(h.x0,h.x,u);this.z=mix(h.z0,h.z,u);this.y=h.y>h.y0?mix(h.y0,h.y,smooth(0,.45,u)):mix(h.y0,h.y,smooth(.25,1,u));if(M.top.t>s.air[1]+.14)this.hop=null}else if(h.on||M.goal!==h.name)this.hop=null}
   if(!this.hop){const c=cos(this.a)*k,n=sin(this.a)*k,f=(q)=>this.world.floor(this.x+n*q,this.z+c*q,this.y+.3*k/.6).y,y0=this.world.floor(this.x,this.z,this.y+.3*k/.6).y;let y=(f(.12)+f(-.2))/2;if(abs(y-y0)>.12)y=y0;this.y+=clamp((y-this.y)*min(1,dt*11),-1.6*dt,1.2*dt)}
+  this.show(dt,acc,detail)
+ }
+ // 把身體的位置和速度交給動作系統
+ show(dt,acc,detail){const M=this.motion,k=this.scale;
   this.v=this.speed*k;
   const place=this.place={x:this.x,y:this.y,z:this.z,yaw:this.a,scale:k};
   M.update(dt,{speed:this.speed,turn:this.w,accel:clamp(acc,-4,4),place,carry:!!this.prey,look:this.lookAt,mood:this.mood,ground:detail>1?p=>this.world.floor(p[0],p[2],this.y+.2*k/.6).y-this.y:null},detail);
   if(detail){const b=M.body.gp,p=M.b;const h=b[p.pelvis*3+1],q=b[p.spine[p.spine.length-1]*3+1];this.box[3]=((h+q)/2+this.p.hump+max(0,q-h)*.45)*k}
   const c=cos(this.a)*k,n=sin(this.a)*k,e=this.group.matrix.elements;e[0]=c;e[1]=0;e[2]=-n;e[4]=0;e[5]=k;e[6]=0;e[8]=n;e[9]=0;e[10]=c;e[12]=this.x;e[13]=this.y;e[14]=this.z;this.group.matrixWorldNeedsUpdate=true
  }
+ /* ---- 連線:一台電腦負責讓小鎮的貓活動,其他人收位置和動作,自己播 ---- */
+ write(W){const M=this.motion,l=this.lookAt;W.u8((this.prey?1:0)|(this.hop?2:0)|(l?4:0));W.u8((M.turns||0)&255);W.u8(NAMES(this).indexOf(M.state));for(const v of[this.x,this.y,this.z,this.a,this.speed,this.w])W.f32(v);W.u8(clamp(this.prey?.left??1)*250);if(l)for(const v of[l[0]-this.x,l[1]-this.y,l[2]-this.z])W.i16(clamp(v,-120,120)*250)}
+ read(B,t){const f=B.u8(),q={t,f,turn:B.u8(),state:NAMES(this)[B.u8()],v:[0,0,0,0,0,0].map(()=>B.f32()),left:B.u8()/250,look:null};if(!q.state||!q.v.every(v=>abs(v)<2e3))throw Error('貓');if(f&4)q.look=[0,0,0].map(()=>B.i16()/250);(this.net=this.net||[]).push(q);if(this.net.length>12)this.net.shift()}
+ mirror(dt,detail,t){
+  const L=this.net,M=this.motion;if(!L?.length){this.show(dt,0,detail);return}while(L.length>1&&L[1].t<=t)L.shift();const a=L[0],b=L[1]||a,far=hypot(a.v[0]-b.v[0],a.v[2]-b.v[2])>3,u=a===b?0:far?1:clamp((t-a.t)/(b.t-a.t||1)),c=u>=1?b:a,A=a.v,B=b.v,was=this.speed;
+  this.x=mix(A[0],B[0],u);this.y=mix(A[1],B[1],u);this.z=mix(A[2],B[2],u);this.a=wrap(A[3]+wrap(B[3]-A[3])*u);this.speed=max(0,mix(A[4],B[4],u));this.w=mix(A[5],B[5],u);this.hop=null;this.to=null;this.mood={};
+  if(this.turn!==c.turn){const s=M.p.states[c.state];if(this.turn===undefined||M.state!==c.state||s.kind==='once')M.go(c.state);M.goal=c.state;M.again=false;this.turn=c.turn}
+  this.prey=c.f&1?(this.prey||{ghost:true}):null;if(this.prey)this.prey.left=c.left;this.lookAt=c.look?[this.x+c.look[0],this.y+c.look[1],this.z+c.look[2]]:null;
+  this.show(dt,clamp((this.speed-was)/dt,-4,4),detail)
+ }
+ // 接手:從現在的樣子繼續
+ own(){this.net=null;this.turn=undefined;this.hop=this.to=null;this.spin=0;this.brain.focus=null;this.lost=!this.world.allowed(this.x,this.z)||this.homeY!=null&&this.y>this.homeY+.6;if(!this.prey)this.motion.want('Move');this.brain.on=true;this.brain.start(this.prey?'feast':'observe')}
 }
+const NAMES=c=>c.names||(c.names=Object.keys(c.p.states));
 
 class Brain{
  // nature:{energy 好動, nosy 好奇, lazy 懶, shy 膽小},都是 0~1

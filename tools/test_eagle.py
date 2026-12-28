@@ -86,7 +86,7 @@ with sync_playwright() as p:
     try:
         b = p.chromium.launch(args=ARGS); I = "window.TOWN_MANUAL=1;window.BIRD_NET_TEST={urls:['ws://localhost:8164']};try{localStorage.setItem('sparrow-name','%s')}catch{}"
         a = page(b, 'http://localhost:8165/index.html', I % '小明'); a.click('#nOpen'); a.wait_for_timeout(1000); c = page(b, a.input_value('#nLink'), I % '阿華')
-        LOOP = "()=>{TOWN.gl.render=()=>{};let last=performance.now();setInterval(()=>{const t=performance.now(),dt=Math.min(.1,(t-last)/1000);last=t;SIM.step(dt);TOWN.render(dt)},16)}"
+        LOOP = "()=>{TOWN.gl.render=()=>{};let last=performance.now();setInterval(()=>{const t=performance.now(),dt=Math.min(.1,(t-last)/1000);last=t;TOWN.advance(dt)},16)}"
         for q in (a, c): q.evaluate(SETUP); q.evaluate(LOOP)
         until(lambda: a.evaluate('TOWN.bird.net.mates.size') and c.evaluate('TOWN.bird.net.mates.size')); c.evaluate("()=>{TOWN.bird.become('eagle');AIR(0,60,-150,0,17);TOWN.bird.keys.w=1}"); M = "()=>{const m=[...TOWN.bird.net.mates.values()][0];return m&&m.isEagle?[m.p.x,m.p.y-.4,m.p.z,m.eagle.motion.mode,m.eagle.group.visible,m.p.dead,m.p.life,!!m.eagle.skin,m.fig.body.visible]:null}"
         t = until(lambda: a.evaluate(M), 12); ok(t is not None, f'阿華變成老鷹,小明 {t or 0:.1f} 秒後看到老鷹'); a.wait_for_timeout(2500); c.evaluate("()=>{delete TOWN.bird.keys.w;const o=SIM.statue;AT(o.x-14,.2,o.z+17,1.57)}"); a.wait_for_timeout(1500); m = a.evaluate(M); me = c.evaluate('[...E.showP,E.mode]'); ok(math.dist(m[:3], me[:3]) < .4 and m[3] == 'ground' and not m[8], f"站在地上時位置差 {math.dist(m[:3], me[:3]):.2f} 公尺,動作 {m[3]} / {me[3]}")

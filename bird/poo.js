@@ -64,10 +64,10 @@ window.BirdPoo=function(E){'use strict';
    if(L.length>NEAR*2)L.sort((p,q)=>p[0]-q[0]);const n=[0,0,0];for(const[,v]of L){const k=v[9];if(n[k]>=NEAR)continue;still[k].setMatrixAt(n[k]++,pose(v,v.slice(3,6),v[7],v[6],v[8]))}still.forEach((o,i)=>show(o,n[i]))}
   let n=0;for(const v of riders){if(n>=RIDE)break;const o=host(v[10]);if(v[10]<0&&o.st==='in')continue;const dx=o.x-x,dz=o.z-z;if(dx*dx+dz*dz>(far(v)+6)**2)continue;if(v[10]<0){const h=people?.stick(o,v);if(!h)continue;pose([0,0,0],v.slice(3,6),v[7],v[6],v[8]).premultiply(turn.makeRotationFromQuaternion(tq.set(...h.q))).setPosition(...h.o);ride.setMatrixAt(n++,m4);continue}const c=cos(o.a),s=sin(o.a);ride.setMatrixAt(n++,pose([o.x+c*v[0]+s*v[2],v[1],o.z-s*v[0]+c*v[2]],v.slice(3,6),v[7],v[6],v[8],o.a))}if(n||ride.count)show(ride,n);
   n=0;for(const d of drops){const l=hypot(...d.v)||1;Z.set(...d.v).multiplyScalar(1/l);X.set(0,1,0).cross(Z);if(X.lengthSq()<1e-4)X.set(1,0,0);X.normalize();Y.crossVectors(Z,X);const r=d.r*.34,k=1+min(1.4,l*.06);m4.makeBasis(X.clone().multiplyScalar(r),Y.clone().multiplyScalar(r),Z.clone().multiplyScalar(r*k));m4.setPosition(...d.p);fall.setMatrixAt(n++,m4)}if(n||fall.count)show(fall,n)}
- /* ---- 連線:只送黏在固定東西上的(車和行人每個人那邊各走各的) ---- */
- const own=()=>list.filter(v=>v.mine&&!v[10]).slice(-4000);
- function flat(L){const f=new Float32Array(L.length*10);L.forEach((v,i)=>f.set(v.slice(0,10),i*10));return f}
- function receive(f,limit=6000){let n=0;for(let i=0;i+10<=f.length&&n<limit;i+=10){const v=open(pack([...f.subarray(i,i+10),0]));if(good(v)){room();if(add(v,true))n++}}return n}
+ /* ---- 連線:黏在車上、人身上的也送,因為大家的車和人是同步的 ---- */
+ const own=()=>list.filter(v=>v.mine).slice(-4000);
+ function flat(L){const f=new Float32Array(L.length*11);L.forEach((v,i)=>f.set(v,i*11));return f}
+ function receive(f,limit=6000){let n=0;for(let i=0;i+11<=f.length&&n<limit;i+=11){const v=open(pack([...f.subarray(i,i+11)]));if(good(v)&&(!v[10]||(v[10]>0?S.cars[v[10]-1]:people?.folk[-v[10]-1]))){room();if(add(v,true))n++}}return n}
  function clear(){list.length=riders.length=drops.length=0;cells.clear();seen.clear();mine=0;stale=true;look=0;dirty=0;save(KEY,'[]')}
  const out={drop,update,draw,store,clear,own,flat,receive,list,drops,riders,sent:null,get count(){return mine},MAX};return out
 };
