@@ -56,11 +56,12 @@ class Model{
  clip(d,read,to){
   const N=this.N;for(const a of d.animations){let T=0,frames=0;const touched=new Uint8Array(N);
    const tracks=a.channels.map(c=>{const s=a.samplers[c.sampler],ts=read(s.input),vs=read(s.output,true),path={translation:0,rotation:3,scale:7}[c.target.path],node=to(c.target.node);if(path===undefined)return null;
-    touched[node]=1;T=max(T,ts[ts.length-1]);frames=max(frames,ts.length);const n=ts.length-1,even=n>0&&abs(ts[n>>1]-ts[n]*(n>>1)/n)<1e-3&&ts[0]===0;return{node,at:node*S+path,w:path===3?4:3,ts,vs,n,even,hold:s.interpolation==='STEP',cubic:s.interpolation==='CUBICSPLINE'}}).filter(Boolean);
+    touched[node]=1;T=max(T,ts[ts.length-1]);frames=max(frames,ts.length);const n=ts.length-1,even=n>0&&ts.every((x,i)=>abs(x-ts[n]*i/n)<2e-4);return{node,at:node*S+path,w:path===3?4:3,ts,vs,n,even,hold:s.interpolation==='STEP',cubic:s.interpolation==='CUBICSPLINE'}}).filter(Boolean);
    this.clips[a.name]={name:a.name,tracks,duration:T,frames,touched}}}
- /* 追加另一個 GLB 裡的動作:骨頭用名字對應。
+ /* 追加另一個 GLB 裡的動作:骨頭用名字對應,同名的動作用新的蓋掉。檔案裡有帶骨架權重的話,整隻也改用新的權重(同一個網格、同樣的關節順序)。
     root:有些動作(爬牆)的 Root 已經把身體轉到牆面上;遊戲裡身體貼哪一面牆由物理決定,所以把這個轉向整個抽出來,只轉一次,不會重複轉。 */
  extend(buf,root){const{d,read}=open(buf),old=new Set(Object.keys(this.clips));this.clip(d,read,i=>{const k=this.id[d.nodes[i].name];if(k===undefined)throw Error('骨架對不起來:'+d.nodes[i].name);return k});
+  (d.meshes?.[0].primitives||[]).forEach((p,i)=>{const g=this.parts[i].geometry,j=read(p.attributes.JOINTS_0),w=read(p.attributes.WEIGHTS_0,true);if(j.length!==g.attributes.skinIndex.array.length)throw Error('骨架權重的頂點數對不起來');g.setAttribute('skinIndex',new THREE.BufferAttribute(Uint16Array.from(j),4));g.setAttribute('skinWeight',new THREE.BufferAttribute(w,4))});
   const r=this.id[root];for(const n in this.clips){if(old.has(n))continue;const L=this.clips[n].tracks.filter(t=>t.node===r),q=L.find(t=>t.w===4);if(!q)continue;const back=Q.mul(Array.from(this.bind.subarray(r*S+3,r*S+7)),Q.inv(Array.from(q.vs.subarray(0,4))));this.clips[n].turned=back;
    for(const t of L){const v=Float32Array.from(t.vs);for(let i=0;i<v.length;i+=t.w)if(t.w===4)v.set(Q.mul(back,Array.from(v.subarray(i,i+4))),i);else if(t.at===r*S)v.set(Q.rot(back,Array.from(v.subarray(i,i+3))),i);t.vs=v}}
   return this}

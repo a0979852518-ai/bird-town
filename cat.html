@@ -23,7 +23,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 <canvas id="c" aria-label="橘貓 3D 檢視"></canvas>
 <section class="plate" id="list"><h1>橘貓動作</h1><a href="index.html">回到禾雀鎮</a></section>
 <section class="plate" id="side">
-<label>移動速度<input id="spd" type="range" min="0" max="3" step="0.01" value="0"></label>
+<label>移動速度<input id="spd" type="range" min="0" max="7" step="0.01" value="0"></label>
 <label>轉彎<input id="trn" type="range" min="-2" max="2" step="0.01" value="0"></label>
 <label>播放快慢<input id="slow" type="range" min="0.1" max="1" step="0.05" value="1"></label>
 <label class="c"><input id="raw" type="checkbox">只播原始動作，不做混合</label>
@@ -36,7 +36,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 <div class="plate" id="now" role="status">載入中…</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
-<script src="cat/rig.js"></script><script src="cat/tail.js"></script><script src="cat/motion.js"></script><script src="cat/brain.js"></script><script src="cat/fall.js"></script><script src="cat/player.js"></script><script src="cat/tabby.profile.js"></script><script src="cat/tabby.glb.js"></script><script src="cat/tabby-climb.glb.js"></script>
+<script src="cat/rig.js"></script><script src="cat/tail.js"></script><script src="cat/motion.js"></script><script src="cat/brain.js"></script><script src="cat/fall.js"></script><script src="cat/player.js"></script><script src="cat/tabby.profile.js"></script><script src="cat/tabby.glb.js"></script><script src="cat/tabby-climb.glb.js"></script><script src="cat/tabby-run.glb.js"></script>
 <script>
 (function(){'use strict';
 const $=i=>document.getElementById(i),B=PET.breeds.tabby,model=new PET.Model(PET.decode(PET.glb[B.model]),B),gl=new THREE.WebGLRenderer({canvas:$('c'),antialias:true}),scene=new THREE.Scene,cam=new THREE.PerspectiveCamera(32,1,.02,60);
@@ -52,12 +52,12 @@ const wtx=tx.clone();wtx.needsUpdate=true;wtx.repeat.set(12,200);const wall=new 
 const inBox=(X,Z,m)=>steps.find(([a,b,w,l])=>Math.abs(X-a)<w/2+m&&Math.abs(Z-b)<l/2+m),mouse={id:'mouse',kind:'bird',x:9,y:0,z:9,speed:0,size:.05,on:0};
 const world={floor:(X,Z,lim=9)=>{const s=inBox(X,Z,0);return{y:s&&s[4]<=lim?s[4]:0}},free:(X,Z,y,r)=>{const s=inBox(X,Z,r);return!s||y>=s[4]-.01},allowed:(X,Z)=>Math.hypot(X,Z)<6,movers:()=>mouse.on>0?[{...mouse}]:[],ledges:()=>steps.map(([a,b,w,l,h])=>({x:a-w/2-.3,z:b,tx:a-w/2+.2,tz:b,ty:h}))};
 const cat=new PET.Pet(model,B,world,{x:0,z:0,a:.7,range:3}),M=cat.motion;scene.add(cat.group);cat.brain.on=false;
-const GROUPS=[['日常',['Idle','呼吸待機'],['LookAround','左右張望'],['Alert','警戒'],['Sniff','低頭嗅聞'],['Stretch','伸懶腰']],['爬牆',['ClimbWall_Loop','爬牆']],['移動',['Walk','散步'],['Trot','小跑'],['Run','奔跑'],['Stalk','潛行']],['姿勢',['Crouch','伏低'],['CrouchIdle','伏低待機'],['Rise','起身'],['SitDown','坐下'],['SitIdle','坐姿待機'],['StandUp','站起來']],['互動',['Jump','跳躍'],['Pounce','飛撲'],['PawTap','伸爪拍擊']],['尾巴',['TailSway','慢擺'],['TailFlick','甩尾尖']]],NAME={};
+const GROUPS=[['日常',['Idle','呼吸待機'],['LookAround','左右張望'],['Alert','警戒'],['Sniff','低頭嗅聞'],['Stretch','伸懶腰']],['爬牆',['ClimbWall_Loop','爬牆']],['移動',['Walk','散步'],['Trot','小跑'],['Run','奔跑'],['Sprint','衝刺'],['Stalk','潛行']],['姿勢',['Crouch','伏低'],['CrouchIdle','伏低待機'],['Rise','起身'],['SitDown','坐下'],['SitIdle','坐姿待機'],['StandUp','站起來']],['互動',['Jump','跳躍'],['Pounce','飛撲'],['PawTap','伸爪拍擊']],['尾巴',['TailSway','慢擺'],['TailFlick','甩尾尖']]],NAME={};
 let clip='Idle',raw=null,t=0,queue=[];const btn={};
 for(const[h,...L]of GROUPS){const a=document.createElement('h2'),d=document.createElement('div');a.textContent=h;for(const[n,z]of L){NAME[n]=z;const b=btn[n]=document.createElement('button');b.textContent=z;b.title=n;b.onclick=()=>play(n);d.append(b)}$('list').append(a,d)}
-const SPEED={Walk:.42,Trot:.95,Run:2.2,Stalk:.26,ClimbWall_Loop:.19};
+const SPEED={Walk:.42,Trot:.95,Run:3.72,Sprint:5.58,Stalk:.26,ClimbWall_Loop:.19};
 function play(n){clip=n;const up=n==='ClimbWall_Loop';if(up!==!!climb){climb=up?{y:.6,side:0}:null;wall.visible=up;M.force(up?'Climb':'Move');if(!up){cat.y=0;for(const l of M.legs)l.lock=null}}for(const k in btn)btn[k].ariaPressed=k===n;t=0;if($('auto').checked){$('auto').checked=false;cat.brain.on=false}raw=$('raw').checked?n:null;$('spd').value=SPEED[n]||0;if(!SPEED[n])$('trn').value=0;queue=[];
- const S={Idle:'Move',Walk:'Move',Trot:'Move',Run:'Move',Stalk:'Sneak',CrouchIdle:'Sneak',SitIdle:'Sit',TailSway:'Move',TailFlick:'Move',ClimbWall_Loop:'Climb'}[n]||n,G=M.group;
+ const S={Idle:'Move',Walk:'Move',Trot:'Move',Run:'Move',Sprint:'Move',Stalk:'Sneak',CrouchIdle:'Sneak',SitIdle:'Sit',TailSway:'Move',TailFlick:'Move',ClimbWall_Loop:'Climb'}[n]||n,G=M.group;
  if(n==='Rise'&&G!=='low')queue=['Sneak','Rise'];else if(n==='StandUp'&&G!=='sit')queue=['Sit','StandUp'];else if(n==='Crouch'&&G!=='stand')queue=['Move','Crouch'];else if(n==='SitDown'&&G!=='stand')queue=['Move','SitDown'];else queue=[S];
  if(n==='TailSway'){M.tail.sway.want=1;M.tail.sway.rest=30}if(n==='TailFlick')M.tail.flick.next=0;advance()}
 function advance(){if(!queue.length)return;const q=queue.shift(),st=B.states[q];if(q==='Jump')cat.leap('Jump',cat.x,cat.z,cat.y);else if(q==='Pounce')cat.leap('Pounce',cat.x+Math.sin(cat.a)*.4,cat.z+Math.cos(cat.a)*.4,cat.y);else M.want(q,st.kind==='once')}
@@ -76,13 +76,13 @@ function step(dt){
   PET.frame(cat.group,[cat.x,climb.y,0],q,k);return}
  mouse.on-=dt;mouse.speed*=.9;
  if(raw){t+=dt;const c=model.clips[raw],B_=M.body,o=M.out;if(raw.startsWith('Tail'))model.sample(model.clips.Idle,0,o);model.sample(c,t%c.duration,o,raw.startsWith('Tail'));B_.fk(o);B_.commit();return}
- if(!cat.brain.on){const v=+$('spd').value,w=+$('trn').value;const gait=M.top.s.kind==='gait'&&M.state===M.goal,far=Math.hypot(cat.x,cat.z);if(gait&&v>.01){const back=Math.atan2(-cat.x,-cat.z)-cat.a,a=cat.a+(far>2.2&&!w?Math.max(-.5,Math.min(.5,Math.atan2(Math.sin(back),Math.cos(back)))):w*.45);cat.go(cat.x+Math.sin(a)*3,cat.z+Math.cos(a)*3,v)}else{cat.stop();cat.spin=w&&gait?w*.8:0}
+ if(!cat.brain.on){const v=+$('spd').value,w=+$('trn').value;const gait=M.top.s.kind==='gait'&&M.state===M.goal,far=Math.hypot(cat.x,cat.z);if(gait&&v>.01){const back=Math.atan2(-cat.x,-cat.z)-cat.a,a=cat.a+(far>2.2&&!w?Math.max(-.5,Math.min(.5,Math.atan2(Math.sin(back),Math.cos(back)))):w*.45);cat.go(cat.x+Math.sin(a)*9,cat.z+Math.cos(a)*9,v)}else{cat.stop();cat.spin=w&&gait?w*.8:0}
   if(mouse.on>0)cat.lookAt=[mouse.x,.05,mouse.z];else cat.lookAt=null;cat.brain.lookOnly=1}
  if(queue.length&&M.settled&&!M.busy)advance();if(!cat.brain.on)cat.mood={};cat.update(dt)}
 function draw(){const c=Math.cos(G.pit)*G.dist;p.lerp(new THREE.Vector3(cat.x,cat.y+(climb?0:.2),cat.z+(climb?.1:0)),climb?1:.2);cam.position.set(p.x+Math.sin(G.yaw)*c,p.y+Math.sin(G.pit)*G.dist,p.z+Math.cos(G.yaw)*c);cam.lookAt(p);sun.target.position.copy(p);sun.position.set(p.x+2.4,p.y+4.6,p.z+(climb?4:2.2));
  lines.visible=$('bones').checked;if(lines.visible){const a=lines.geometry.attributes.position,b=M.body.gp;let n=0;for(let i=0;i<model.N;i++){const q=model.parent[i];if(q<0)continue;a.array.set([b[i*3],b[i*3+1],b[i*3+2],b[q*3],b[q*3+1],b[q*3+2]],n);n+=6}a.needsUpdate=true;lines.geometry.setDrawRange(0,n/3)}
  gl.render(scene,cam)}
-let last=0;function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.05,(ms-last)/1000||.016)*$('slow').value;last=ms;step(dt);draw();$('now').textContent=raw?`${NAME[raw]}（原始動作） ${raw}`:`${cat.brain.on?'自己活動　':''}${{Move:cat.speed>1.5?'奔跑':cat.speed>.8?'小跑':cat.speed>.03?'散步':'待機',Sneak:cat.speed>.03?'潛行':'伏低待機',Sit:'坐姿待機',Climb:cat.speed>.01?'爬牆':'抓著牆'}[M.state]||NAME[M.state]}　${(cat.speed*cat.scale).toFixed(2)} 公尺／秒`}
+let last=0;function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.05,(ms-last)/1000||.016)*$('slow').value;last=ms;step(dt);draw();$('now').textContent=raw?`${NAME[raw]}（原始動作） ${raw}`:`${cat.brain.on?'自己活動　':''}${{Move:cat.speed>5?'衝刺':cat.speed>2.2?'奔跑':cat.speed>.8?'小跑':cat.speed>.03?'散步':'待機',Sneak:cat.speed>.03?'潛行':'伏低待機',Sit:'坐姿待機',Climb:cat.speed>.01?'爬牆':'抓著牆'}[M.state]||NAME[M.state]}　${(cat.speed*cat.scale).toFixed(2)} 公尺／秒`}
 window.VIEW={cat,model,M,play,step,draw,G,world,mouse,scene,cam,gl,p};play('Idle');model.ready?.then(()=>{if(!window.VIEW_MANUAL)requestAnimationFrame(loop);else draw();VIEW.ready=1});
 })();
 </script>

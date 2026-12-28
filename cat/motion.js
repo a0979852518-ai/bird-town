@@ -8,13 +8,16 @@ function study(model,P){
  if(model.feet)return model.feet;const legs=P.legs,g=model.parts[0].geometry,pos=g.attributes.position.array,J=g.attributes.skinIndex.array,W=g.attributes.skinWeight.array,body=new Body(model),pose=model.pose();
  const soles=legs.map(l=>{const own=new Set([model.id[l.paw],...model.below[model.id[l.paw]]].map(i=>model.joints.indexOf(i))),L=[];for(let i=0;i<pos.length/3;i++){let w=0;for(let k=0;k<4;k++)if(own.has(J[i*4+k]))w+=W[i*4+k];if(w>.95)L.push(i)}return L.sort((a,b)=>pos[a*3+1]-pos[b*3+1]).filter((v,i,A)=>i%max(1,A.length*.35/10|0)===0).slice(0,10)});
  const inv=model.inverse,point=(v)=>{let y=0;const x0=pos[v*3],y0=pos[v*3+1],z0=pos[v*3+2];for(let k=0;k<4;k++){const w=W[v*4+k];if(!w)continue;const e=J[v*4+k],i=model.joints[e],q=e*16,a=[inv[q]*x0+inv[q+4]*y0+inv[q+8]*z0+inv[q+12],inv[q+1]*x0+inv[q+5]*y0+inv[q+9]*z0+inv[q+13],inv[q+2]*x0+inv[q+6]*y0+inv[q+10]*z0+inv[q+14]];y+=w*(Q.rot(body.rot(i),a)[1]+body.gp[i*3+1])}return y};
- const gait=new Set(Object.values(P.states).flatMap(s=>[...(s.gaits||[]),...(s.wide||[])].map(g=>g.clip))),out={};for(const n in model.clips){const c=model.clips[n];if(c.touched[model.id[P.root]]===0&&!c.touched[model.id[legs[0].a]])continue; // 只有尾巴的動作沒有腳
-  const f=c.frames,paw=new Float32Array(f*12),down=new Uint8Array(f*4);for(let i=0;i<f;i++){model.sample(c,c.duration*i/(f-1),pose);body.fk(pose);legs.forEach((l,k)=>{paw.set(body.pos(model.id[l.paw]),i*12+k*3);let y=9;for(const v of soles[k])y=min(y,point(v));down[i*4+k]=y<P.height*.018?1:0})}
+ const gait=new Map(Object.values(P.states).flatMap(s=>[...(s.gaits||[]),...(s.wide||[])].map(g=>[g.clip,g.steps||1]))),out={}; // 步態的動作 → 這段動作裡有幾步
+ for(const n in model.clips){const c=model.clips[n];if(c.touched[model.id[P.root]]===0&&!c.touched[model.id[legs[0].a]])continue; // 只有尾巴的動作沒有腳
+  const f=min(c.frames,Math.round(c.duration*120)+1),K=gait.get(n)||1,paw=new Float32Array(f*12),down=new Uint8Array(f*4);for(let i=0;i<f;i++){model.sample(c,c.duration*i/(f-1),pose);body.fk(pose);legs.forEach((l,k)=>{paw.set(body.pos(model.id[l.paw]),i*12+k*3);let y=9;for(const v of soles[k])y=min(y,point(v));down[i*4+k]=y<P.height*.018?1:0})}
   // 步態:剛碰地和剛要離地時腳掌的速度還不對,不算踩穩
   if(gait.has(n))for(let k=0;k<4;k++){const L=[],dt=c.duration/(f-1),vz=i=>(paw[((i+1)%(f-1))*12+k*3+2]-paw[((i+f-2)%(f-1))*12+k*3+2])/(2*dt);for(let i=0;i<f-1;i++)if(down[i*4+k])L.push(vz(i));const med=L.sort((a,b)=>a-b)[L.length>>1];for(let i=0;i<f;i++)if(down[i*4+k]&&abs(vz(i%(f-1))-med)>abs(med)*.22)down[i*4+k]=0}
-  // 每隻腳:踩地的中心時間 c、佔一輪多少 d,以及踩地時前後走到哪裡(放大步子時要用)
-  const hold=gait.has(n)?legs.map((l,k)=>{let best=[0,0];for(let i=0,run=0;i<2*(f-1);i++){run=down[(i%(f-1))*4+k]?min(run+1,f-1):0;if(run>best[1])best=[i,run]}const[e,len]=best,z=[];for(let i=0;i<len;i++)z.push(paw[((e-i)%(f-1))*12+k*3+2]);const a=min(...z),b=max(...z);return{c:(e-(len-1)/2)/(f-1)%1,d:len/(f-1),mid:(a+b)/2,end:l.front?b:a}}):null;
-  out[n]={paw,down,f,T:c.duration,hold}}
+  // 每隻腳:踩地的中心時間 c、佔一步多少 d(一段動作有好幾步時取平均),以及踩地時前後走到哪裡(放大步子時要用)
+  const hold=gait.has(n)?legs.map((l,k)=>{const F=f-1,runs=[];for(let i=0,run=0;i<2*F;i++){run=down[(i%F)*4+k]?min(run+1,F):0;if(run&&(run===F||!down[((i+1)%F)*4+k]))runs.push([i,run])}
+   const best=runs.sort((a,b)=>b[1]-a[1]).filter((r,i,A)=>A.findIndex(q=>(q[0]-r[0])%F===0)===i).slice(0,K).map(([e,len])=>{const z=[];for(let i=0;i<len;i++)z.push(paw[((e-i)%F)*12+k*3+2]);const a=min(...z),b=max(...z);return{c:(e-(len-1)/2)/F*K%1,d:len/F*K,mid:(a+b)/2,end:l.front?b:a}});
+   const avg=j=>best.reduce((s,q)=>s+q[j],0)/best.length,c0=best[0].c;return{c:(c0+best.reduce((s,q)=>s+q.c-c0-Math.round(q.c-c0),0)/best.length+1)%1,d:avg('d'),mid:avg('mid'),end:avg('end')}}):null;
+  out[n]={paw,down,f,T:c.duration,hold,steps:K}}
  body.tex.dispose();return model.feet=out}
 
 class Motion{
@@ -26,8 +29,10 @@ class Motion{
   this.lag=new Float32Array(model.N);this.tail.ids.forEach((i,k)=>this.lag[i]=k/(this.tail.n-1)*.2); // 換動作時,尾巴由根到尖晚 0~0.2 秒跟上
   this.bufs=[model.pose(),model.pose(),model.pose()];this.out=model.pose();this.w=new Float32Array(model.N);
   const eyes=new Set(this.b.eyes),idle=model.clips[profile.blink];this.blink=idle?{...idle,tracks:idle.tracks.filter(k=>eyes.has(k.node)&&k.at%S>=7)}:null;this.blinkT=Math.random()*5;
-  this.phase=Math.random();this.nodes=[this.node('Move',0)];this.goal='Move';this.time=0;this.lean=[0,0,0];this.leanV=[0,0,0];this.look={yaw:0,pitch:0,vy:0,vp:0,w:0,seen:0,target:null};this.ear=[0,0].map(()=>({y:0,t:0,next:1+Math.random()*5}));this.speed=0;this.log=[];this.ik=true
+  this.phase=Math.random();this.lap=0;this.nodes=[this.node('Move',0)];this.goal='Move';this.time=0;this.lean=[0,0,0];this.leanV=[0,0,0];this.look={yaw:0,pitch:0,vy:0,vp:0,w:0,seen:0,target:null};this.ear=[0,0].map(()=>({y:0,t:0,next:1+Math.random()*5}));this.speed=0;this.log=[];this.ik=true
  }
+ // 步伐往前走 x 步。phase 是這一步走到哪(0~1),lap 是第幾步(有些動作一段裡有好幾步,每步略有不同)
+ stride(x){const p=this.phase+x,f=floor(p);this.phase=p-f;this.lap=((this.lap+f)%12+12)%12}
  get state(){return this.nodes[this.nodes.length-1].name} get top(){return this.nodes[this.nodes.length-1]}
  node(name,fade,t){const s=this.p.states[name];if(!s)throw Error('沒有這個狀態 '+name);const loop=s.kind==='loop'||s.kind==='gait';if(s.kind==='manual')t=t??0;return{name,s,fade,age:fade?0:9,t:t??(loop&&!s.fresh?Math.random()*this.m.clips[s.clip||s.idle||s.gaits[0].clip].duration:0),rate:(s.rate||1)*(.94+Math.random()*.12),pose:this.m.pose(),paw:new Float32Array(12),down:new Float32Array(4),slide:new Float32Array(12)}}
  get group(){return this.top.s.to||this.top.s.group}
@@ -65,17 +70,18 @@ class Motion{
  }
  /* 起步、換步態時,身體很快就換好,但尾巴要慢慢抬起或放下,而且由根到尖一節一節跟上。每一節尾巴自己記住各步態的比重。 */
  tailMix(n,dt,list,at){
-  const T=this.tail.ids,m=this.m,K=list.length,W=n.tw||(n.tw=null);if(!W){n.tw=T.map(()=>list.map(q=>q.w))}const w=n.tw,part=name=>(m.tails=m.tails||{})[name]||(m.tails[name]={...m.clips[name],tracks:m.clips[name].tracks.filter(k=>T.includes(k.node))});
+  const T=this.tail.ids,m=this.m,K=list.length,W=n.tw;if(!W||W[0].length!==K){n.tw=T.map(()=>list.map(q=>q.w))}const w=n.tw,part=name=>(m.tails=m.tails||{})[name]||(m.tails[name]={...m.clips[name],tracks:m.clips[name].tracks.filter(k=>T.includes(k.node))});
   T.forEach((_,k)=>{const f=1-exp(-dt/(.13+.2*k/T.length));list.forEach((q,j)=>{const from=k?w[k-1][j]:q.w;w[k][j]+=(mix(q.w,from,.7)-w[k][j])*f})});
   let sum=T.map(()=>0),first=true;list.forEach((q,j)=>{if(!w.some(x=>x[j]>.002))return;m.sample(part(q.clip),at(q),this.bufs[2],true);if(first){T.forEach((i,k)=>{for(let o=0;o<S;o++)n.pose[i*S+o]=this.bufs[2][i*S+o];sum[k]=w[k][j]});first=false}else{this.w.fill(0);T.forEach((i,k)=>{sum[k]+=w[k][j];this.w[i]=sum[k]>1e-6?w[k][j]/sum[k]:0});m.blend(n.pose,this.bufs[2],this.w)}})
  }
  /* 比原動作快的時候,不能只把動作加速(看起來會像快轉)。一半靠步頻,一半靠步子:
-    amp 每一步跨大一點、hop 踩地的時間縮短(跑的時候四腳離地久一點)。上限是設定裡的 long 和 hop。 */
- gear(g,v){const most=(g.long||1)*(g.hop||1),s=most>1?clamp(max(sqrt(v*this.m.clips[g.clip].duration/g.stride),g.cad?v/(g.stride*g.cad):0),1,most):1,u=s>1?log(s)/log(most):0;return{s,amp:(g.long||1)**u,hop:(g.hop||1)**u,ends:g.ends}}
+    amp 每一步跨大一點、hop 踩地的時間縮短(跑的時候四腳離地久一點)。上限是設定裡的 long 和 hop。
+    比原動作慢的時候反過來:步子縮小(最小到 short),不會變成慢動作。 */
+ gear(g,v){const most=(g.long||1)*(g.hop||1),least=g.short||1,s=most>1||least<1?clamp(max(sqrt(v*this.m.clips[g.clip].duration/(g.steps||1)/g.stride),g.cad?v/(g.stride*g.cad):0),least,most):1,u=s>1?log(s)/log(most):0;return{s,amp:s<1?s:(g.long||1)**u,hop:(g.hop||1)**u,ends:g.ends}}
  // 播放一個狀態:算出姿勢、腳掌該在哪、有沒有踩地
  play(n,dt,d){
   const m=this.m,s=n.s,put=(name,t,w,first,feet=1,z=null)=>{const F=this.feet[name];if(first){n.paw.fill(0);n.down.fill(0)}
-   for(let k=0;k<4;k++){let x=clamp(t/F.T);const H=z&&F.hold&&F.hold[k];if(H&&z.hop>1.001){let u=x-H.c;u-=Math.round(u);const a=H.d/2/z.hop,b=H.d/2,q=abs(u);x=H.c+(q<=a?u*b/a:sign(u)*(b+(q-a)*(.5-b)/(.5-a)));x-=floor(x)}
+   for(let k=0;k<4;k++){let x=clamp(t/F.T);const H=z&&F.hold&&F.hold[k];if(H&&z.hop>1.001){let u=x*F.steps-H.c;const r=Math.round(u);u-=r;const a=H.d/2/z.hop,b=H.d/2,q=abs(u);x=(r+H.c+(q<=a?u*b/a:sign(u)*(b+(q-a)*(.5-b)/(.5-a))))/F.steps;x-=floor(x)}
     x*=F.f-1;const i=min(F.f-2,x|0),f=x-i,A=i*12+k*3,p=[0,1,2].map(j=>mix(F.paw[A+j],F.paw[A+12+j],f));
     if(H){const[dx,dz]=n.dir||[0,1],l=(p[2]-H.mid)*z.amp;p[0]+=dx*l;p[2]=H.mid+(z.ends?(H.mid-H.end)*(z.amp-1)*dz*dz:0)+dz*l}
     for(let j=0;j<3;j++)n.paw[k*3+j]+=w*p[j];n.down[k]+=feet*F.down[(f<.5?i:i+1)*4+k]}};
@@ -91,10 +97,10 @@ class Motion{
   // 步態:依速度混合待機、走、小跑、跑;步伐週期 = 速度 ÷ 步幅,腳就不會滑
   const live=n===this.top,G=live?(n.G=d.wide&&s.wide||s.gaits):n.G||s.gaits,v=live?(n.v=d.speed):n.v||0,spin=live?(n.spin=abs(d.turn)):n.spin||0;let a=0; // 正在淡出的步態保持當時的速度,姿勢才不會突然變成待機
   while(a<G.length-1&&v>G[a+1].from)a++;const lo=G[a],hi=G[a+1],h=hi?smooth(lo.until,hi.from,v):0,idle=1-smooth(.015,s.start||.15,v+spin*.03),zl=this.gear(lo,v),zh=hi?this.gear(hi,v):zl,stride=mix(lo.stride*zl.s,hi?hi.stride*zh.s:lo.stride*zl.s,h);
-  const ic=m.clips[s.idle];n.t=(n.t+dt*n.rate)%ic.duration;if(live){this.cadence=(v+spin*this.p.turnArm)/(stride*max(.4,1-idle));this.phase=((this.phase+this.cadence*dt*(d.back?-1:1))%1+1)%1;this.duty=mix(lo.duty/zl.hop,hi?hi.duty/zh.hop:lo.duty/zl.hop,h)}
+  const ic=m.clips[s.idle];n.t=(n.t+dt*n.rate)%ic.duration;if(live){this.cadence=(v+spin*this.p.turnArm)/(stride*max(.4,1-idle));this.stride(this.cadence*dt*(d.back?-1:1));this.duty=mix(lo.duty/zl.hop,hi?hi.duty/zh.hop:lo.duty/zl.hop,h)}
   if(this.lite)return;
   if(live&&idle>=1)this.fresh=true;else if(live&&this.fresh){this.fresh=false;const F=this.feet[lo.clip],I=this.feet[s.idle];let best=1e9;for(let k=0;k<48;k++){const i=Math.round((k/48+lo.phase)%1*(F.f-1));let e=0;for(let j=0;j<4;j++){const dz=F.paw[i*12+j*3+2]-I.paw[j*3+2];e+=F.down[i*4+j]?dz*dz:dz*dz*.25}if(e<best){best=e;this.phase=k/48}}}
-  if(live)n.phase=this.phase;const at=(g)=>(((n.phase||0)+g.phase)%1)*m.clips[g.clip].duration;
+  if(live){n.phase=this.phase;n.lap=this.lap}const at=g=>{const K=g.steps||1;return(((n.lap||0)+(n.phase||0)+g.phase)%K)/K*m.clips[g.clip].duration};
   const list=[{clip:s.idle,w:idle},...G.map((g,i)=>({clip:g.clip,g,w:(1-idle)*(i===a?1-h:i===a+1?h:0)}))],when=q=>q.g?at(q.g):n.t;
   if(idle>=1){m.sample(ic,n.t,n.pose);put(s.idle,n.t,1,true);this.tailMix(n,dt,list,when);return}
   m.sample(m.clips[lo.clip],at(lo),n.pose);put(lo.clip,at(lo),1-h,true,h<.5?1:0,zl);if(h>0){m.sample(m.clips[hi.clip],at(hi),this.bufs[0]);m.blend(n.pose,this.bufs[0],h);put(hi.clip,at(hi),h,false,h<.5?0:1,zh)}

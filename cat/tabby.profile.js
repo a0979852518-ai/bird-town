@@ -2,9 +2,11 @@
    長度單位是「模型單位」,時間是秒,角度是弧度。 */
 (function(){'use strict';
 const leg=(a,b,c,paw,front)=>['L','R'].map(s=>({a:a+'.'+s,b:b+'.'+s,c:c+'.'+s,paw:paw+'.'+s,front}));
+// 奔跑和衝刺(Tabby_Run_v2):一段動作有 4 步,每步略有不同。原速每秒 3.72 和 5.58 單位,一步 1.55 和 1.86 單位;from 是完全換成奔跑的速度
+const RUN=from=>({clip:'Run',steps:4,stride:1.55,phase:.65,duty:.23,until:4.4,from,long:1.08,hop:1.25,short:.7}),SPRINT={clip:'Sprint',steps:4,stride:1.86,phase:.64,duty:.21,from:5.6,long:1.12,hop:2.6,cad:4.3};
 window.PET.breeds=window.PET.breeds||{};
 window.PET.breeds.tabby={
- name:'橘虎斑',model:'cat/tabby.glb.js',extra:['cat/tabby-climb.glb.js'],scale:.6,height:.68,back:.494,hump:.13,
+ name:'橘虎斑',model:'cat/tabby.glb.js',extra:['cat/tabby-climb.glb.js','cat/tabby-run.glb.js'],scale:.6,height:.68,back:.494,hump:.13,
  root:'Root',pelvis:'Pelvis',spine:['Spine','Chest'],neck:'Neck',head:'Head',ears:['Ear.L','Ear.R'],eyes:['Eye.L','Eye.R'],blink:'Idle',
  legs:[...leg('Arm','Forearm','FrontPaw','FrontPaw',true),...leg('Thigh','Shin','Hock','BackPaw',false)],
  tail:Array.from({length:16},(_,i)=>'Tail.'+String(i+1).padStart(2,'0')),
@@ -14,9 +16,9 @@ window.PET.breeds.tabby={
  gaze:{yaw:1.2,up:.75,down:.8,give:2.3},
  /* 狀態機。kind:loop 循環、once 單次、gait 依速度混合;group 是姿勢(站 stand/伏低 low/坐 sit),to 是播完變成哪種姿勢 */
  states:{
-  Move:{kind:'gait',group:'stand',idle:'Idle',start:.15,gaits:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:.62,from:0},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:1.3,from:.88},{clip:'Run',stride:1.03,phase:.91,duty:.47,from:1.78}],
-   // 玩家操作(d.wide):W 是散步、Shift 經過小跑變成奔跑。long 步子最多放大幾倍、hop 踩地時間最多縮短幾倍、cad 每秒最多跑幾步(再快就靠騰空的距離)
-   wide:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:1.2,from:0,long:1.2,hop:1.15},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:2.7,from:1.7,long:1.12,hop:1.25},{clip:'Run',stride:1.03,phase:.91,duty:.47,from:3.6,long:1.12,hop:4.7,cad:4.3}]},
+  Move:{kind:'gait',group:'stand',idle:'Idle',start:.15,gaits:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:.62,from:0},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:1.8,from:.88,long:1.12,hop:1.25},RUN(2.2),SPRINT],
+   // 玩家操作(d.wide):W 是散步、Shift 經過小跑變成奔跑,再快就是衝刺。long 步子最多放大幾倍、hop 踩地時間最多縮短幾倍、cad 每秒最多跑幾步(再快就靠騰空的距離)、short 步子最小縮到幾倍
+   wide:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:1.2,from:0,long:1.2,hop:1.15},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:2.7,from:1.7,long:1.12,hop:1.25},RUN(3.6),SPRINT]},
   Sneak:{kind:'gait',group:'low',idle:'CrouchIdle',start:.12,gaits:[{clip:'Stalk',stride:.46,phase:0,duty:.79,from:0}]},
   // fresh:每次都從第一格播起(這些動作頭尾都是站姿)
   LookAround:{kind:'loop',group:'stand',clip:'LookAround',fresh:true,look:.15},

@@ -5,7 +5,7 @@
 const PET=window.PET,{Q,math:{clamp,mix,smooth,wrap,damp}}=PET,{sin,cos,hypot,abs,min,max,atan2,exp,PI,sqrt,sign}=Math;
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],UP=[0,1,0];
 const M_=p=>p.cat.motion,G=9.8,STEP=1/120,R={
- walk:.6,trot:1.62,run:13.9,sneak:.25, // 公尺/秒。W 是散步(Walk);按 Shift 先小跑(Trot)再奔跑(Run),最快每小時 50 公里;C 是潛行(Stalk)
+ walk:.6,trot:1.62,run:13.9,sneak:.25, // 公尺/秒。W 是散步(Walk);按 Shift 先小跑(Trot)、奔跑(Run)再衝刺(Sprint),最快每小時 50 公里;C 是潛行(Stalk)
  jump:3.45,hold:9,holdTime:.2, // 起跳速度;按住空白鍵,前 0.2 秒少掉的重力
  up:.38,upRun:.8,down:.42,side:.36, // 爬牆(ClimbWall)。動作原速是每秒 0.11 公尺,這裡大約是 2 倍和 4 倍
  r:.1,step:.24,
@@ -215,7 +215,7 @@ PET.Puppet=class{
   // 朋友的貓摔倒了:直接照送來的質點擺;站起來時慢慢接回動作
   if(c.length===LONG){if(!this.skin){this.skin=new PET.Skin(M,this.at||p,this.aq||q,k);this.ease=null}const e=a.length===b.length?u:0,o=[p[0],p[1]+.12,p[2]],x=[];for(let i=0;i<PET.LIMP;i++)x.push([0,1,2].map(j=>o[j]+(e?mix(a[N+i*3+j],b[N+i*3+j],u):c[N+i*3+j])));this.skin.apply(x,o,!!(c[20]&1));PET.frame(this.group,o,[0,0,0,1],k);this.at=o;this.aq=[0,0,0,1];const B=this.body;B.x=p[0];B.y=p[1];B.z=p[2];B.a=yaw;B.v=0;B.up=false;return p}
   if(this.skin){this.skin=null;this.ease=new PET.Ease(M,this.at,this.aq,k,.75);for(const l of M.legs){l.lock=l.step=null;l.off.fill(0)}}
-  if(M.state!==name)M.force(name);let ph=a[14]+wrap((b[14]-a[14])*2*PI)/(2*PI)*u;if(abs(wrap((M.phase-ph)*2*PI))>.5)M.phase=(ph+1)%1;else M.phase=(M.phase+(wrap((ph-M.phase)*2*PI)/(2*PI))*min(1,dt*8)+1)%1;
+  if(M.state!==name)M.force(name);let ph=a[14]+wrap((b[14]-a[14])*2*PI)/(2*PI)*u;const slip=wrap((ph-M.phase)*2*PI)/(2*PI);M.stride(abs(slip)>.08?slip:slip*min(1,dt*8));
   const l=[n(21),n(22),n(23)];M.update(dt,{wide:true,speed:n(10),turn:n(11),side:n(12),back:!!(f&1),flying:!!(f&2),accel:n(24),clock:a[1]===b[1]&&b[2]>=a[2]?n(2):c[2],place:{x:p[0],y:p[1],z:p[2],yaw,scale:k,q},look:hypot(...l)>.1?add(p,l):null,ground:c[25]?w=>floor(w[0],w[2],p[1]+.2).y-p[1]:null},2);
   if(this.ease&&this.ease.step(dt,p,q,k))this.ease=null;this.at=p;this.aq=q;
   PET.frame(this.group,p,q,k);const B=this.body,g=M.body.gp,m=M.b;B.x=p[0];B.y=p[1];B.z=p[2];B.a=yaw;B.v=c[25]?n(10)*k:0;B.box[3]=((g[m.pelvis*3+1]+g[m.spine[1]*3+1])/2+M.p.hump)*k;B.up=!(f&6);return p}};
