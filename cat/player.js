@@ -17,9 +17,9 @@ class Player{
  /* ---- 接手一隻貓、放開 ---- */
  take(c,at,yaw){
   if(this.cat!==c){this.hp=min(R.hp,(c.hp??R.hp)+(c.hpAt?(performance.now()-c.hpAt)/1000*R.heal:0));this.flash=0;this.calmT=0}
-  this.limp=this.ease=null;this.dead=false;this.deadT=0;this.why='';this.cat=c;c.player=true;c.brain.on=false;c.stop();c.hop=null;c.lookAt=null;c.mood={};c.group.visible=true;c.late=0;if(at){[c.x,c.y,c.z]=at}
+  this.letGo();this.limp=this.ease=null;this.dead=false;this.deadT=0;this.why='';this.cat=c;c.player=true;c.brain.on=false;c.stop();c.hop=null;c.lookAt=null;c.mood={};c.group.visible=true;c.late=0;if(at){[c.x,c.y,c.z]=at}
   if(yaw!=null)c.a=yaw;this.p=[c.x,c.y,c.z];this.out=null;this.show=[...this.p];this.v=[0,0,0];this.a=c.a;this.w=0;this.speed=0;this.acc=0;this.q=Q.axis(0,1,0,c.a);this.n=UP;this.mode='ground';this.left=0;this.push=0;this.cool=0;this.clock=0;this.t=0;this.low=false;this.sit=false;this.ride=null;this.path=null;this.safe=[...this.p];this.prep=0;this.dyno=0;this.tired=0;this.gait=0;this.act=null;this.still=0;this.bored=7;this.calm=0;this.watch=null;c.motion.force('Move');this.town.wait=0;this.snap()}
- drop(){const c=this.cat;if(!c)return;this.cat=null;this.limp=this.ease=null;c.hp=this.dead?R.hp:this.hp;c.hpAt=performance.now();this.dead=false;c.player=false;c.speed=0;c.v=0;c.w=0;const g=this.floor(c.x,c.z,c.y+.3),w=c.world;c.y=max(g.y,-3);c.motion.force('Move');c.brain.on=true;c.brain.focus=null;c.lost=!w.allowed(c.x,c.z)||g.water||g.y>c.homeY+.6;if(!c.lost)c.home={x:c.x,z:c.z,r:c.home.r};c.brain.start('observe')}
+ drop(){const c=this.cat;if(!c)return;this.letGo();this.cat=null;this.limp=this.ease=null;c.hp=this.dead?R.hp:this.hp;c.hpAt=performance.now();this.dead=false;c.player=false;c.speed=0;c.v=0;c.w=0;const g=this.floor(c.x,c.z,c.y+.3),w=c.world;c.y=max(g.y,-3);c.motion.force('Move');c.brain.on=true;c.brain.focus=null;c.lost=!w.allowed(c.x,c.z)||g.water||g.y>c.homeY+.6;if(!c.lost)c.home={x:c.x,z:c.z,r:c.home.r};c.brain.start('observe')}
  snap(){const c=this.cat;this.K.yaw=this.bird.aimYaw;this.K.pit=this.bird.aimPitch;this.K.f=null;this.K.open=9}
  /* ---- 腳下的面、面前的牆 ---- */
  floor(x,z,limit){const f=this.town.floor(x,z,limit);for(const e of this.town.live)if(!e.b&&!e.ped&&e.y1<=limit&&e.y1>f.y&&hypot(e.o.x-x,e.o.z-z)<e.r+.03)return{y:e.y1,n:UP,car:null,water:false,tree:true};return f}
@@ -33,8 +33,8 @@ class Player{
  /* ---- 按鍵 ---- */
  press(code){
   const c=this.cat,M=c.motion,g=this.mode==='ground';if(this.limp)return false;
-  if(code==='Space'){if(this.mode==='wall')this.offWall();else if(g&&!this.prep){if(this.sit||M.group==='sit'){this.sit=false;M.want('Move')}else this.ready('Leap')}return true}
-  if(code==='KeyC'){if(this.mode==='wall'){this.v=add([0,0,0],this.n,.7);this.fall('Leap')}else if(g){this.low=!this.low;this.sit=false;this.act=null}return true}
+  if(code==='Space'){if(this.mode==='hold')this.offBody([0,1,2].map(i=>this.n[i]*2.6+(i===1?3:0)));else if(this.mode==='wall')this.offWall();else if(g&&!this.prep){if(this.sit||M.group==='sit'){this.sit=false;M.want('Move')}else this.ready('Leap')}return true}
+  if(code==='KeyC'){if(this.mode==='hold')this.offBody(this.n.map(v=>v*.9));else if(this.mode==='wall'){this.v=add([0,0,0],this.n,.7);this.fall('Leap')}else if(g){this.low=!this.low;this.sit=false;this.act=null}return true}
   if(code==='KeyX'){if(g){this.sit=!this.sit;this.low=false;this.act=null}return true}
   if(code==='KeyE'||code==='Mouse0'){if(g&&!this.prep&&this.speed<1.2&&M.group!=='sit')this.doing('PawTap');return true}
   if(code==='KeyZ'){if(g&&!this.prep)this.doing('Stretch');return true}
@@ -58,7 +58,7 @@ class Player{
   if(this.act?.name==='PawTap'&&this.act.on&&!this.act.hit&&M_(this).top.t>.42){this.act.hit=true;const f=this.facing;this.fx.burst('leaf',[this.p[0]+f[0]*.2,this.p[1]+.03,this.p[2]+f[2]*.2],2,.25)}
   // 滑鼠決定視線,WASD 相對於視線
   const Y=this.bird.aimYaw,F=[-sin(Y),0,cos(Y)],L=[cos(Y),0,sin(Y)],iz=(k.w||k.up?1:0)-(k.s||k.down?1:0),ix=(k.a?1:0)-(k.d?1:0),n=hypot(ix,iz)||1;this.wish=[(F[0]*iz+L[0]*ix)/n,0,(F[2]*iz+L[2]*ix)/n];this.in={ix,iz,L,any:!!(ix||iz),run:!!k.shift,jump:!!k.jump};this.idle_(dt);
-  this.left=min(this.left+dt,.1);while(this.left>=STEP&&!this.limp){this.left-=STEP;this[{ground:'ground',air:'air',wall:'climb',move:'move'}[this.mode]](STEP)}
+  this.left=min(this.left+dt,.1);while(this.left>=STEP&&!this.limp){this.left-=STEP;this[{ground:'ground',air:'air',wall:'climb',move:'move',hold:'hold'}[this.mode]](STEP)}
   // 保險:每 0.2 秒查一次,萬一卡進房子裡就放回剛才還在外面的位置
   if((this.checkT=(this.checkT||0)-dt)<0&&!this.limp&&(this.mode==='ground'||this.mode==='air')){this.checkT=.2;const p=this.p;if(!this.town.buried(p[0],p[1]+.25,p[2]))this.out=[...p];else if(this.out){this.p=[...this.out];this.show=[...this.p];this.v=[0,0,0];this.speed=0;this.path=null;this.fall('Leap',.62)}}
   this.pose(dt)}
@@ -123,6 +123,7 @@ class Player{
   
   if(I.any){const t=I.run?R.run:1.5,cur=v[0]*this.wish[0]+v[2]*this.wish[2];if(cur<t){v[0]+=this.wish[0]*5*h;v[2]+=this.wish[2]*5*h}}
   const sp=hypot(v[0],v[2]),face=sp>.5?atan2(v[0],v[2]):I.any?atan2(this.wish[0],this.wish[2]):this.a;this.w=damp(this.w,clamp(wrap(face-this.a)*9,-9,9),18,h);this.a=wrap(this.a+this.w*h);this.speed=sp;this.top=max(this.top,p[1]);
+  if(!this.cool&&this.people){const g=this.people.touch([p[0],p[1]+.17,p[2]],v,I.any?this.wish:null,this.cat.motion.state==='Dive');if(g){this.cling(g);return}} // 跳到人身上:抓住
   const y0=p[1],s=[...p],f0=v[0],f2=v[2];for(let i=0;i<3;i++)p[i]+=v[i]*h;const b=this.collide(p);this.guard(s,p);
   if(b){const into=dot(v,b);if(!this.cool&&abs(b[1])<.42&&I.any&&dot(this.wish,b)<-.35){const t=this.wall(p,unit([-b[0],0,-b[2]]),.45);if(t){this.grab(t);return}}if(into<0)for(let i=0;i<3;i++)v[i]-=b[i]*into}
   const g=this.floor(p[0],p[2],max(y0,p[1])+.06);if(g.y>=p[1]&&v[1]<=.1){
@@ -132,11 +133,26 @@ class Player{
    this.soft=hit>11?.45:hit>6.5?.7:1;this.clock=1.13;this.K.kick=max(this.K.kick,clamp(hit/22));this.acc=0;this.rise=0;this.cool=0;
    if(this.speed>R.walk&&hit<6)this.cat.motion.force('Move');if(hit>2){this.fx.burst('dust',[p[0],p[1]+.02,p[2]],Math.round(3+hit),.4+hit*.05);this.sound.event('land',clamp(hit/10,.2,1),0,this.bird)}if(pain>=1){this.sound.event('crash',clamp(hit/20),0,this.bird);this.v=[f0*.4,0,f2*.4];this.hurt(pain,'從太高的地方摔下來')}return}
   const t=v[1]>0?mix(.75,.47,clamp(v[1]/3.4)):mix(.75,1.07,clamp(-v[1]/4));this.clock=damp(this.clock,t,14,h);this.n=unit(this.n.map((x,i)=>damp(x,UP[i],9,h)))}
+ /* ---- 抓在人身上 ---- 人怎麼甩、爪子還撐不撐得住由 town/people.js 算,這裡只管貓自己要往哪裡爬 */
+ letGo(){if(this.held){this.people.release(this.held);this.held=null}}
+ cling(g){this.mode='hold';this.held=g;this.holdT=0;this.n=g.n;this.p=g.p;this.wv=[0,0];this.v=[0,0,0];this.speed=0;this.push=this.dyno=this.tilt=this.prep=0;this.ride=this.path=this.act=null;this.cat.motion.phase=.3;this.cat.motion.force('Climb');this.fx.burst('dust',g.p,4,.5)}
+ // 離開:p 從「貼著衣服的點」換成「腳底」,身體中心不動
+ leave_(v,w){const n=this.n;this.held=null;this.p=[this.p[0]+n[0]*.16,this.p[1]+n[1]*.16-.17,this.p[2]+n[2]*.16];this.v=v;this.cool=.7;this.rise=0;this.about=w||[0,0,0];this.a=atan2(-n[0],-n[2]);this.fall('Leap',.6)}
+ offBody(v){const g=this.held,w=g.vel;v=[v[0]+w[0]*.5,v[1]+clamp(w[1]*.5,-1,1),v[2]+w[2]*.5];this.people.release(g,v);this.leave_(v);if(v[1]>2)this.rise=R.holdTime;this.sound.event('leap',1,0,this.bird)}
+ hold(h){
+  const g=this.held,I=this.in,k=g.ped.kid?.92:1.1;this.holdT+=h;
+  if(g.lost){const o=g.lost;this.leave_(o.v,g.fv.map(x=>clamp(x,-9,9)));this.p=[o.p[0],o.p[1]-.17,o.p[2]];this.note('被甩掉了');this.sound.event('whoosh',.6,0,this.bird);this.fx.burst('dust',o.p,5,.8);return}
+  const low=g.y<.1&&I.iz>=0;if(!I.ix)this.hand=0;else if(!this.hand)this.hand=dot(cross(g.n,g.t),I.L)>=0?1:-1; // 抓得太低會自己往上爬到腰
+  this.wv[0]=damp(this.wv[0],low?.95:I.iz>0?(I.run?R.upRun:R.up):I.iz<0?-R.down*(I.run?1.5:1):0,12,h);this.wv[1]=damp(this.wv[1],I.ix*this.hand*R.side*(I.run?1.5:1),10,h);
+  if(g.y>=.46&&this.wv[0]>0)this.wv[0]=0;g.y=min(.46,g.y+this.wv[0]*h/k);g.th=wrap(g.th-this.wv[1]*h/(.2*k));if(!I.ix){const d=wrap((cos(g.th)<0?PI:0)-g.th);if(abs(d)>.4)g.th+=sign(d)*.6*h} // 手臂會動來動去,掛在側面時會慢慢挪到前面或背後
+  this.tilt=damp(this.tilt,hypot(...this.wv)>.05?clamp(atan2(this.wv[1],max(.15,this.wv[0])),-.75,.75):0,8,h);
+  if(g.y<-.3){this.offBody(this.n.map(v=>v*.6));return}
+  this.people.place(g);this.p=g.p;this.n=g.n;this.a=atan2(-g.n[0],-g.n[2])}
  /* ---- 牆上 ---- */
  grab(h){const n=unit(h.n),air=this.mode==='air';this.mode='wall';this.n=n;this.p=[h.p[0],this.p[1]+(air?.14:.32),h.p[2]];this.wv=[clamp(this.v[1]*.5,-1.5,2),0];this.v=[0,0,0];this.speed=0;this.push=0;this.ride=null;this.dyno=0;this.tilt=0;this.stuck=0;this.act=null;this.cat.motion.phase=.3;this.cat.motion.force('Climb');this.sound.event('step',1,0,this.bird);const e=this.room(this.p,n,.22),q=this.cast(add(this.p,n,e),n.map(x=>-x),e+.23);if(q&&this.climbable(q)){this.p=q.p;this.n=unit(q.n)}this.p[1]=this.duck(add(this.p,this.n,.09),.3)[1]}
  offWall(){const n=this.n,I=this.in,t=this.tangent();if(I.iz>0){if(this.dyno)return;this.dyno=1;this.clock=.45;this.cat.motion.force('Leap');this.sound.event('leap',1,0,this.bird);return}
   const s=dot(cross(n,t),I.L)>=0?1:-1,side=cross(n,t),o=I.ix*s;this.v=[n[0]*2.5+side[0]*o*1.6,3.1,n[2]*2.5+side[2]*o*1.6];this.cool=.35;this.rise=R.holdTime;this.fall('Leap',.45);this.sound.event('leap',1,0,this.bird)}
- tangent(){const n=this.n;return unit([-n[0]*n[1],1-n[1]*n[1],-n[2]*n[1]])}
+ tangent(){if(this.mode==='hold')return this.held.t;const n=this.n;return unit([-n[0]*n[1],1-n[1]*n[1],-n[2]*n[1]])}
 }
 // 牆上的每一小步
 Player.prototype.climb=function(h){
@@ -170,14 +186,17 @@ Player.prototype.around=function(q){const n=unit([this.n[0],0,this.n[2]]),y=q.p[
 Player.prototype.toGround=function(q){const n=unit([this.n[0],0,this.n[2]]),x=this.p[0]+n[0]*.27,z=this.p[2]+n[2]*.27,g=this.floor(x,z,this.p[1]+.12);this.script([this.p,[x,mix(this.p[1],g.y,.35),z],[x,g.y,z]],.34,UP,n.map(v=>-v),'ground');this.cool=.4};
 /* ---- 把物理結果交給動作系統 ---- */
 Player.prototype.pose=function(dt){
- const c=this.cat,M=c.motion,k=c.scale,wall=this.mode==='wall',L=this.limp;let q;
+ const c=this.cat,M=c.motion,k=c.scale,held=this.mode==='hold'?this.held:null,wall=this.mode==='wall'||!!held,L=this.limp;let q;if(this.mode!=='air')this.about=null;
  if(L){const p=L.c,e=this.bird;L.show(this.dead);this.show=[...this.p];this.q=[0,0,0,1];this.a=L.heading(this.a);c.x=p[0];c.y=this.p[1];c.z=p[2];c.a=this.a;c.speed=c.v=c.w=0;PET.frame(c.group,p,this.q,k);e.x=p[0];e.y=this.p[1];e.z=p[2];e.v=[...L.vel];e.speed=L.speed;return}
- if(this.mode==='move')q=this.q;else if(wall){const t=this.tangent(),S=cross(this.n,t),f=add(t.map(x=>x*cos(this.tilt||0)),S,sin(this.tilt||0));q=Q.slerp(this.q,Q.basis(this.n,f),1-exp(-15*dt))}else{const up=this.mode==='ground'?this.n:UP,f=this.facing;let Z=f;if(this.mode==='air')Z=unit([f[0],clamp(this.v[1]*.09,-.38,.38),f[2]]);q=Q.slerp(this.q,Q.basis(this.mode==='air'?cross(Z,cross(UP,Z)):up,Z),1-exp(-(this.mode==='air'?9:16)*dt))}
- this.q=q;this.show=this.show.map((v,i)=>damp(v,this.p[i],wall?20:i===1&&this.mode==='ground'?22:60,dt));if(hypot(this.show[0]-this.p[0],this.show[1]-this.p[1],this.show[2]-this.p[2])>.8)this.show=[...this.p];const s=this.show;
+ if(held){ // 用這一格人的姿勢擺,再加上被甩歪的角度(以前腳為支點)
+  const g=this.people.place(held),C=this.people,f=add(g.t.map(x=>x*cos(this.tilt)),cross(g.n,g.t),sin(this.tilt)),r=C.spin(g.f),v=add(g.p,g.t,.1),o=add(v,C.rot(r,add(g.p,v,-1))),u=1-exp(-mix(14,500,smooth(0,.3,this.holdT))*dt);this.p=g.p;this.n=g.n;q=this.q=Q.slerp(this.q,Q.mul(r,Q.basis(g.n,f)),u);this.show=this.show.map((x,i)=>mix(x,o[i],u))}
+ else if(this.about){const w=this.about,l=smooth(.06,.42,this.airT);for(let i=0;i<3;i++)w[i]*=exp(-4*dt);q=Q.slerp(Q.mul(this.people.spin(w.map(x=>x*dt)),this.q),Q.axis(0,1,0,this.a),1-exp(-mix(1.5,14,l)*dt))} // 被甩出去:先翻轉,再像真的貓一樣在空中轉正
+ else if(this.mode==='move')q=this.q;else if(wall){const t=this.tangent(),S=cross(this.n,t),f=add(t.map(x=>x*cos(this.tilt||0)),S,sin(this.tilt||0));q=Q.slerp(this.q,Q.basis(this.n,f),1-exp(-15*dt))}else{const up=this.mode==='ground'?this.n:UP,f=this.facing;let Z=f;if(this.mode==='air')Z=unit([f[0],clamp(this.v[1]*.09,-.38,.38),f[2]]);q=Q.slerp(this.q,Q.basis(this.mode==='air'?cross(Z,cross(UP,Z)):up,Z),1-exp(-(this.mode==='air'?9:16)*dt))}
+ this.q=q;if(this.about){const c=[this.p[0],this.p[1]+.17,this.p[2]],b=add(c,Q.rot(q,UP),-.17);this.show=this.show.map((v,i)=>damp(v,b[i],40,dt))}else if(!held)this.show=this.show.map((v,i)=>damp(v,this.p[i],wall?20:i===1&&this.mode==='ground'?22:60,dt));if(hypot(this.show[0]-this.p[0],this.show[1]-this.p[1],this.show[2]-this.p[2])>.8)this.show=[...this.p];const s=this.show;
  let sp,turn=this.w,side=0,back=false;if(wall||this.mode==='move'&&M.state==='Climb'){turn=0;if(wall){const T=this.tilt||0,a=this.wv[0]*cos(T)+this.wv[1]*sin(T),b=this.wv[1]*cos(T)-this.wv[0]*sin(T);sp=hypot(a,b);back=a<-.01;side=sp>.02?b/k:0}else sp=.55}else sp=this.speed; // 身體斜著時,把速度換成「往前」和「往旁邊」
  const flying=this.mode==='air'||wall&&this.dyno>0||this.mode==='move'&&M.state!=='Climb',P=[s[0],s[1],s[2]],up=Q.rot(q,UP),neg=up.map(x=>-x),mid=Q.rot(q,[1,0,0]);
  // 腳掌往身體下方找真正的表面;細的東西(電線桿、樹幹)找不到就往中間靠
- const foot=(w)=>{if(this.mode==='ground')return this.floor(w[0],w[2],s[1]+.2).y-s[1];const d=[w[0]-s[0],w[1]-s[1],w[2]-s[2]],off=dot(d,mid),to=h=>[h.p[0]-w[0],h.p[1]-w[1],h.p[2]-w[2]];let h=this.cast(add(w,up,.14),neg,.24);if(h)return to(h);
+ const foot=(w)=>{if(held)return this.people.foot(held,w);if(this.mode==='ground')return this.floor(w[0],w[2],s[1]+.2).y-s[1];const d=[w[0]-s[0],w[1]-s[1],w[2]-s[2]],off=dot(d,mid),to=h=>[h.p[0]-w[0],h.p[1]-w[1],h.p[2]-w[2]];let h=this.cast(add(w,up,.14),neg,.24);if(h)return to(h);
   if(M.state==='Climb'){h=this.cast(add(w,neg,.07),mid.map(x=>-x*sign(off||1)),abs(off));if(h&&h.t>.004)return to(h); // 柱子、樹幹、牆角:從側面抱住
    const f=Q.rot(q,[0,0,1]);if(dot(d,f)>0){h=this.cast(add(w,neg,.08),f.map(x=>-x),.34);if(h&&h.t>.004)return to(h)}} // 前腳已經超過牆頂:搭在上面
   for(const u of[.55,.2]){h=this.cast(add(add(w,mid,off*(u-1)),up,.14),neg,.36);if(h)return to(h)}return null};
@@ -189,24 +208,24 @@ Player.prototype.pose=function(dt){
  e.x=s[0];e.y=s[1];e.z=s[2];e.v=this.mode==='ground'?this.facing.map(x=>x*this.speed):this.mode==='wall'?[0,this.wv[0],0]:[...this.v];e.speed=hypot(...e.v)};
 /* ---- 鏡頭 ---- */
 Player.prototype.camera=function(dt,cam,zoom,view){
- const K=this.K,e=this.bird,s=this.show,c=this.cat,wall=this.mode==='wall';
+ const K=this.K,e=this.bird,s=this.show,c=this.cat,held=this.mode==='hold'?this.held:null,wall=this.mode==='wall';
  // 剛抓上牆時,視線慢慢轉向牆面,W 才會一直是往上
  if(wall&&this.in&&(this.in.iz>0||this.in.ix)){const y=atan2(this.n[0],-this.n[2]),d=wrap(y-e.aimYaw);if(abs(d)>.75)e.aimYaw+=d*(1-exp(-2.4*dt))}
  K.yaw+=wrap(e.aimYaw-K.yaw)*(1-exp(-22*dt));K.pit=damp(K.pit,e.aimPitch,22,dt);const d=[-sin(K.yaw)*cos(K.pit),sin(K.pit),cos(K.yaw)*cos(K.pit)],T=this.town;K.kick=damp(K.kick,0,6,dt);
- if(this.fp&&!this.limp){const b=c.motion.body,h=c.motion.b.head,o=Q.rot(this.q,add(b.pos(h),Q.rot(b.rot(h),[0,.04,.04]))),eye=add(add(s,o,c.scale),d,.215*c.scale);for(let i=0;i<3;i++){const q=T.contact(...eye,.045,false);if(!q)break;for(let j=0;j<3;j++)eye[j]+=q[j]*q[3]}K.eye=K.eye&&hypot(eye[0]-K.eye[0],eye[1]-K.eye[1],eye[2]-K.eye[2])<.6?eye.map((v,i)=>damp(K.eye[i],v,38,dt)):eye;cam.position.set(...K.eye);cam.up.set(0,1,0);cam.lookAt(K.eye[0]+d[0],K.eye[1]+d[1],K.eye[2]+d[2]);K.fov=damp(K.fov,74+8*smooth(1.5,3.4,this.speed),5,dt);this.lens(cam,K.fov,.02)}
- else{K.eye=null;const f=wall?add(add(s,this.n,.2),UP,.08):add(s,UP,.25);K.f=K.f&&hypot(f[0]-K.f[0],f[1]-K.f[1],f[2]-K.f[2])<3?f.map((v,i)=>damp(K.f[i],v,i===1?9+max(0,abs(this.v[1])-3)*3:17,dt)):f;
-  K.dist=damp(K.dist,(this.mode==='air'?2.2:wall?2.05:1.75+.17*min(this.speed,3.9)+.075*max(0,this.speed-3.9))*1,3,dt);const rt=[-cos(K.yaw),0,-sin(K.yaw)],up=cross(rt,d),D=K.dist*zoom,off=add(d.map(x=>-x*D),up,D*.13),L=hypot(...off),u=off.map(x=>x/L),h=T.ray(K.f,u,L+.14,false),seen=h?max(.22,h.t-.12):L;K.open=seen<K.open?damp(K.open,seen,26,dt):damp(K.open,seen,3.5,dt);if(!h&&K.open>L*.97)K.open=L;
+ if(this.fp&&!this.limp){const b=c.motion.body,h=c.motion.b.head,o=Q.rot(this.q,add(b.pos(h),Q.rot(b.rot(h),[0,.04,.04]))),eye=held?add(add(add(s,o,c.scale),this.n,.17),held.t,.1):add(add(s,o,c.scale),d,.215*c.scale); /* 抓在人身上時眼睛往外、往上移一點,才不會整個畫面都是衣服 */for(let i=0;i<3;i++){const q=T.contact(...eye,.045,false);if(!q)break;for(let j=0;j<3;j++)eye[j]+=q[j]*q[3]}K.eye=K.eye&&hypot(eye[0]-K.eye[0],eye[1]-K.eye[1],eye[2]-K.eye[2])<.8?eye.map((v,i)=>damp(K.eye[i],v,held?16:38,dt)):eye;cam.position.set(...K.eye);cam.up.set(0,1,0);cam.lookAt(K.eye[0]+d[0],K.eye[1]+d[1],K.eye[2]+d[2]);K.fov=damp(K.fov,74+8*smooth(1.5,3.4,this.speed),5,dt);this.lens(cam,K.fov,.02)}
+ else{K.eye=null;const f=held?[held.ped.x+this.n[0]*.12,s[1]+.12,held.ped.z+this.n[2]*.12]:wall?add(add(s,this.n,.2),UP,.08):add(s,UP,.25);K.f=K.f&&hypot(f[0]-K.f[0],f[1]-K.f[1],f[2]-K.f[2])<3?f.map((v,i)=>damp(K.f[i],v,held?6:i===1?9+max(0,abs(this.v[1])-3)*3:17,dt)):f;
+  K.dist=damp(K.dist,(held?2.7:this.mode==='air'?2.2:wall?2.05:1.75+.17*min(this.speed,3.9)+.075*max(0,this.speed-3.9))*1,3,dt);const rt=[-cos(K.yaw),0,-sin(K.yaw)],up=cross(rt,d),D=K.dist*zoom,off=add(d.map(x=>-x*D),up,D*.13),L=hypot(...off),u=off.map(x=>x/L),h=T.ray(K.f,u,L+.14,false),seen=h?max(.22,h.t-.12):L;K.open=seen<K.open?damp(K.open,seen,26,dt):damp(K.open,seen,3.5,dt);if(!h&&K.open>L*.97)K.open=L;
   const eye=add(K.f,u,min(L,K.open));eye[1]-=K.kick*.09;for(let i=0;i<3;i++){const q=T.contact(...eye,.1,false);if(!q)break;for(let j=0;j<3;j++)eye[j]+=q[j]*q[3]}const g=T.floor(eye[0],eye[2],eye[1]+.05);eye[1]=max(eye[1],g.y+.09);
   cam.position.set(...eye);cam.up.set(0,1,0);cam.lookAt(eye[0]+d[0],eye[1]+d[1],eye[2]+d[2]);K.fov=damp(K.fov,60+9*smooth(1.6,R.run,this.speed)+(this.mode==='air'?4:0),4.5,dt);this.lens(cam,K.fov,.05)}
  cam.updateMatrixWorld();view.x=s[0]+d[0]*22;view.z=s[2]+d[2]*22;view.dist=34;return 60};
 Player.prototype.lens=function(cam,fov,near){if(abs(cam.fov-fov)>.02||abs(cam.near-near)>.002){cam.fov=fov;cam.near=near;cam.updateProjectionMatrix()}};
 Player.prototype.tip=function(){
- const m=this.mode,I=this.in||{};if(m==='limp')return'';if(m==='wall')return'W 上　S 下　A D 橫移　Shift 爬快　Space 蹬開（按著 W 是往上竄）　C 放手';if(m==='air')return this.v[1]<-3?'靠牆時按住往牆的方向可以抓住':'';if(m!=='ground')return'';
- if(this.t%.5<.02||this.near===undefined){const f=this.facing;this.near=!!this.wall(this.p,f,.7)}if(this.near&&this.speed<.4)return'往牆上走就會爬上去';if(this.sit)return'X 站起來';return this.t<14?'WASD 移動　Shift 跑　Space 跳　C 潛行　X 坐下　E 伸爪　右鍵 飛撲':''};
+ const m=this.mode,I=this.in||{};if(m==='limp')return'';if(m==='hold')return'W 上　S 下　A D 繞到旁邊　Space 跳開　C 放手';if(m==='wall')return'W 上　S 下　A D 橫移　Shift 爬快　Space 蹬開（按著 W 是往上竄）　C 放手';if(m==='air')return this.v[1]<-3?'靠牆時按住往牆的方向可以抓住':'';if(m!=='ground')return'';
+ if(this.t%.5<.02||this.near===undefined){const f=this.facing;this.near=!!this.wall(this.p,f,.7);this.body=!!this.people?.near(this.p[0]+f[0]*.8,this.p[2]+f[2]*.8,.8)}if(this.body&&!this.sit)return'往人身上跳（W＋Space）可以抓住他';if(this.near&&this.speed<.4)return'往牆上走就會爬上去';if(this.sit)return'X 站起來';return this.t<14?'WASD 移動　Shift 跑　Space 跳　C 潛行　X 坐下　E 伸爪　右鍵 飛撲':''};
 Player.prototype.height=function(){const g=this.town.floor(this.p[0]+this.n[0]*.25,this.p[2]+this.n[2]*.25,this.p[1]+.1);return max(0,this.p[1]-g.y)};
 /* 連線:把貓的狀態壓成一小包;朋友那邊用同一套 Motion 重新播出來 */
 const NAMES=()=>Object.keys(PET.breeds.tabby.states),N=27,LONG=N+PET.LIMP*3;
-Player.prototype.pack=function(time,idle){const c=this.cat,M=c.motion,d=M.last||{},s=this.show;return[time,100+NAMES().indexOf(M.state),this.clock,...s,...this.bird.v,this.a,d.speed||0,d.turn||0,d.side||0,(d.back?1:0)|(d.flying?2:0)|(this.mode==='wall'?4:0),M.phase,...this.q,c.scale,(this.dead?1:0)|(idle?2:0),...(d.look?add(d.look,s,-1):[0,0,0]),d.accel||0,this.mode==='ground'?1:0,this.hp/R.hp,...(this.limp?this.limp.pack():[])]};
+Player.prototype.pack=function(time,idle){const c=this.cat,M=c.motion,d=M.last||{},s=this.show;return[time,100+NAMES().indexOf(M.state),this.clock,...s,...this.bird.v,this.a,d.speed||0,d.turn||0,d.side||0,(d.back?1:0)|(d.flying?2:0)|(this.mode==='wall'||this.mode==='hold'?4:0),M.phase,...this.q,c.scale,(this.dead?1:0)|(idle?2:0),...(d.look?add(d.look,s,-1):[0,0,0]),d.accel||0,this.mode==='ground'?1:0,this.hp/R.hp,...(this.limp?this.limp.pack():[])]};
 PET.isCat=f=>(f.length===N||f.length===LONG)&&f[1]>=100&&f[1]<100+NAMES().length&&Number.isInteger(f[1])&&f[19]>.2&&f[19]<1.5&&abs(hypot(f[15],f[16],f[17],f[18])-1)<.05;
 // 朋友的貓
 PET.Puppet=class{

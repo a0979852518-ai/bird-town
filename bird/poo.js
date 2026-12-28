@@ -2,7 +2,7 @@
    一坨 = 一筆 [x,y,z, 法線x,y,z, 半徑, 轉角, 拉長, 樣式, 黏在誰身上]。黏在車或人身上的,座標是相對那台車、那個人。
    畫面只畫鏡頭附近看得到的,用 InstancedMesh 一次畫完,累積幾千坨也不影響 FPS。 */
 window.BirdPoo=function(E){'use strict';
- const {scene,S,town,fx,sound,save,note,ear}=E;
+ const {scene,S,town,people,fx,sound,save,note,ear}=E;
  const {sin,cos,hypot,abs,min,max,PI,atan2,floor,sqrt}=Math,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,KEY='town-poo',MAX=20000,CELL=16,NEAR=420,RIDE=80,FALL=32,H=1/120;
  const list=[],cells=new Map,riders=[],drops=[],seen=new Set;let dirty=0,stale=true,at=[1e9,0,0],wait=0,mine=0,look=0;
  /* ---- 形狀:一灘白色,中間一點深色,旁邊幾滴 ---- */
@@ -14,7 +14,7 @@ window.BirdPoo=function(E){'use strict';
  const shapes=[splat(11),splat(523),splat(9001)],still=shapes.map(g=>make(g,NEAR)),ride=make(shapes[0],RIDE);
  const blob=(()=>{const g=new THREE.SphereGeometry(1,7,5);g.scale(.62,.62,1.5);const p=g.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)c.set(p.getZ(i)>.75?dark:white,i*3);g.setAttribute('color',new THREE.BufferAttribute(c,3));return g})(),fall=make(blob,FALL,new THREE.MeshLambertMaterial({vertexColors:true}));fall.castShadow=true;
  /* ---- 擺放 ---- */
- const m4=new THREE.Matrix4(),X=new THREE.Vector3,Y=new THREE.Vector3,Z=new THREE.Vector3;
+ const m4=new THREE.Matrix4(),turn=new THREE.Matrix4(),tq=new THREE.Quaternion(),X=new THREE.Vector3,Y=new THREE.Vector3,Z=new THREE.Vector3;
  // 平面上的基準方向。牆面朝下,地面朝 +z
  const base=n=>{const d=abs(n[1])>.9?[0,0,1]:[0,-1,0],k=d[0]*n[0]+d[1]*n[1]+d[2]*n[2],v=d.map((q,i)=>q-n[i]*k),l=hypot(...v);return v.map(q=>q/l)};
  const pose=(p,n,rot,r,long,turn=0)=>{Y.set(...n);Z.set(...base(n));if(rot)Z.applyAxisAngle(Y,rot);X.crossVectors(Y,Z);const w=r/sqrt(long);m4.makeBasis(X.multiplyScalar(w),Y.multiplyScalar(r),Z.multiplyScalar(r*long));if(turn){const c=cos(turn),s=sin(turn),e=m4.elements;for(const i of[0,4,8]){const x=e[i],z=e[i+2];e[i]=c*x+s*z;e[i+2]=-s*x+c*z}}m4.setPosition(p[0],p[1],p[2]);return m4};
@@ -33,7 +33,6 @@ window.BirdPoo=function(E){'use strict';
  function drop(p,v,r){if(drops.length>=FALL)drops.shift();const j=()=>(Math.random()-.5)*.24;drops.push({p:[...p],v:[v[0]+j(),v[1]+j(),v[2]+j()],r:r*(.85+Math.random()*.35),t:0,left:0});const e=ear();if(sound.ctx&&sound.on&&!sound.quiet){sound.puff(r>.08?300:900,.09,.16,1.2,.5);sound.tone(r>.08?150:420,.07,.07,'sine',.6)}}
  // 附近會動的東西:車(黏上去跟著走)、停著的車、樹幹、人
  function around(x,y,z){const T=Object.create(town),L=T.live=[],near=(o,R)=>abs(o.x-x)<R&&abs(o.z-z)<R;for(const c of S.cars)if(near(c,9))for(const b of town.boxes(c.t))L.push({b,o:c,y:0,car:c});for(const q of town.still)if(near(q.o,9))L.push(q);for(const t of town.trunks)if(near(t,4))L.push({o:t,r:t.r,y0:t.y0,y1:t.y1});return T}
- const tall=p=>(p.on?0:.18)+1.77*(p.kid?.92:1.1);
  function land(d,q,T){
   const n=q.n,flat=abs(n[1])>.6,vh=hypot(d.v[0],d.v[2]),car=q.who?.car&&!q.who.car.cat?q.who.car:null;let[x,y,z]=q.p;
   if(!car&&!q.who&&flat){const f=T.floor(x,z,y+.06);if(f.water){fx.burst('water',[x,y,z],r0(d)>.08?9:4,r0(d)>.08?1.6:.8);plop(d,q.p,.5);return}y=town.skin(x,z,y)}
@@ -48,9 +47,9 @@ window.BirdPoo=function(E){'use strict';
  const r0=d=>d.r;
  function plop(d,p,k=1){const e=ear(),l=hypot(p[0]-e[0],p[1]-e[1],p[2]-e[2]);if(l<30&&sound.ctx&&sound.on&&!sound.quiet){const g=k*(1-l/30)**2;sound.puff(d.r>.08?420:1300,.08,.2*g+.0003,.9,.35)}}
  function keep(v){v=open(pack(v));room();if(!add(v))return;v.mine=true;mine++;dirty++;out.sent?.(v);if(dirty>=20)store()}
- function hit(d,o,q){ // 有沒有掉在路人頭上
-  for(const p of S.peds){if(p.st==='in'||abs(p.x-d.p[0])>1.5||abs(p.z-d.p[2])>1.5)continue;const top=tall(p),k=p.kid?.92:1.1;if(d.p[1]>top||o[1]<.4)continue;const u=o[1]>top?(o[1]-top)/(o[1]-d.p[1]):0,x=o[0]+(d.p[0]-o[0])*u-p.x,z=o[2]+(d.p[2]-o[2])*u-p.z;if(hypot(x,z)>.2*k)continue;if(q&&q.p[1]>top)continue;
-   const c=cos(p.a),s=sin(p.a),m=.07*k;note('正中路人頭頂');plop(d,d.p);keep([clamp(c*x-s*z,-m,m),1.772*k,clamp(s*x+c*z,-m,m),0,1,0,min(d.r,.1),Math.random()*6.28,1,0,-1-S.peds.indexOf(p)]);return true}return false}
+ function hit(d,o,q){ // 有沒有掉在路人身上。頭頂、臉、肩膀、背都算,那個人會有反應
+  const h=people?.strike(o,d.p,q?hypot(q.p[0]-o[0],q.p[1]-o[1],q.p[2]-o[2]):9);if(!h)return false;
+  note(h.head?'正中路人的頭':'砸到路人身上了');plop(d,h.w);fx.burst('dust',h.w,3,.3);keep([...h.v,...h.n,min(d.r,h.n[1]>.5?.1:.085),h.n[1]>.5?Math.random()*6.28:0,h.n[1]>.5?1:1.4,Math.random()*3|0,-1-S.peds.indexOf(h.p)]);people.hit(h.p,h.head,h.at);return true}
  function update(dt){
   for(let i=drops.length;i--;){const d=drops[i],vt=d.r>.08?24:15;d.t+=dt;d.left=min(d.left+dt,.1);const T=around(...d.p);let done=d.t>25;
    while(d.left>=H&&!done){d.left-=H;const V=hypot(...d.v),k=9.8/(vt*vt)*V;d.v[1]-=9.8*H;for(let j=0;j<3;j++)d.v[j]*=Math.exp(-k*H);const o=[...d.p],l=hypot(...d.v)*H||1e-6,q=T.ray(o,d.v.map(v=>v*H/l),l+.004,false);for(let j=0;j<3;j++)d.p[j]+=d.v[j]*H;if(hit(d,o,q))done=true;else if(q){land(d,q,T);done=true}}
@@ -63,7 +62,7 @@ window.BirdPoo=function(E){'use strict';
   if((look-=dt)<=0&&(stale||hypot(x-at[0],y-at[1],z-at[2])>3)){look=.15;stale=false;at=[x,y,z];const L=[],R=150,a=floor((x-R)/CELL),b=floor((x+R)/CELL),c=floor((z-R)/CELL),g=floor((z+R)/CELL);
    for(let i=a;i<=b;i++)for(let j=c;j<=g;j++){const C=cells.get(i+','+j);if(C)for(const v of C){const l=hypot(v[0]-x,v[1]-y,v[2]-z);if(l<far(v)+4)L.push([l/v[6],v])}}
    if(L.length>NEAR*2)L.sort((p,q)=>p[0]-q[0]);const n=[0,0,0];for(const[,v]of L){const k=v[9];if(n[k]>=NEAR)continue;still[k].setMatrixAt(n[k]++,pose(v,v.slice(3,6),v[7],v[6],v[8]))}still.forEach((o,i)=>show(o,n[i]))}
-  let n=0;for(const v of riders){if(n>=RIDE)break;const o=host(v[10]);if(v[10]<0&&o.st==='in')continue;const dx=o.x-x,dz=o.z-z;if(dx*dx+dz*dz>(far(v)+6)**2)continue;const c=cos(o.a),s=sin(o.a),up=v[10]<0?(o.on?0:.18)+(o.mv?abs(cos(o.ph))*.04:0):0;ride.setMatrixAt(n++,pose([o.x+c*v[0]+s*v[2],v[1]+up,o.z-s*v[0]+c*v[2]],v.slice(3,6),v[7],v[6],v[8],o.a))}if(n||ride.count)show(ride,n);
+  let n=0;for(const v of riders){if(n>=RIDE)break;const o=host(v[10]);if(v[10]<0&&o.st==='in')continue;const dx=o.x-x,dz=o.z-z;if(dx*dx+dz*dz>(far(v)+6)**2)continue;if(v[10]<0){const h=people?.stick(o,v);if(!h)continue;pose([0,0,0],v.slice(3,6),v[7],v[6],v[8]).premultiply(turn.makeRotationFromQuaternion(tq.set(...h.q))).setPosition(...h.o);ride.setMatrixAt(n++,m4);continue}const c=cos(o.a),s=sin(o.a);ride.setMatrixAt(n++,pose([o.x+c*v[0]+s*v[2],v[1],o.z-s*v[0]+c*v[2]],v.slice(3,6),v[7],v[6],v[8],o.a))}if(n||ride.count)show(ride,n);
   n=0;for(const d of drops){const l=hypot(...d.v)||1;Z.set(...d.v).multiplyScalar(1/l);X.set(0,1,0).cross(Z);if(X.lengthSq()<1e-4)X.set(1,0,0);X.normalize();Y.crossVectors(Z,X);const r=d.r*.34,k=1+min(1.4,l*.06);m4.makeBasis(X.clone().multiplyScalar(r),Y.clone().multiplyScalar(r),Z.clone().multiplyScalar(r*k));m4.setPosition(...d.p);fall.setMatrixAt(n++,m4)}if(n||fall.count)show(fall,n)}
  /* ---- 連線:只送黏在固定東西上的(車和行人每個人那邊各走各的) ---- */
  const own=()=>list.filter(v=>v.mine&&!v[10]).slice(-4000);

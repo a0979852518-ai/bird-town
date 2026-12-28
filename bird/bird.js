@@ -826,11 +826,11 @@ window.BirdGame=function(E){
  $('go').addEventListener('click',e=>{if(e.target.closest('#goM,#goS,#goN,#goR0,#goP'))return;start()});
  function stand(x,z,f,yaw){const k=bird.index,h=bird.hp;bird.reset();bird.hp=h;bird.index=k;bird.tune();bird.held=null;bird.x=x;bird.z=z;bird.y=bird.floorY=f.y;bird.floorN=f.n;bird.state='Idle';bird.alt=0;bird.yaw=bird.aimYaw=yaw;bird.aimPitch=0;town.wait=0;fx.bits.length=0;snap()}
  /* ---- 換角色:麻雀和貓 ---- */
- let role='bird';const note2=t=>bird.say(t,1.8),player=window.PET?.Player?new window.PET.Player({bird,town,fx,sound,note:note2}):null,eagle=window.RAPTOR?.Player?new window.RAPTOR.Player({bird,town,fx,sound,S,scene,note:note2}):null,ORDER=['bird','cat','eagle'],WHO={bird:'麻雀',cat:'橘貓',eagle:'老鷹'};
+ let role='bird';const note2=t=>bird.say(t,1.8),player=window.PET?.Player?new window.PET.Player({bird,town,people:E.people,fx,sound,note:note2}):null,eagle=window.RAPTOR?.Player?new window.RAPTOR.Player({bird,town,fx,sound,S,scene,note:note2}):null,ORDER=['bird','cat','eagle'],WHO={bird:'麻雀',cat:'橘貓',eagle:'老鷹'};
  // 現在的角色飛得多快(風絲、邊緣模糊用)
  const soar=()=>role==='eagle'?(eagle.flying?hypot(...eagle.v):0):bird.air?bird.speed:0,soarV=()=>role==='eagle'?eagle.v:bird.v;
  /* ---- 大便:滑鼠中鍵。麻雀和老鷹都可以 ---- */
- const poo=window.BirdPoo?window.BirdPoo({scene,S,town,fx,sound,save,note:t=>bird.say(t,1.4),ear:()=>[bird.x,bird.y,bird.z]}):null;let pooAt=-9;
+ const poo=window.BirdPoo?window.BirdPoo({scene,S,people:E.people,town,fx,sound,save,note:t=>bird.say(t,1.4),ear:()=>[bird.x,bird.y,bird.z]}):null;let pooAt=-9;
  function relieve(){const t=performance.now()/1000,big=role==='eagle';if(!poo||role==='cat'||gone()||t-pooAt<(big?.4:.18))return;let p,v,q;
   if(big){if(eagle.limp)return;q=eagle.showQ||[0,sin(eagle.a/2),0,cos(eagle.a/2)];const b=Q.turn(q,[0,-.12,-1]);p=V.add(eagle.mid||eagle.p,V.scale(b,.3));v=V.add(eagle.flying?eagle.v:V.scale(eagle.facing,eagle.speed),V.scale(b,1.9));eagle.tailUp=.55}
   else{if(bird.limp)return;const s=bird.a.scale,b=Q.turn(bird.attitude,[0,-.35,-1]);p=V.add(bird.middle,V.scale(b,.055*s));v=V.add(bird.flying?bird.v:[0,0,0],V.scale(b,.5));bird.squatV+=1.6;bird.tailUp=.35}
