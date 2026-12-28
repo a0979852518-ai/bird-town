@@ -16,7 +16,7 @@ window.PET.breeds.tabby={
  states:{
   Move:{kind:'gait',group:'stand',idle:'Idle',start:.15,gaits:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:.62,from:0},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:1.3,from:.88},{clip:'Run',stride:1.03,phase:.91,duty:.47,from:1.78}],
    // 玩家操作(d.wide):W 是散步、Shift 經過小跑變成奔跑。long 步子最多放大幾倍、hop 踩地時間最多縮短幾倍
-   wide:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:1.2,from:0,long:1.2,hop:1.15},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:2.7,from:1.7,long:1.12,hop:1.25},{clip:'Run',stride:1.03,phase:.91,duty:.47,from:3.6,long:1.1,hop:1.55}]},
+   wide:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:1.2,from:0,long:1.2,hop:1.15},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:2.7,from:1.7,long:1.12,hop:1.25},{clip:'Run',stride:1.03,phase:.91,duty:.47,from:3.6,long:1.1,hop:1.75}]},
   Sneak:{kind:'gait',group:'low',idle:'CrouchIdle',start:.12,gaits:[{clip:'Stalk',stride:.46,phase:0,duty:.79,from:0}]},
   // fresh:每次都從第一格播起(這些動作頭尾都是站姿)
   LookAround:{kind:'loop',group:'stand',clip:'LookAround',fresh:true,look:.15},

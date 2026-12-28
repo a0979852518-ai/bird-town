@@ -1,6 +1,6 @@
 // 和朋友一起飛:瀏覽器之間直接連線(WebRTC,用 Trystero 配對)。每個人算自己的鳥,把姿勢和說話聲送給大家;沒開房間時這個檔案不做任何事。
 window.BirdNet=function(X){'use strict';
- const {D,S,bird,town,fx,sound,cam,group,figure,place,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
+ const {D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
  const APP='bird-town.a0979852518-ai.github.io',SITE='https://a0979852518-ai.github.io/bird-town/',MAX=4,DELAY=.11,HEAD=34,
   STATES=['Idle','Hop','Peck','LaunchReady','Liftoff','Glide','Fly','Dive','Air_Brake','Landing','Tumble','GetUp'],JOINTS=Object.keys(RAG),ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   able=/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname),mates=new Map,v3=new THREE.Vector3,now=()=>performance.now()/1000;
@@ -20,7 +20,7 @@ window.BirdNet=function(X){'use strict';
  function join(id){
   if(mates.has(id)||mates.size>=MAX-1)return;
   const rig=new Rig(fromBase64(D.glb),D.skeleton),p=Object.create(Bird.prototype),fig=figure(rig),tag=document.createElement('div'),row=document.createElement('p');
-  Object.assign(p,{profiles:D.profiles,index:0,events:[],state:'Idle',time:0,x:0,y:-50,z:0,yaw:0,pitch:0,bank:0,roll:0,v:[0,0,0],phase:[-1,-1],tuck:[0,0],brake:0,gear:0,load:1,speed:0,squat:0,shake:0,squash:0,squashN:[0,1,0],flinch:[0,0],floorY:0,floorN:[0,1,0],held:null,rag:null,dead:false,q:[0,0,0,1],launch:{ready:0,beat:-1,stride:0,speed:0,mask:3},spin:[0,0,0],hp:100,heave:0});p.tune();
+  Object.assign(p,{profiles:D.profiles,index:0,events:[],state:'Idle',time:0,x:0,y:-50,z:0,yaw:0,pitch:0,bank:0,roll:0,v:[0,0,0],phase:[-1,-1],tuck:[0,0],brake:0,gear:0,load:1,speed:0,squat:0,shake:0,squash:0,squashN:[0,1,0],flinch:[0,0],floorY:0,floorN:[0,1,0],held:null,rag:null,dead:false,q:[0,0,0,1],launch:{ready:0,beat:-1,stride:0,speed:0,mask:3},spin:[0,0,0],life:1,heave:0});p.tune();
   tag.className='tag';tag.innerHTML='<b></b><span></span>';$('tags').append(tag);row.innerHTML='<b></b><i><u></u></i><span></span>';$('mates').insertBefore(row,$('mine'));fig.body.visible=fig.blob.visible=false;group.add(fig.body,fig.blob);
   mates.set(id,{id,name:'朋友',p,rig,fig,tag,row,snaps:[],off:null,met:-9,prev:null,seen:false,last:0,mic:false});hello(id);if(mouth.stream)share(mouth.stream,id);beam();say();sound.event('leap',1,0,bird)}
  function leave(id){const m=mates.get(id);if(!m)return;mates.delete(id);voice?.detach(id);m.tag.remove();m.row.remove();group.remove(m.fig.body,m.fig.blob);if(m.cat){group.remove(m.cat.group);town.guests?.delete(m.cat.body)}m.fig.body.material.dispose();m.fig.body.customDepthMaterial.dispose();m.fig.blob.material.dispose();bird.say(m.name+'離開了',1.6);say()}
@@ -33,7 +33,7 @@ window.BirdNet=function(X){'use strict';
   const a=L[0],b=L[1]||a,far=Math.hypot(a[3]-b[3],a[4]-b[4],a[5]-b[5])>18,u=b===a||far?0:clamp((t-a[0])/(b[0]-a[0]||1)),late=clamp(t-Math.max(a[0],b===a?a[0]:b[0]),0,.25),n=i=>mix(a[i],b[i],u),c=u>=1?b:a,was=p.state;
   p.index=c[19];p.a.scale!==D.profiles[p.index].model.scale&&p.tune();p.state=STATES[c[1]];p.time=a[1]===b[1]&&b[2]>=a[2]?n(2):c[2]+Math.max(0,t-c[0]);
   const go=c[20]&2?0:late;p.x=n(3)+n(6)*go;p.y=n(4)+n(7)*go;p.z=n(5)+n(8)*go;p.v=[n(6),n(7),n(8)];p.speed=Math.hypot(...p.v);
-  p.yaw=a[9]+wrap(b[9]-a[9])*u;p.pitch=n(10);p.bank=n(11);p.roll=n(12);const q=a[13],w=b[13],f=q<0||w<0?c[13]:(q+((w<q?w+1:w)-q)*u+go*5)%1;p.phase=[f,f];p.tuck=[n(14),n(14)];p.brake=n(15);p.gear=n(16);p.load=n(17);p.hp=clamp(c[18],0,100);p.dead=!!(c[20]&1);p.idle=!!(c[20]&2);
+  p.yaw=a[9]+wrap(b[9]-a[9])*u;p.pitch=n(10);p.bank=n(11);p.roll=n(12);const q=a[13],w=b[13],f=q<0||w<0?c[13]:(q+((w<q?w+1:w)-q)*u+go*5)%1;p.phase=[f,f];p.tuck=[n(14),n(14)];p.brake=n(15);p.gear=n(16);p.load=n(17);p.life=clamp(c[18]/HP);p.dead=!!(c[20]&1);p.idle=!!(c[20]&2);
   p.launch={ready:n(21),beat:c[22],stride:c[23],speed:n(24),mask:3};p.squat=n(25);p.flinch=[n(26),n(27)];p.heave=n(29);
   {const s=a[30]*b[30]+a[31]*b[31]+a[32]*b[32]+a[33]*b[33]<0?-1:1;p.q=Q.norm([30,31,32,33].map(i=>mix(a[i],b[i]*s,u)))}
   if(c.length>HEAD){const e=a.length===b.length?b:c,l={};JOINTS.forEach((k,i)=>{const j=HEAD+i*3;l[k]=[0,1,2].map(h=>mix(c===b?b[j+h]:a.length>HEAD?a[j+h]:c[j+h],e[j+h],u))});p.rag={id:c[28],local:l}}else if(p.state!=='GetUp')p.rag=null;
@@ -45,7 +45,7 @@ window.BirdNet=function(X){'use strict';
  function followCat(m,t,dt){
   const L=m.snaps,k=kit?.();if(!k){m.seen=false;return}if(!m.cat){m.cat=new window.PET.Puppet(k);group.add(m.cat.group);(town.guests||(town.guests=new Set)).add(m.cat.body)}
   let a=L[0][1]>=100?L[0]:L[1],b=L[1]&&L[1][1]>=100?L[1]:a;const far=Math.hypot(a[3]-b[3],a[4]-b[4],a[5]-b[5])>6;if(far)a=b;const u=a===b?0:clamp((t-a[0])/(b[0]-a[0]||1)),late=clamp(t-(a===b?a[0]:Math.max(a[0],b[0])),0,.2),q=m.cat.show(a,b,u,late,dt,(x,z,l)=>town.floor(x,z,l)),c=u>=1?b:a,p=m.p;
-  m.isCat=true;m.seen=true;m.fig.body.visible=m.fig.blob.visible=false;p.state='Idle';p.rag=null;p.x=q[0];p.y=q[1]+.12;p.z=q[2];p.v=[mixv(a,b,6,u),mixv(a,b,7,u),mixv(a,b,8,u)];p.speed=Math.hypot(...p.v);p.hp=100;p.dead=false;p.idle=!!(c[20]&2);const D2=(q[0]-cam.position.x)**2+(q[2]-cam.position.z)**2;m.cat.group.visible=D2<22500;for(const o of m.cat.motion.body.meshes)o.castShadow=D2<900
+  m.isCat=true;m.seen=true;m.fig.body.visible=m.fig.blob.visible=false;p.state='Idle';p.rag=null;p.x=q[0];p.y=q[1]+.12;p.z=q[2];p.v=[mixv(a,b,6,u),mixv(a,b,7,u),mixv(a,b,8,u)];p.speed=Math.hypot(...p.v);p.life=clamp(c[26]);p.dead=!!(c[20]&1);p.idle=!!(c[20]&2);const D2=(q[0]-cam.position.x)**2+(q[2]-cam.position.z)**2;m.cat.group.visible=D2<22500;for(const o of m.cat.motion.body.meshes)o.castShadow=D2<900
  }
  const mixv=(a,b,i,u)=>a[i]+(b[i]-a[i])*u;
  // 互撞:先發現的人算一次,同時通知對方
@@ -87,7 +87,7 @@ window.BirdNet=function(X){'use strict';
  /* ---- 每一格 ---- */
  function update(dt){
   if(!room)return;for(const m of mates.values())follow(m,dt);voice?.update(dt,mates);mine();
-  const calm=role()==='bird'&&bird.state==='Idle'&&bird.hp>=100;if((send-=dt)<=0){send=calm?.25:Math.max(0,send+.05);beam()}
+  const calm=role()==='bird'&&bird.state==='Idle'&&bird.hp>=HP;if((send-=dt)<=0){send=calm?.25:Math.max(0,send+.05);beam()}
  }
  setInterval(()=>{if(room&&(!state().running||document.hidden))beam()},500); // 暫停或切走時也讓朋友知道你還在
  // 名字和距離:在畫面外就貼在邊緣,讓你知道往哪裡找
@@ -97,7 +97,7 @@ window.BirdNet=function(X){'use strict';
    v3.set(p.x,p.y+(m.isCat?.42:.26),p.z).applyMatrix4(cam.matrixWorldInverse);const back=v3.z>-.05;if(back)v3.z=-Math.max(.05,Math.abs(v3.z));v3.applyMatrix4(cam.projectionMatrix);let x=v3.x,y=v3.y;if(back){const l=Math.max(Math.abs(x),Math.abs(y),1e-3);x*=1.5/l;y=-Math.abs(y)*1.5/l}
    const out=Math.abs(x)>.93||Math.abs(y)>.88;x=clamp(x,-.93,.93);y=clamp(y,-.88,.88);e.style.transform=`translate(${((x+1)/2*W).toFixed(1)}px,${((1-y)/2*H).toFixed(1)}px) translate(-50%,-100%)`;e.classList.toggle('out',out);
    const T=e.children,L=voice?.lines.get(m.id),talk=!!L&&L.talk>0,txt=p.dead?'死亡':p.idle?'暫停中':d<6&&!out?'':Math.round(d)+' 公尺';if(T[0].textContent!==m.name)T[0].textContent=m.name;if(T[1].textContent!==txt)T[1].textContent=txt;
-   const R=m.row.children;if(R[0].textContent!==m.name)R[0].textContent=m.name;R[1].firstChild.style.transform=`scaleX(${(p.hp/100).toFixed(2)})`;if(R[2].textContent!==txt)R[2].textContent=txt||'旁邊';m.tag.classList.toggle('talk',talk);m.row.classList.toggle('talk',talk);m.row.classList.toggle('off',!m.mic)}
+   const R=m.row.children;if(R[0].textContent!==m.name)R[0].textContent=m.name;R[1].firstChild.style.transform=`scaleX(${p.life.toFixed(2)})`;if(R[2].textContent!==txt)R[2].textContent=txt||'旁邊';m.tag.classList.toggle('talk',talk);m.row.classList.toggle('talk',talk);m.row.classList.toggle('off',!m.mic)}
  }
 
  /* ---- 面板 ---- */
