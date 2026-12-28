@@ -21,16 +21,19 @@ const Q={
 };
 const S=10; // 每根骨頭的姿勢:位移 3、旋轉 4、縮放 3
 
+const WIDTH={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},KIND={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array},NORM={5120:127,5121:255,5122:32767,5123:65535};
+function open(buf){
+ const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x46546c67||dv.getUint32(4,true)!==2)throw Error('需要 GLB 2.0');const n=dv.getUint32(12,true),off=n+28,d=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n)));
+ // 任何排列方式的 accessor 都讀成連續陣列
+ const read=(i,float=false)=>{const a=d.accessors[i],v=d.bufferViews[a.bufferView],K=KIND[a.componentType],w=WIDTH[a.type],at=off+(v.byteOffset||0)+(a.byteOffset||0),step=v.byteStride||w*K.BYTES_PER_ELEMENT;let o;
+  if(step===w*K.BYTES_PER_ELEMENT&&at%K.BYTES_PER_ELEMENT===0)o=new K(buf,at,a.count*w);
+  else{o=new K(a.count*w);const src=new Uint8Array(buf),dst=new Uint8Array(o.buffer),l=w*K.BYTES_PER_ELEMENT;for(let k=0;k<a.count;k++)dst.set(src.subarray(at+k*step,at+k*step+l),k*l)}
+  return float&&a.normalized?Float32Array.from(o,x=>max(-1,x/NORM[a.componentType])):o};
+ return{d,off,read}}
+
 class Model{
  constructor(buf,profile){
-  this.profile=profile;const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x46546c67||dv.getUint32(4,true)!==2)throw Error('需要 GLB 2.0');
-  const n=dv.getUint32(12,true),off=n+28,d=this.data=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n)));
-  const WIDTH={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},KIND={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array},NORM={5120:127,5121:255,5122:32767,5123:65535};
-  // 任何排列方式的 accessor 都讀成連續陣列
-  const read=(i,float=false)=>{const a=d.accessors[i],v=d.bufferViews[a.bufferView],K=KIND[a.componentType],w=WIDTH[a.type],at=off+(v.byteOffset||0)+(a.byteOffset||0),step=v.byteStride||w*K.BYTES_PER_ELEMENT;let o;
-   if(step===w*K.BYTES_PER_ELEMENT&&at%K.BYTES_PER_ELEMENT===0)o=new K(buf,at,a.count*w);
-   else{o=new K(a.count*w);const src=new Uint8Array(buf),dst=new Uint8Array(o.buffer),l=w*K.BYTES_PER_ELEMENT;for(let k=0;k<a.count;k++)dst.set(src.subarray(at+k*step,at+k*step+l),k*l)}
-   return float&&a.normalized?Float32Array.from(o,x=>max(-1,x/NORM[a.componentType])):o};
+  this.profile=profile;const{d,off,read}=open(buf);this.data=d;
   /* 骨架:父在前、子在後 */
   const nodes=d.nodes,N=this.N=nodes.length,parent=this.parent=new Int16Array(N).fill(-1);nodes.forEach((q,i)=>(q.children||[]).forEach(k=>parent[k]=i));
   this.names=nodes.map((q,i)=>q.name||'node'+i);this.id={};this.names.forEach((s,i)=>this.id[s]=i);
@@ -47,12 +50,20 @@ class Model{
    if(!g.attributes.normal)g.computeVertexNormals();g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.38,-.1),1.05);
    return{geometry:g,material:this.material(p.material,buf,off,!!g.attributes.color)}});
   /* 動畫:所有關鍵影格照原檔保留(位移、旋轉、縮放都讀) */
-  this.clips={};for(const a of d.animations){let T=0,frames=0;const touched=new Uint8Array(N);
-   const tracks=a.channels.map(c=>{const s=a.samplers[c.sampler],ts=read(s.input),vs=read(s.output,true),path={translation:0,rotation:3,scale:7}[c.target.path];if(path===undefined)return null;
-    touched[c.target.node]=1;T=max(T,ts[ts.length-1]);frames=max(frames,ts.length);const n=ts.length-1,even=n>0&&abs(ts[n>>1]-ts[n]*(n>>1)/n)<1e-3&&ts[0]===0;return{node:c.target.node,at:c.target.node*S+path,w:path===3?4:3,ts,vs,n,even,hold:s.interpolation==='STEP',cubic:s.interpolation==='CUBICSPLINE'}}).filter(Boolean);
-   this.clips[a.name]={name:a.name,tracks,duration:T,frames,touched}}
+  this.clips={};this.clip(d,read,i=>i);
   this.scratch=this.pose()
  }
+ clip(d,read,to){
+  const N=this.N;for(const a of d.animations){let T=0,frames=0;const touched=new Uint8Array(N);
+   const tracks=a.channels.map(c=>{const s=a.samplers[c.sampler],ts=read(s.input),vs=read(s.output,true),path={translation:0,rotation:3,scale:7}[c.target.path],node=to(c.target.node);if(path===undefined)return null;
+    touched[node]=1;T=max(T,ts[ts.length-1]);frames=max(frames,ts.length);const n=ts.length-1,even=n>0&&abs(ts[n>>1]-ts[n]*(n>>1)/n)<1e-3&&ts[0]===0;return{node,at:node*S+path,w:path===3?4:3,ts,vs,n,even,hold:s.interpolation==='STEP',cubic:s.interpolation==='CUBICSPLINE'}}).filter(Boolean);
+   this.clips[a.name]={name:a.name,tracks,duration:T,frames,touched}}}
+ /* 追加另一個 GLB 裡的動作:骨頭用名字對應。
+    root:有些動作(爬牆)的 Root 已經把身體轉到牆面上;遊戲裡身體貼哪一面牆由物理決定,所以把這個轉向整個抽出來,只轉一次,不會重複轉。 */
+ extend(buf,root){const{d,read}=open(buf),old=new Set(Object.keys(this.clips));this.clip(d,read,i=>{const k=this.id[d.nodes[i].name];if(k===undefined)throw Error('骨架對不起來:'+d.nodes[i].name);return k});
+  const r=this.id[root];for(const n in this.clips){if(old.has(n))continue;const L=this.clips[n].tracks.filter(t=>t.node===r),q=L.find(t=>t.w===4);if(!q)continue;const back=Q.mul(Array.from(this.bind.subarray(r*S+3,r*S+7)),Q.inv(Array.from(q.vs.subarray(0,4))));this.clips[n].turned=back;
+   for(const t of L){const v=Float32Array.from(t.vs);for(let i=0;i<v.length;i+=t.w)if(t.w===4)v.set(Q.mul(back,Array.from(v.subarray(i,i+4))),i);else if(t.at===r*S)v.set(Q.rot(back,Array.from(v.subarray(i,i+3))),i);t.vs=v}}
+  return this}
  material(i,buf,off,colors){
   const d=this.data,m=d.materials?.[i]||{},p=m.pbrMetallicRoughness||{},c=p.baseColorFactor||[1,1,1,1],o=new THREE.MeshLambertMaterial({skinning:true,vertexColors:colors});o.color.setRGB(...c.slice(0,3).map(x=>x<.0031308?12.92*x:1.055*x**(1/2.4)-.055));
   if(m.doubleSided)o.side=THREE.DoubleSide;if(m.alphaMode==='MASK')o.alphaTest=m.alphaCutoff??.5;if(m.alphaMode==='BLEND')o.transparent=true;

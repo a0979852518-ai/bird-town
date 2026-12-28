@@ -4,7 +4,7 @@
 const leg=(a,b,c,paw,front)=>['L','R'].map(s=>({a:a+'.'+s,b:b+'.'+s,c:c+'.'+s,paw:paw+'.'+s,front}));
 window.PET.breeds=window.PET.breeds||{};
 window.PET.breeds.tabby={
- name:'橘虎斑',model:'cat/tabby.glb.js',scale:.6,height:.68,back:.494,hump:.13,
+ name:'橘虎斑',model:'cat/tabby.glb.js',extra:['cat/tabby-climb.glb.js'],scale:.6,height:.68,back:.494,hump:.13,
  root:'Root',pelvis:'Pelvis',spine:['Spine','Chest'],neck:'Neck',head:'Head',ears:['Ear.L','Ear.R'],eyes:['Eye.L','Eye.R'],blink:'Idle',
  legs:[...leg('Arm','Forearm','FrontPaw','FrontPaw',true),...leg('Thigh','Shin','Hock','BackPaw',false)],
  tail:Array.from({length:16},(_,i)=>'Tail.'+String(i+1).padStart(2,'0')),
@@ -14,11 +14,14 @@ window.PET.breeds.tabby={
  gaze:{yaw:1.2,up:.75,down:.8,give:2.3},
  /* 狀態機。kind:loop 循環、once 單次、gait 依速度混合;group 是姿勢(站 stand/伏低 low/坐 sit),to 是播完變成哪種姿勢 */
  states:{
-  Move:{kind:'gait',group:'stand',idle:'Idle',start:.15,gaits:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:.62,from:0},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:1.3,from:.88},{clip:'Run',stride:1.03,phase:.91,duty:.47,from:1.78}]},
+  Move:{kind:'gait',group:'stand',idle:'Idle',start:.15,gaits:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:.62,from:0},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:1.3,from:.88},{clip:'Run',stride:1.03,phase:.91,duty:.47,from:1.78}],
+   // 玩家操作(d.wide):W 是散步、Shift 經過小跑變成奔跑。long 步子最多放大幾倍、hop 踩地時間最多縮短幾倍
+   wide:[{clip:'Walk',stride:.5,phase:0,duty:.72,until:1.2,from:0,long:1.2,hop:1.15},{clip:'Trot',stride:.65,phase:.15,duty:.6,until:2.7,from:1.7,long:1.12,hop:1.25},{clip:'Run',stride:1.03,phase:.91,duty:.47,from:3.6,long:1.1,hop:1.55}]},
   Sneak:{kind:'gait',group:'low',idle:'CrouchIdle',start:.12,gaits:[{clip:'Stalk',stride:.46,phase:0,duty:.79,from:0}]},
-  LookAround:{kind:'loop',group:'stand',clip:'LookAround',look:.15},
-  Alert:{kind:'loop',group:'stand',clip:'Alert'},
-  Sniff:{kind:'loop',group:'stand',clip:'Sniff',look:0},
+  // fresh:每次都從第一格播起(這些動作頭尾都是站姿)
+  LookAround:{kind:'loop',group:'stand',clip:'LookAround',fresh:true,look:.15},
+  Alert:{kind:'loop',group:'stand',clip:'Alert',fresh:true},
+  Sniff:{kind:'loop',group:'stand',clip:'Sniff',fresh:true,look:0},
   Stretch:{kind:'once',group:'stand',clip:'Stretch',next:'Move',look:0},
   PawTap:{kind:'once',group:'stand',clip:'PawTap',next:'Move',look:.4},
   Jump:{kind:'once',group:'stand',clip:'Jump',next:'Move',air:[.45,1.14],look:.5},
@@ -28,13 +31,14 @@ window.PET.breeds.tabby={
   SitDown:{kind:'once',group:'stand',to:'sit',clip:'SitDown',next:'Sit',look:.7},
   Sit:{kind:'loop',group:'sit',clip:'SitIdle'},
   StandUp:{kind:'once',group:'sit',to:'stand',clip:'StandUp',next:'Move',look:.7},
-  // 玩家操作用。manual:播到哪一格由物理決定,而且拿掉動作本身的垂直位移;Climb:步態貼在牆上,腳掌張開一點、前腳往前伸
+  // 玩家操作用。manual:播到哪一格由物理決定,而且拿掉動作本身的垂直位移
   Leap:{kind:'manual',group:'stand',clip:'Jump',look:.6},
   Dive:{kind:'manual',group:'stand',clip:'Pounce',look:.6},
-  Climb:{kind:'gait',group:'wall',idle:'CrouchIdle',start:.2,look:.6,spread:1.32,stretch:.035,gaits:[{clip:'Stalk',stride:.46,phase:0,duty:.79,until:.7,from:0},{clip:'Trot',stride:.65,phase:.15,duty:.6,from:1.3}]}},
+  // 爬牆:ClimbWall_Loop,原速每輪 1.6 秒前進 0.30 單位(每秒 0.1875)。hold 停下時抓著牆;ends 步子放大時往身體這邊放大(往外已經伸直了)
+  Climb:{kind:'gait',group:'wall',hold:true,look:.35,slack:.17,uneven:.5,gaits:[{clip:'ClimbWall_Loop',stride:.3,phase:0,duty:.73,from:0,long:1.35,hop:1.15,ends:true}]}},
  bridge:{'stand>low':'Crouch','low>stand':'Rise','stand>sit':'SitDown','sit>stand':'StandUp'},
  // CrossFade 秒數:「從>到」優先,再來「>到」,再來「從>」,其他 0.3
- fades:{'>Leap':.09,'>Dive':.1,'Leap>Move':.2,'Dive>Move':.2,'Leap>Climb':.12,'Dive>Climb':.12,'>Climb':.2,'Climb>':.2,'>Jump':.12,'Move>Pounce':.15,'Sneak>Pounce':.14,'>PawTap':.18,'>Stretch':.25,'>Crouch':.16,'Crouch>Sneak':.16,'>Rise':.18,'Rise>Move':.18,'>SitDown':.2,'SitDown>Sit':.25,'Sit>StandUp':.25,'StandUp>Move':.2,'Jump>Move':.16,'Pounce>Move':.16,'PawTap>Move':.18,'Stretch>Move':.25,'>Sniff':.35,'Sniff>':.35,'>LookAround':.3,'LookAround>':.35,'>Alert':.2},
+ fades:{'Move>Sneak':.4,'Sneak>Move':.35,'Leap>Climb':.12,'Climb>Leap':.08,'>LookAround':.4,'>Leap':.09,'>Dive':.1,'Leap>Move':.2,'Dive>Move':.2,'Dive>Climb':.12,'>Climb':.2,'Climb>':.2,'>Jump':.12,'Move>Pounce':.15,'Sneak>Pounce':.14,'>PawTap':.18,'>Stretch':.25,'>Crouch':.16,'Crouch>Sneak':.16,'>Rise':.18,'Rise>Move':.18,'>SitDown':.2,'SitDown>Sit':.25,'Sit>StandUp':.25,'StandUp>Move':.2,'Jump>Move':.16,'Pounce>Move':.16,'PawTap>Move':.18,'Stretch>Move':.25,'>Sniff':.35,'Sniff>':.35,'LookAround>':.35,'>Alert':.2},
  // 每種狀態的尾巴:sway 疊多少慢擺、rate 擺動快慢、flick 每秒想甩幾次尾尖、tip 只動尾尖(保留原姿勢的尾巴形狀)、tension 緊繃程度
  tails:{
   default:{sway:.8,rate:.85,flick:.12,tip:false,tension:1},

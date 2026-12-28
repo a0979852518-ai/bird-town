@@ -1,6 +1,6 @@
-"""貓的測試:20 段動畫逐點和 Tabby.glb 比對、每段的銜接、腳滑、穿地、尾巴、不同 FPS,再放進小鎮活動 10 分鐘。
-用法: python3 tools/test_cat.py [原檔 Tabby.glb]    需要 playwright;有給原檔時另外需要 numpy。"""
-import json, pathlib, struct, sys
+"""貓的測試:21 段動畫逐點和原檔比對、每段的銜接、腳滑、穿地、尾巴、不同 FPS,再放進小鎮活動 10 分鐘。
+用法: python3 tools/test_cat.py [原檔 Tabby.glb] [原檔 Tabby_WallClimb.glb]    需要 playwright;有給原檔時另外需要 numpy。"""
+import json, math, pathlib, struct, sys
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent; bad = 0
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
@@ -40,17 +40,24 @@ def truth(path):  # 用 numpy 另外算一次原檔的蒙皮,當作標準答案
     return out
 with sync_playwright() as p:
     b = p.chromium.launch(args=ARGS); v = page(b, 'cat.html', 'window.VIEW_MANUAL=1'); v.wait_for_function('window.VIEW&&VIEW.ready', timeout=60000); v.add_script_tag(content=MEAS); v.evaluate('()=>{VIEW.world.floor=()=>({y:0})}')
-    n = v.evaluate("()=>[VIEW.model.joints.length,Object.keys(VIEW.model.clips).length,VIEW.M.tail.n,Object.values(VIEW.model.clips).every(c=>Math.abs((c.frames-1)/c.duration-60)<.01),VIEW.model.textured,VIEW.model.clips.TailSway.tracks.concat(VIEW.model.clips.TailFlick.tracks).every(t=>VIEW.M.tail.ids.includes(t.node))]"); ok(n == [46, 20, 16, True, True, True], f'{n[0]} 根骨頭、{n[1]} 段動畫、{n[2]} 節尾巴,都是 60 FPS,貼圖有載入,TailSway/TailFlick 只動尾巴')
+    n = v.evaluate("()=>[VIEW.model.joints.length,Object.keys(VIEW.model.clips).length,VIEW.M.tail.n,Object.values(VIEW.model.clips).every(c=>Math.abs((c.frames-1)/c.duration-60)<.01),VIEW.model.textured,VIEW.model.clips.TailSway.tracks.concat(VIEW.model.clips.TailFlick.tracks).every(t=>VIEW.M.tail.ids.includes(t.node))]"); ok(n == [46, 21, 16, True, True, True], f'{n[0]} 根骨頭、{n[1]} 段動畫、{n[2]} 節尾巴,都是 60 FPS,貼圖有載入,TailSway/TailFlick 只動尾巴')
     if len(sys.argv) > 1:
         import numpy as np; w = 0
         for name, L in truth(sys.argv[1]).items(): got = v.evaluate("([n,ts])=>{const{M,model}=VIEW,o=M.out;return ts.map(t=>{model.sample(model.clips[n],t,o);M.body.fk(o);M.body.commit();return M.body.skinned(0,60)})}", [name, [t for t, _ in L]]); w = max(w, max(float(np.abs(np.array(g) - r).max()) for g, (_, r) in zip(got, L)))
         ok(w < 1e-4, f'20 段動畫和原檔逐頂點比對,最大差 {w:.6f} 模型單位')
+    if len(sys.argv) > 2:  # 爬牆:Root 的轉向由遊戲負責,所以把原檔的點轉回地面(牆外 -z 變成上、往上 +y 變成前)再比
+        L = truth(sys.argv[2])['ClimbWall_Loop']; got = v.evaluate("ts=>{const{M,model}=VIEW,o=M.out;return ts.map(t=>{model.sample(model.clips.ClimbWall_Loop,t,o);M.body.fk(o);M.body.commit();return M.body.skinned(0,60)})}", [t for t, _ in L]); w = max(float(np.abs(np.array(g) - np.c_[r[:, 0], -r[:, 2], r[:, 1]]).max()) for g, (_, r) in zip(got, L)); ok(w < 1e-4, f'爬牆動作和原檔逐頂點比對,最大差 {w:.6f} 模型單位')
+    # 爬牆:不同速度下爪子抓住牆時有沒有滑、有沒有插進牆裡
+    for sp, sd, fps in ((.1875, 0, 60), (.63, 0, 60), (1.33, 0, 60), (.63, 0, 30), (.63, 0, 144), (.2, 2, 60)):
+        r = v.evaluate("""([sp,sd,f])=>{const{cat:c,M,play,step}=VIEW,$=i=>document.getElementById(i);play('Idle');for(let i=0;i<60;i++)step(1/60);c.x=-.6;play('ClimbWall_Loop');$('spd').max=9;$('spd').value=sp;$('trn').value=sd;for(let i=0;i<f;i++)step(1/f);const k=c.scale;let was=null,s=0,t=0,low=9,n=0,up=0,far=0;for(let i=0;i<f*(sd?2:5);i++){step(1/f);const q=M.legs.map(l=>{const p=M.body.pos(l.paw);return[c.x-p[0]*k,c.y+p[2]*k,p[1]*k,l.on]});if(was)q.forEach((a,j)=>{if(a[3]&&was[j][3]){const d=Math.hypot(a[0]-was[j][0],a[1]-was[j][1]);if(d<1){s+=d;t+=1/f}}});was=q;up+=q.filter(a=>a[3]).length;n++;if(i%4===0)for(const a of M.body.skinned(0,9))low=Math.min(low,a[1])}$('spd').max=3;$('trn').value=0;play('Idle');for(let i=0;i<60;i++)step(1/60);return[s/t*100,low*k*1000,up/n,M.cadence]}""", [sp, sd, fps])
+        ok(r[0] < (1.5 if sd else 1) and r[1] > -8 and r[2] > 2, f"爬牆 每秒 {math.hypot(sp, sd*.25)*.6:.2f} 公尺{'(橫移)' if sd else ''},{fps} FPS:爪子滑動 {r[0]:.2f} 公分/秒,最深 {r[1]:+.1f} 毫米,平均 {r[2]:.1f} 隻腳抓著牆")
     raw = v.evaluate("()=>{const{model:m,M}=VIEW,T=M.tail.ids,o={};for(const n in m.clips){const c=m.clips[n],a=m.pose();let w=0,t=0,p=null;for(let i=0;i<c.frames;i++){m.sample(c,i/60,a);M.body.fk(a);const R=[];for(let k=1;k<m.N;k++)R.push(M.body.rot(k));if(p)R.forEach((q,k)=>{const x=p[k],v=2*Math.acos(Math.min(1,Math.abs(q[0]*x[0]+q[1]*x[1]+q[2]*x[2]+q[3]*x[3])))*3437.7;if(T.includes(k+1))t=Math.max(t,v);else if(!/Eye|Ear/.test(m.names[k+1]))w=Math.max(w,v)});p=R}o[n]=[w,t]}return o}")
     for name in raw:
+        if name == 'ClimbWall_Loop': continue
         r = v.evaluate("([n])=>{const c=VIEW.cat;c.x=c.z=0;c.speed=0;VIEW.play('Idle');for(let i=0;i<150;i++)VIEW.step(1/60);let d=0;return MEAS({fps:60,secs:7,each:t=>{if(!d&&t>.3){d=1;VIEW.play(n)}}})}", [name]); low, tail, pop = float(r['low'].split()[0]), float(r['tail'].split()[0]), float(r['pop'].split()[0])
         authored = name in ('SitDown', 'SitIdle', 'StandUp', 'Stretch', 'Jump', 'Pounce', 'PawTap'); ok(low > -5 and r['slideAvg'] < (3 if authored else 1 if name == 'Run' else .4) and tail < 1100 and pop < max(1000, raw[name][0] * 1.7), f"{name:11s} 腳滑 {r['slideAvg']:.2f} 公分/秒{'(原動作本來就有移腳)' if authored and r['slideAvg'] > .4 else ''},最低點 {low:+.1f} 毫米,身體最快 {pop:.0f}(原檔 {raw[name][0]:.0f}),尾巴最快 {tail:.0f} 度/秒,{r['states']}")
     for f, j in ((30, 0), (60, 0), (144, 0), (50, 1)):
-        r = v.evaluate("([f,jit])=>{let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647,L=Object.keys(VIEW.model.clips);let next=.5;return MEAS({fps:f,jit,secs:120,each:t=>{if(t>next){next=t+.15+rnd()*3.2;VIEW.play(L[rnd()*L.length|0]);if(rnd()<.4)document.getElementById('trn').value=rnd()*4-2}}})}", [f, j]); ok(float(r['low'].split()[0]) > -6 and float(r['tail'].split()[0]) < (1300 if not j else 3000) and r['slideAvg'] < 3, f"{f} FPS{'(忽快忽慢)' if j else ''} 隨機亂切 2 分鐘:腳滑 {r['slideAvg']} 公分/秒,最低點 {r['low'].split()[0]} 毫米,尾巴最快 {r['tail'].split()[0]} 度/秒")
+        r = v.evaluate("([f,jit])=>{let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647,L=Object.keys(VIEW.model.clips).filter(n=>n!=='ClimbWall_Loop');let next=.5;return MEAS({fps:f,jit,secs:120,each:t=>{if(t>next){next=t+.15+rnd()*3.2;VIEW.play(L[rnd()*L.length|0]);if(rnd()<.4)document.getElementById('trn').value=rnd()*4-2}}})}", [f, j]); ok(float(r['low'].split()[0]) > -6 and float(r['tail'].split()[0]) < (1300 if not j else 3000) and r['slideAvg'] < 3, f"{f} FPS{'(忽快忽慢)' if j else ''} 隨機亂切 2 分鐘:腳滑 {r['slideAvg']} 公分/秒,最低點 {r['low'].split()[0]} 毫米,尾巴最快 {r['tail'].split()[0]} 度/秒")
     d = v.evaluate("()=>[30,60,144].map(f=>{const c=VIEW.cat;c.x=c.z=0;c.a=0;c.speed=0;c.w=0;document.getElementById('trn').value=0;VIEW.play('Idle');for(let i=0;i<f*2;i++)VIEW.step(1/f);c.x=c.z=0;VIEW.play('Walk');for(let i=0;i<f*4;i++)VIEW.step(1/f);return Math.hypot(c.x,c.z)})"); ok(max(d) - min(d) < .02, '30／60／144 FPS 走四秒的距離 ' + '／'.join(f'{x:.2f}' for x in d) + ' 公尺')
     ok(not v.err, f'檢視頁沒有錯誤 {v.err[:2]}'); v.close()
     t = page(b, 'index.html', 'window.TOWN_MANUAL=1'); t.wait_for_function('window.TOWN', timeout=120000); L = t.evaluate("TOWN.pets.ready.then(L=>L.map(c=>c.name+'('+c.where+')'))"); ok(len(L) == 6, '小鎮裡的貓:' + '、'.join(L))
