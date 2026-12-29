@@ -35,7 +35,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 <div class="plate" id="now"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
-<script src="cat/rig.js"></script><script src="cat/tail.js"></script><script src="cat/motion.js"></script><script src="cat/fall.js"></script><script src="bear/events.js"></script><script src="bear/brown.profile.js"></script><script src="bear/motion.js"></script><script src="bear/voice.js"></script><script src="bear/fall.js"></script><script src="bear/bear.js"></script><script src="bear/brown.glb.js"></script>
+<script src="cat/rig.js"></script><script src="cat/tail.js"></script><script src="cat/motion.js"></script><script src="cat/fall.js"></script><script src="bear/events.js"></script><script src="bear/brown.profile.js"></script><script src="bear/motion.js"></script><script src="bear/voice.js"></script><script src="bear/fall.js"></script><script src="bear/bear.js"></script><script src="bear/drag.js"></script><script src="bear/brown.glb.js"></script>
 <script>
 (function(){'use strict';
 const $=i=>document.getElementById(i),P=BEAR.breeds.brown,model=new PET.Model(PET.decode(PET.glb[P.model]),P);for(const p of model.parts)p.geometry.boundingSphere.set(new THREE.Vector3(0,1,.2),2.6);
