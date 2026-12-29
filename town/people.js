@@ -28,13 +28,14 @@ window.TownPeople=function(E){'use strict';
   if(k===4)for(const s of[-1,1]){bar(.055*s-.024,.138,.055*s,.152,.01,D);bar(.055*s,.152,.055*s+.024,.138,.01,D);bar(.055*s-.022,.184,.055*s+.022,.184,.009,HAIR)}
   if(k===4){q([-.03,.074],[.03,.074],[.042,.098],[-.042,.098],R);box(0,.093,.06,.01,W,.002)}
   if(k===5){for(const s of[-1,1]){bar(.055*s-.022,.14,.055*s+.022,.14,.012,D);q([.055*s-.007,.098],[.055*s+.007,.098],[.055*s+.007,.134],[.055*s-.007,.134],C(0x8fc7ea))}bar(-.075,.17,-.03,.19,.011,HAIR);bar(.03,.19,.075,.17,.011,HAIR);q([-.03,.062],[.03,.062],[.018,.098],[-.018,.098],R)}
+  if(k===6){for(const s of[-1,1])bar(.055*s-.024,.139,.055*s+.024,.139,.009,D);bar(-.02,.082,.02,.082,.014,R)}
   if(k===0)box(0,.088,.05,.008,L);if(k===1){q([-.014,.062],[.014,.062],[.026,.09],[-.026,.09],R);q([-.026,.09],[.026,.09],[.014,.114],[-.014,.114],R)}
   if(k===2){bar(-.042,.076,-.014,.094,.011,R);bar(-.014,.094,.014,.09,.011,R);bar(.014,.09,.044,.072,.011,R);q([-.012,.062],[.012,.062],[.013,.087],[-.012,.09],C(0xd9707a),.002)}
   if(k===3){q([-.036,.07],[.036,.07],[.03,.102],[-.03,.102],R);box(0,.095,.056,.012,W,.002)}});
  // 機車騎士
  const riders=S.cars.filter(c=>c.t==='scooter').map((c,i)=>({ped:1,rider:c,id:1000+i,role:'rider',name:'機車騎士',kid:false,st:'ride',x:c.x,z:c.z,a:c.a,mv:0,ph:0,on:null,c1:(i*.377+.11)%1,c2:(i*.619+.3)%1,c3:(i*.271+.07)%1})),folk=S.peds.concat(riders);folk.forEach((p,i)=>p.fi=i);
  const helmG=mk(g=>{g.frus(0,.2,-.018,.315,.34,.305,.325,.09,WH,{bot:1});g.frus(0,.29,-.018,.305,.325,.215,.235,.105,WH);g.frus(0,.1,-.115,.3,.15,.31,.146,.1,WH,{bot:1});g.frus(0,.2,.17,.26,.07,.25,.05,.018,C(0x30343a))}),phoneG=mk(g=>{g.frus(0,-.075,0,.076,.012,.076,.012,.15,C(0x24272c),{bot:1});g.quad([.034,-.066,-.0075],[-.034,-.066,-.0075],[-.034,.066,-.0075],[.034,.066,-.0075],C(0xbfe3ff))});
- const np=folk.length,mB=inst(bodyG,np),mH=inst(headG,np),mU=inst(upG,np*2),mA=inst(foreG,np*2),mT=inst(thighG,np*2),mS=inst(shinG,np*2),mF=[0,1,2,3,4,5].map(k=>inst(face(k),k?36:np,undefined,0)),mC=inst(helmG,riders.length),mP=inst(phoneG,16),HELM=[0xf4f4f0,0xf4f4f0,0xc9372c,0x2a2e35,0x3b6ea8,0xe7b23c].map(C),all=[mB,mH,mU,mA,mT,mS];
+ const np=folk.length,mB=inst(bodyG,np),mH=inst(headG,np),mU=inst(upG,np*2),mA=inst(foreG,np*2),mT=inst(thighG,np*2),mS=inst(shinG,np*2),mF=[0,1,2,3,4,5,6].map(k=>inst(face(k),k?36:np,undefined,0)),mC=inst(helmG,riders.length),mP=inst(phoneG,16),HELM=[0xf4f4f0,0xf4f4f0,0xc9372c,0x2a2e35,0x3b6ea8,0xe7b23c].map(C),all=[mB,mH,mU,mA,mT,mS];
  const shirt=[0xe05a47,0xf2c14e,0x3f7fb0,0xf6f3ec,0x6fa56a,0xd98aa0,0x5c5f86,0x2f8f8a,0xe88f4a,0xbfc4c9].map(C),pant=[0x3a4256,0x5a5148,0x2b2d33,0x7a8794,0x8a7a62].map(C),tint=folk.map(p=>[p.kid?C(0xffd84a):shirt[p.c1*10|0],p.kid?C(0x2f4d7a):pant[p.c2*5|0],p.role==='elder'?C(0xffffff):C(0xf2e8e0)]);
  for(const o of all){o.setColorAt(0,WH);o.instanceColor.setUsage(THREE.DynamicDrawUsage)}for(const o of mF)for(let i=0;i<o.instanceMatrix.count;i++)o.setColorAt(i,WH);for(const o of[mC,mP])for(let i=0;i<o.instanceMatrix.count;i++)o.setColorAt(i,o===mC?HELM[(riders[i].c2*HELM.length)|0]:WH);for(const o of[...all,...mF,mC,mP])o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  const set=(o,i,p,q,k)=>{const m=o.instanceMatrix.array,e=i*16,[x,y,z,w]=q;m[e]=k*(1-2*(y*y+z*z));m[e+1]=k*2*(x*y+z*w);m[e+2]=k*2*(x*z-y*w);m[e+3]=0;m[e+4]=k*2*(x*y-z*w);m[e+5]=k*(1-2*(x*x+z*z));m[e+6]=k*2*(y*z+x*w);m[e+7]=0;m[e+8]=k*2*(x*z+y*w);m[e+9]=k*2*(y*z-x*w);m[e+10]=k*(1-2*(x*x+y*y));m[e+11]=0;m[e+12]=p[0];m[e+13]=p[1];m[e+14]=p[2];m[e+15]=1};
@@ -56,7 +57,7 @@ window.TownPeople=function(E){'use strict';
  const skin=(th,y)=>{const u=clamp(y/.6),w=y<0?.17:mix(.175,.235,u),d=y<0?.115:mix(.125,.14,u),s=sin(th),c=cos(th),R=(abs(s/w)**4+abs(c/d)**4)**-.25,x=R*s,z=R*c;return{p:[x,y,z],n:unit([sign(x)*abs(x)**3/w**4,0,sign(z)*abs(z)**3/d**4])}};
 
  /* ---- 聲音:鋸齒波過三個共振峰,聽起來像人喊了一聲 ---- */
- const VOWEL={ah:[[820,1300,2700],[760,1200,2600]],ugh:[[620,1080,2500],[430,1180,2450]],eh:[[560,1750,2600],[520,1600,2500]],hn:[[380,1000,2400],[340,900,2300]],oh:[[520,900,2500],[420,780,2400]]},CRY={wah:['ah',.42,[1.15,2,1.25],.5],yell:['ah',.3,[1.5,1.75,1.1],.42],eww:['ugh',.75,[1.25,.95,.62],.42],hey:['eh',.3,[1.1,1.45,.95],.38],hm:['hn',.17,[1,1.2,.8],.28],aww:['oh',.7,[1.35,1.7,1.05],.36],ha:['ah',.13,[1.5,1.6,1.25],.34],yay:['eh',.5,[1.4,2.1,1.9],.42],sigh:['hn',.6,[1.05,.95,.7],.25],sob:['ugh',.5,[1.9,1.6,1.3],.4]};
+ const VOWEL={ah:[[820,1300,2700],[760,1200,2600]],ugh:[[620,1080,2500],[430,1180,2450]],eh:[[560,1750,2600],[520,1600,2500]],hn:[[380,1000,2400],[340,900,2300]],oh:[[520,900,2500],[420,780,2400]]},CRY={wah:['ah',.42,[1.15,2,1.25],.5],yell:['ah',.3,[1.5,1.75,1.1],.42],eww:['ugh',.75,[1.25,.95,.62],.42],hey:['eh',.3,[1.1,1.45,.95],.38],hm:['hn',.17,[1,1.2,.8],.28],pain:['ah',.5,[1.7,2.15,1.1],.55],moan:['ugh',.95,[1.05,.92,.62],.3],aww:['oh',.7,[1.35,1.7,1.05],.36],ha:['ah',.13,[1.5,1.6,1.25],.34],yay:['eh',.5,[1.4,2.1,1.9],.42],sigh:['hn',.6,[1.05,.95,.7],.25],sob:['ugh',.5,[1.9,1.6,1.3],.4]};
  function voice(p,name){
   const s=E.sound?.(),c=s?.ctx,e=E.ear?.();if(!c||!s.on||s.quiet||!e)return;const l=hypot(p.x-e[0],1.6-e[1],p.z-e[2]);if(l>38)return;
   const[v,T,f,g]=CRY[name],t=c.currentTime+.01,girl=p.c3<.5,f0=(p.kid?285:p.role==='elder'?(girl?185:118):girl?218:132)*(.92+p.c2*.16),o=c.createOscillator(),n=c.createBufferSource(),a=c.createGain(),ng=c.createGain();
@@ -84,36 +85,39 @@ window.TownPeople=function(E){'use strict';
  /* 開始一種反應。o 是這次反應的細節,只放可以傳給別台電腦的東西:s 亂數種子、c 哪一隻貓、by 哪一個玩家、at 看哪裡。quiet 是別台電腦通知的,不用再送出去 */
  const OWN=new Set(['shake','hug','lift','held']);
  function go(p,kind,o={},quiet){
-  const s=o.s??(Math.random()*2147483647|0),r=wake(p);r.rng=seeded(s);R0=r.rng;r.ph=rnd(0,6);r.rate=rnd(.9,1.12);R0=null;r.kind=kind;r.t=0;r.said={};r.job=[0,0];r.nod=null;r.phone=false;r.wait=0;p.walkOn=false;for(const k of['pr','ok','off','quit','dn','lim','lt','pat'])r[k]=undefined;
+  if(p.r?.kind==='down'&&kind!=='rise'&&kind!=='down')return p.r; // 倒在地上的人不會再有別的反應
+  p.wk=undefined;const s=o.s??(Math.random()*2147483647|0),r=wake(p);if(r.J&&kind==='rise'){r.b0=r.J;r.hands.forEach((m,i)=>{m.p=[...r.J.wr[i]];m.v=[0,0,0]});r.x=[1.05,0,0,.52];r.v=[0,0,0,0]}r.J=r.doll=null;r.rng=seeded(s);R0=r.rng;r.ph=rnd(0,6);r.rate=rnd(.9,1.12);R0=null;r.kind=kind;r.t=0;r.said={};r.job=[0,0];r.nod=null;r.phone=false;r.wait=0;p.walkOn=false;for(const k of['pr','ok','off','quit','dn','lim','lt','pat'])r[k]=undefined;
   const{s:_,c,...f}=o;Object.assign(r,f);r.cat=c?E.thing?.(c):null;if(!quiet&&!OWN.has(kind))E.tell?.({e:'go',i:p.fi,k:kind,o:{...o,s},p:[p.x,p.z,p.a].map(v=>+v.toFixed(3))});return r}
  // 要看的地方:固定的點、某個人(身上的貓)、某隻貓、某個玩家
  const seek=q=>{if(!q)return null;if(Array.isArray(q))return q;if(q.p!=null){const p=folk[q.p];return p?p.r?.g?p.r.g.p:[p.x,q.y||1.25,p.z]:null}if(q.c){const c=E.thing?.(q.c);return c?[c.x,c.y+.2,c.z]:null}return q.b?E.where?.(q.b)||null:null};
  const once=(r,n)=>r.said[n]?false:(r.said[n]=true);
- function end(p,rush=0){p.hy=p.r.h[0];p.hp=p.r.h[1];p.r=null;p.busy=p.walkOn=false;p.gw=0;p.ph=0;p.want=p.a;p.rush=rush;busy.delete(p);heads.add(p)}
+ function end(p,rush=0){p.wk=undefined;p.hy=p.r.h[0];p.hp=p.r.h[1];p.r=null;p.busy=p.walkOn=false;p.gw=0;p.ph=0;p.want=p.a;p.rush=rush;busy.delete(p);heads.add(p)}
  // 旁邊的人:大多轉頭看,有的拿手機拍,有的笑,有的摀嘴。what 是發生了什麼事
  function gather(p,at,R=9,what=''){let cam=0;const L=[];for(const o of folk){if(o===p||o.busy||o.st==='in'||hypot(o.x-p.x,o.z-p.z)>R||Math.random()<.12)continue;const free=!o.rider&&!o.on&&hypot(o.x-p.x,o.z-p.z)>1.3,u=Math.random();
-   if(free&&what==='crash'&&u>.2)go(o,'gasp',{at,wait:rnd(0,.35)});else if(free&&what!=='crash'&&u<(o.likes==='love'||what==='poo'?.3:.14)&&cam<3){cam++;go(o,'photo',{at,wait:rnd(.2,.8)})}else if(free&&what==='poo'&&u>.78)go(o,'giggle',{at,wait:rnd(.7,1.6)});else if(free&&what==='hunt'&&u>.6)go(o,'gasp',{at,wait:rnd(.1,.5)});
+   if(free&&what==='blood'&&u>.25){if(u>.93||hypot(o.x-p.x,o.z-p.z)>4&&!cam&&o.likes!=='scared'&&!o.kid&&u>.6){cam=9;go(o,'call',{at,wait:rnd(.6,1.4)})}else if(o.kid||o.likes==='scared'||u>.68)go(o,'after',{flee:true,wait:0});else go(o,'gasp',{at,wait:rnd(.05,.5)})}else if(free&&what==='crash'&&u>.2)go(o,'gasp',{at,wait:rnd(0,.35)});else if(free&&what!=='crash'&&what!=='blood'&&u<(o.likes==='love'||what==='poo'?.3:.14)&&cam<3){cam++;go(o,'photo',{at,wait:rnd(.2,.8)})}else if(free&&what==='poo'&&u>.78)go(o,'giggle',{at,wait:rnd(.7,1.6)});else if(free&&what==='hunt'&&u>.6)go(o,'gasp',{at,wait:rnd(.1,.5)});
    else{const w=rnd(.15,.7),t=rnd(1.8,3.6);o.look={at,wait:w,t};heads.add(o);L.push([o.fi,+w.toFixed(2),+t.toFixed(2)])}}if(L.length)E.tell?.({e:'look',at,L})}
 
  /* ---- 貓抓上來、放開 ---- */
  const near=(x,z,R)=>folk.find(p=>p.st!=='in'&&hypot(p.x-x,p.z-z)<R);
  // 空中的貓碰到誰了。wish 是玩家按的方向
  function touch(c,v,wish,dive){
-  for(const p of folk){if(p.rider)seat(p);if(p.st==='in'||abs(p.x-c[0])>.7||abs(p.z-c[2])>.7||p.r?.g||p.r?.kind==='held'||p.shy>now)continue;const F=frame(p),l=local(F,c);if(l[1]<(p.rider?-.45:-.62)||l[1]>.72)continue;const th=atan2(l[0],l[2]),s=skin(th,l[1]),d=(hypot(l[0],l[2])-hypot(s.p[0],s.p[2]))*F.k;if(d>(p.rider?abs(th)>2.2?.6:.3:.17))continue; // 機車尾巴會擋著,所以騎士的背從遠一點就抓得到
+  for(const p of folk){if(p.rider)seat(p);if(p.st==='in'||p.r?.kind==='down'||abs(p.x-c[0])>.7||abs(p.z-c[2])>.7||p.r?.g||p.r?.kind==='held'||p.shy>now)continue;const F=frame(p),l=local(F,c);if(l[1]<(p.rider?-.45:-.62)||l[1]>.72)continue;const th=atan2(l[0],l[2]),s=skin(th,l[1]),d=(hypot(l[0],l[2])-hypot(s.p[0],s.p[2]))*F.k;if(d>(p.rider?abs(th)>2.2?.6:.3:.17))continue; // 機車尾巴會擋著,所以騎士的背從遠一點就抓得到
    const to=unit([p.x-c[0],0,p.z-c[2]]),toward=wish&&dot(wish,to)>.2,above=l[1]>.5&&d<.05;if(!(toward||dive&&dot(v,to)>0||above))continue;return grab(p,th,l[1],v)}return null}
- function grab(p,th,y,v){
-  const wary=p.wary>now,F=frame(p),r=go(p,p.likes==='love'?'hug':p.likes==='calm'?'lift':'shake'),hit=rot(inv(qy(p.a)),v),g=r.g={ped:p,th,y:clamp(y,p.rider?.04:-.3,.46),grip:clamp(1-max(0,len(v)-6)*.05,.5,1),f:[0,0,0],fv:[0,0,0],age:0,lost:null,last:null,vel:[0,0,0],acc:[0,0,0],slip:0,need:0,low:p.rider?.02:-.3,mood:p.likes};
+ function grab(p,th,y,v,foe){
+  const wary=p.wary>now,F=frame(p),r=go(p,foe?'shake':p.likes==='love'?'hug':p.likes==='calm'?'lift':'shake'),hit=rot(inv(qy(p.a)),v),g=r.g={ped:p,th,y:clamp(y,p.rider?.04:-.3,.46),grip:clamp(1-max(0,len(v)-6)*.05,.5,1),f:[0,0,0],fv:[0,0,0],age:0,lost:null,last:null,vel:[0,0,0],acc:[0,0,0],slip:0,need:0,low:p.rider?.02:-.3,mood:foe?'angry':p.likes,foe:!!foe};
   r.wary=wary;r.v[0]+=clamp(hit[2]*.42,-3.4,3.4);r.v[1]-=clamp(hit[0]*.42,-3.4,3.4);r.v[2]+=clamp(hit[0]*cos(th)-hit[2]*sin(th),-6,6)*.35;r.s=[clamp(v[0]*.12,-1.3,1.3),clamp(v[2]*.12,-1.3,1.3)];r.on=false;r.bt=0;r.dir=Math.random()<.5?-1:1;
-  if(p.likes==='scared'){r.vigor*=1.12;r.rate*=1.18}pose(p,r);place(g);E.tell?.({e:'hold',i:p.fi});gather(p,{p:p.fi},9,'cat');thump(g.p,.3);return g}
+  if(p.likes==='scared'){r.vigor*=1.12;r.rate*=1.18}pose(p,r);place(g);E.tell?.({e:'hold',i:p.fi});if(!foe)gather(p,{p:p.fi},9,'cat');thump(g.p,.3);return g}
+ // 被抓傷了:本來抱著貓的人也會開始甩
+ function provoke(g){const p=g.ped,r=p.r;if(!r||r.g!==g)return;g.foe=true;g.mood='angry';p.wary=now+90;p.walkOn=false;g.out=0;if(r.kind!=='shake'){r.kind='shake';r.t=.25;r.on=false;r.bt=0;r.amp=0;r.dir=1}else{r.on=true;r.bt=max(r.bt,.8)}r.face=1;r.v[2]+=(Math.random()<.5?-1:1)*2.4;r.v[0]-=1.1*cos(g.th)}
  // 貓現在該在哪裡:p 是身體底下的點、n 是表面朝外、t 是沿著身體往上,f 是被甩歪的角度
  function place(g){const F=g.ped.r?.F||frame(g.ped),s=skin(g.th,g.y),n=rot(F.q,s.n),p=add(world(F,s.p),n,g.out||0),u=rot(F.q,[0,1,0]),t=unit(add(u,n,-dot(u,n)));g.p=p;g.n=n;g.t=t;return g}
- function release(g,v,threw){const p=g.ped,r=p.r;if(!r||r.g!==g)return;r.g=null;p.shy=now+.9;if(p.likes!=='love')p.wary=now+60;p.petT=now+rnd(20,45);if(v){const h=rot(inv(qy(p.a)),v);r.v[0]-=h[2]*.3;r.v[1]+=h[0]*.3}const soft=p.likes==='love'||p.likes==='calm';go(p,soft?'bye':'after',{flee:p.likes==='scared',threw:!!threw,c:E.me?.()})}
+ function release(g,v,threw){const p=g.ped,r=p.r;if(!r||r.g!==g)return;r.g=null;p.shy=now+.9;if(p.likes!=='love')p.wary=now+60;p.petT=now+rnd(20,45);if(v){const h=rot(inv(qy(p.a)),v);r.v[0]-=h[2]*.3;r.v[1]+=h[0]*.3}if(g.foe){p.wary=now+90;go(p,'ouch',{part:g.hurt||'chest',by:E.me?.()});return}const soft=p.likes==='love'||p.likes==='calm';go(p,soft?'bye':'after',{flee:p.likes==='scared',threw:!!threw,c:E.me?.()})}
  // 腳掌要貼在衣服上的哪裡;離太遠就是抓不到
  function foot(g,w){const F=g.ped.r?.F;if(!F)return null;const l=local(F,w),s=skin(atan2(l[0],l[2]),clamp(l[1],-.5,.6)),d=sub(world(F,s.p),w);return len(d)>(g.grip<.55?.13:.24)?null:d}
  function clinging(p,r,h){ // 爪子要出多少力
   const g=r.g,kind=r.kind!=='shake';g.age+=h;place(g);const at0=(th,y)=>{const q=skin(th,y);return world(r.F,add(q.p,q.n,.09))},c=at0(g.th,g.y);if(g.last&&(g.y!==g.y0||g.th!==g.th0))g.last=add(g.last,sub(c,at0(g.th0,g.y0)));g.y0=g.y;g.th0=g.th;if(!g.last){g.last=c;return} // 貓自己爬動的位移不算,只看人甩了多少
   const v=sub(c,g.last).map(x=>x/h);if(g.age>.03)g.acc=g.acc.map((x,i)=>damp(x,(v[i]-g.vel[i])/h,60,h));g.vel=v;g.last=c;
-  const a=[g.acc[0],g.acc[1]+G,g.acc[2]],an=dot(a,g.n),at=len(add(a,g.n,-an)),need=g.need=hypot(max(0,-an)*1.15,at*.8),cap=58*g.grip;
+  const a=[g.acc[0],g.acc[1]+G,g.acc[2]],an=dot(a,g.n),at=len(add(a,g.n,-an)),need=g.need=hypot(max(0,-an)*1.15,at*.8)*(g.heavy||1),cap=58*g.grip;
   g.grip=kind?min(1,g.grip+h*.3):clamp(g.grip+h*(need<14?.05:-.03-.5*max(0,need/52-.3)**1.4)); // 被抱著就不費力
   // 身體跟著甩:以前腳為支點的擺。抓得越鬆擺得越大
   const R=rot(spin(g.f),add(g.t.map(x=>-x*.13),g.n,.09)),tq=cross(R,a.map(x=>-x)),K=kind?620:mix(45,420,g.grip);for(let i=0;i<3;i++){g.fv[i]+=(tq[i]/.035-K*g.f[i]-2*.32*sqrt(K)*g.fv[i])*h;g.f[i]+=g.fv[i]*h}const fl=len(g.f);if(fl>1.1)for(let i=0;i<3;i++){g.f[i]*=1.1/fl;g.fv[i]*=.8}
@@ -133,6 +137,21 @@ window.TownPeople=function(E){'use strict';
  const both=(p,r,f,w)=>{for(const i of[0,1])hand(r,i,f(i?-1:1,i),w)};
  // 嚇一跳:每一種被貓抓到的反應都從這裡開始
  const flinch=(p,r,g,F)=>{const back=cos(g.th)<0;r.face=1;if(once(r,'a'))voice(p,'wah');T(r,back?.1:-.1,0,0,.09);both(p,r,e=>world(F,[e*.42,.5,.22]),20)};
+ /* ---- 受傷的部位。p.inj 記每個部位傷得多重(0~1),由 town/harm.js 更新 ---- */
+ const HEAVY=.6,PARTS=['face','head','armL','armR','chest','belly','back','legL','legR'],hurtBad=p=>{const j=p.inj;return!!j&&PARTS.some(k=>j[k]>.3)};
+ // 這一格的關節位置(一格只算一次)
+ const limbs=p=>{const r=p.r;if(!r)return null;if(r.J)return r.J;if(r.K&&r.Kt===now)return r.K;r.Kt=now;return r.K=joints(p)};
+ function partAt(p,n){const F=frame(p),e=/R$/.test(n)?-1:1;if(n==='face')return add(F.N,rot(F.h,[0,.13*F.k,.17*F.k]));if(n==='head')return add(F.N,rot(F.h,[.03,.33*F.k,-.06*F.k]));
+  if(n[0]==='l'){const J=limbs(p);if(J){const i=e>0?0:1;return add(lerp(J.hip[i],J.knee[i],.62),J.ft,.07)}return add(F.P,rot(qy(p.a),[e*.1*F.k,-.26*F.k,.08]))}
+  return world(F,n[0]==='a'?[e*.33,.36,.02]:n==='chest'?[0,.43,.14]:n==='back'?[0,.32,-.15]:[0,.16,.14])}
+ // 兩隻手去按哪裡:最痛的先;手臂受傷要用另一隻手按,受傷的手垂著
+ function nurse(p,r,F,now){const j=p.inj||{},L=PARTS.filter(k=>(j[k]||0)>.1||k===now).sort((a,b)=>(b===now)-(a===now)||(j[b]||0)-(j[a]||0)),busy_=[false,false],put_=(i,w,k)=>{busy_[i]=true;hand(r,i,w,k)};r.worst=L[0];
+  for(const n of['armL','armR'])if((j[n]||0)>.3){const i=n==='armL'?0:1;put_(i,world(F,[(i?-1:1)*.3,-.06,.05+.05*sin((r.gait||0)*.5)]),6)} // 垂著、跟著身體晃
+  for(const n of L){if(busy_[0]&&busy_[1])break;const w=partAt(p,n);
+   if(n==='face'){for(const i of[0,1])if(!busy_[i])put_(i,add(w,rot(F.h,[(i?-1:1)*.055*F.k,-.01+.012*sin(r.t*11+i),.02])),24);break}
+   const i=n==='armL'?1:n==='armR'?0:n==='legL'?0:n==='legR'?1:busy_[0]?1:0,k=busy_[i]?(n[0]==='a'?-1:1-i):i;if(k<0||busy_[k])continue;
+   if(n==='belly'||n==='chest'){for(const q of[0,1])if(!busy_[q])put_(q,add(w,rot(F.q,[(q?-1:1)*.06,q*.03,0])),20)}else if(n==='back')put_(k,world(F,[(k?-1:1)*.17,.2,-.15]),16);else put_(k,w,20)}
+  for(const i of[0,1])if(!busy_[i])hand(r,i,world(F,[i?-.3:.3,.16+.06*sin((r.gait||0)+i*PI),.16-.1*sin((r.gait||0)+i*PI)]),12)}
  const ACT={
   shake(p,r,h){ // 生氣、害怕:想辦法甩掉
    const g=r.g,F=r.F,t=r.t,panic=p.likes==='scared',t1=r.wary||panic?.38:.8,back=cos(g.th)<0,cat=add(g.p,g.n,.11);r.look=add(cat,g.t,.1);
@@ -175,6 +194,36 @@ window.TownPeople=function(E){'use strict';
    if(t<1.15){T(r,-.14,0,0,.05);both(p,r,e=>world(F,[e*.27,.4,.33]),11);if(t>.55&&once(r,'b'))voice(p,r.threw?'hey':'hm')}
    else if(t<2.7){const u=(t-1.15)*2*PI*1.7;T(r,.12,.04*sin(u),.08*sin(u),.02);r.look=t<2?r.look:null;hand(r,0,world(F,[.02,.4-.2*(.5+.5*sin(u)),.2]),18);hand(r,1,world(F,[.12,.45-.18*(.5+.5*sin(u+PI)),.19]),18);if(sin(u)>.9&&t-(r.pat||0)>.4){r.pat=t;thump(F.P,.1)}}
    else{T(r,0,0,0,0);r.look=null;both(p,r,(e,i)=>rest(F,i,p),12);if(t>3.25){r.threw=false;end(p,12)}}},
+  down(){}, // 倒在地上:town/harm.js 和 town/doll.js
+  ouch(p,r,h){ // 被抓傷、啄傷:縮一下、按住受傷的地方、看是誰弄的,然後逃走。哪裡受傷,動作就不一樣
+   const F=r.F,t=r.t,Q0=r.part||'belly',by=seek({b:r.by}),B=by&&hypot(by[0]-p.x,by[2]-p.z)<40?by:null,mad=p.likes==='angry'&&!r.hard&&Q0!=='face',leg=Q0==='legL'?0:Q0==='legR'?1:-1,e=/R$/.test(Q0)?-1:1;p.walkOn=false;
+   if(once(r,'a'))voice(p,r.hard||Q0==='face'?'pain':r.tiny?'hm':'wah');r.face=t<.35?1:mad&&t>.8?3:2;
+   if(r.tiny){r.look=partAt(p,Q0);T(r,.3,0,0,.03);both(p,r,(q,i)=>rest(F,i,p),12);r.hop=t<.5&&leg>=0?[leg,.14*sin(min(1,t/.5)*PI)]:null;if(t>1.2)end(p,4);return}
+   nurse(p,r,F,r.part);const J=t<.22?1:0; // 剛被抓到的那一下
+   if(Q0==='face'||Q0==='head')T(r,J?-.34:.3+.06*sin(t*9),.12*sin(t*5),.1*sin(t*4),.05);else if(leg>=0){T(r,J?.42:.5,-e*.12,e*.1,.16);r.hop=t<.85?[leg,.17*smooth(0,.12,t)*smooth(.85,.6,t)]:null}else if(Q0==='back')T(r,J?-.42:-.2,e*.06,.12*sin(t*6),.03);else if(/^arm/.test(Q0))T(r,.14,-e*(J?.3:.14),e*(J?.45:.16),.04);else T(r,J?.62:.44,0,0,.12);
+   r.look=Q0==='face'?null:t<.7?partAt(p,Q0):B;if(t>.6&&Q0!=='face')turnTo(p,r,B,3);else r.yv=0;const K=leg===0||Q0==='armL'?1:0;
+   if(mad&&t>.8){if(once(r,'b'))voice(p,'hey');hand(r,K,world(F,[K?-.3:.3,.9+.06*sin(t*17),.22]),22)}
+   if(t>(mad?1.9:Q0==='face'?1.3:.95)){r.hop=null;if(p.rider){end(p,0);return}r.kind='bleed';r.t=0;r.yv=0}},
+  bleed(p,r,h){ // 受傷的人想辦法離開。跛腳、爬行、摀臉都在這裡;血流得越多越慢、越不穩
+   if(p.rider){end(p);return}const F=r.F,t=r.t,L=p.lost||0,w=smooth(.05,.33,L),j=p.inj||{},lm=[j.legL||0,j.legR||0],bad=lm[0]>=lm[1]?0:1,limp=smooth(.12,.7,lm[bad]),face=j.face||0,crawl=lm[0]>=HEAVY&&lm[1]>=HEAVY;p.walkOn=true;r.yv=0;r.hop=null;
+   r.cw=clamp((r.cw||0)+(crawl?h/1.1:-h/1.4));r.limp=crawl?null:limp>.02?[bad,limp]:null;
+   if(r.cw>0){ // 兩條腿都不能用:趴下來,兩手輪流往前撐,腳拖在後面
+    const c=smooth(0,1,r.cw);p.wk=mix(.25,.17,c)*(1-.5*w);r.gait+=h*3.1*(1-.4*w);const g=sin(r.gait);T(r,1.36*c,.13*g*c,.16*g*c,.645*c);r.nod=[.12*g,-.85*c,0];r.look=null;
+    for(const i of[0,1]){const u=i?-g:g,q=add(F.N,rot(F.pel,[(i?-1:1)*.24,0,.1+.27*u]));q[1]=base(p)+.05+.07*max(0,i?-cos(r.gait):cos(r.gait))*(1-abs(g));hand(r,i,c>.6?q:lerp(rest(F,i,p),q,c),15)}
+    r.face=L>.2?5:2;if((r.pr=(r.pr??.4)-h)<0){r.pr=rnd(1.6,3.2);voice(p,rand()<.7?'moan':'pain')}return}
+   r.nod=null;p.wk=mix(1.12,.3,w)*(1-.62*limp)*(face>.25?.5*(sin(t*1.25+r.ph)>-.35?1.15:.12):1);r.gait+=h*(3+5*p.wk);
+   const g=sin(r.gait),up=(j.head||0)>.3?.1:0,back=(j.back||0)>.2?-.24:0,gut=(j.belly||0)+(j.chest||0)>.2?.2:0,st=r.feet[bad].u<1?0:1; // st:重心正壓在壞腳上
+   r.dip=damp(r.dip||0,limp>.02&&st?1:0,9,h);const e=bad?-1:1;
+   T(r,.1+gut+back+.26*w+.04*g+limp*(.1+.14*r.dip),(.05+.13*w)*g+(.1*w+up)*sin(t*.9+1)+e*limp*(.05-.2*r.dip),.06*g+e*limp*.08*r.dip,.03+.12*w+limp*.09*r.dip);
+   nurse(p,r,F);if(face>.25)r.nod=[.1*sin(t*2.3),.42,0];
+   r.face=L>.2?5:2;r.look=face>.25?null:t%4<1.1&&r.worst?partAt(p,r.worst):null;if((r.pr=(r.pr??1.2)-h)<0){r.pr=rnd(2,4.2);voice(p,L>.2||rand()<.5?'moan':'sigh')}
+   if(!p.bad&&L<.07&&t>5&&max(limp>.3?1:0,face>.3?1:0)<1)end(p,10)},
+  rise(p,r,h){ // 昏倒或被撞倒之後爬起來
+   const F=r.F,t=r.t,u=smooth(.2,1.9,t);p.walkOn=false;r.look=null;r.yv=0;r.face=t<1?2:1;if(once(r,'a'))voice(p,'moan');T(r,mix(1.05,.2,u),0,.1*sin(t*3)*(1-u),mix(.52,.05,u));both(p,r,(e,i)=>lerp(add([F.P[0],base(p)+.42,F.P[2]],rot(F.pel,[e*.16,0,.3])),rest(F,i,p),u),14);
+   if(t>1&&(p.inj?.legL||0)>=HEAVY&&(p.inj?.legR||0)>=HEAVY){r.kind='bleed';r.t=0;r.cw=.75;return} // 腿撐不起來:直接用爬的
+   if(t>2.2){if(p.lost>.05||p.bad||hurtBad(p)){r.kind='bleed';r.t=0}else end(p,12)}},
+  call(p,r,h){ // 旁邊的人打電話求救
+   const F=r.F,t=r.t-(r.wait||0),q=seek(r.at)||eyes(r.F);r.look=q;r.face=1;if(t<0)return both(p,r,(e,i)=>rest(F,i,p),12);turnTo(p,r,q);T(r,.03,0,.04*sin(t*2),.01);r.phone=t>.4&&t<6?2:false;hand(r,1,t<6?world(F,[-.13,.72,.06]):rest(F,1,p),14);hand(r,0,t<6?world(F,[.24+.08*sin(t*5),.42+.1*sin(t*3.3),.3]):rest(F,0,p),11);if((r.pr=(r.pr??.6)-h)<0&&t<6){r.pr=rnd(.7,1.5);voice(p,rand()<.6?'hm':'hey')}if(t>6.8)end(p,14)},
   held(){}, // 被朋友的貓抓著:姿勢由 wear 直接擺
   pet(p,r,h){ // 喜歡貓的人看到貓:蹲下來招手,貓靠近就摸
    if(!r.cat){end(p);return}const F=r.F,t=r.t,c=r.cat,at=[c.x,c.y+(c.box?.[3]||.28),c.z],d=hypot(c.x-p.x,c.z-p.z),fwd=[sin(c.a),0,cos(c.a)],close=d<1&&!c.air&&(c.v||0)<1.3;r.face=4;r.look=add(at,[0,.05,0]);turnTo(p,r,at,4);
@@ -223,7 +272,7 @@ window.TownPeople=function(E){'use strict';
    if(mode==='angry'&&q<3.4){r.face=3;r.look=B;turnTo(p,r,B);const u=r.t*2*PI*2.7;T(r,-.06,0,0,.01);hand(r,K,world(F,[e*.3,.95+.06*sin(u),.2+.08*sin(u)]),24);hand(r,o,rest(F,o,p),10);if(once(r,'c'))voice(p,'hey');return}
    const u=q-(mode==='angry'?3.4:1.9);r.face=mode==='angry'?3:2;r.nod=u<.8?[.3*sin(u*2*PI*2.4),.12,0]:null;T(r,0,0,0,0);both(p,r,(s,i)=>rest(F,i,p),12);if(u>1.1)end(p,14)}};
  function hit(p,head,at){ // 被大便砸到
-  if(p.r?.g||p.r?.kind==='held')return;const r=go(p,'poo',{head,at,k:(at?.[0]||rnd(-1,1))>0?0:1,mode:p.r?.kind==='poo'?'angry':p.poo,by:E.me?.()});r.v[0]+=.7;r.v[3]+=.5;gather(p,{p:p.fi,y:1.6},7,'poo')}
+  if(p.r?.g||p.r?.kind==='down'||p.lost>.12||hurtBad(p)||p.r?.kind==='held')return;const r=go(p,'poo',{head,at,k:(at?.[0]||rnd(-1,1))>0?0:1,mode:p.r?.kind==='poo'?'angry':p.poo,by:E.me?.()});r.v[0]+=.7;r.v[3]+=.5;gather(p,{p:p.fi,y:1.6},7,'poo')}
  // 看到有趣的事(貓抓到鳥)
  const event=(at,what)=>gather({x:at[0],z:at[2]},at.map(v=>+v.toFixed(2)),what==='crash'?14:8,what);
 
@@ -258,11 +307,14 @@ window.TownPeople=function(E){'use strict';
    const b=local(F,m.p);if(b[1]>-.05&&b[1]<.6&&abs(b[0])<.25&&abs(b[2])<.17){b[2]=b[2]<0?-.17:.17;m.p=world(F,b)}}
   // 腳:踩著不動,離身體太遠才跨一步。騎士踩踏板,停下來左腳撐地
   const u=r.feet;if(c){for(const i of[0,1])u[i].p=onCar(p,i?PEG(1):lerp(PEG(0),FOOT,smooth(0,1,r.down)))}
-  else for(const i of[0,1]){const f=u[i],mv=p.walkOn?p.mv*.2:0,want=add(add([p.x,base(p),p.z],rot(F.pel,[(i?-1:1)*(.1+.05*clamp(r.x[3]*8)-.03*clamp((r.x[3]-.2)*4))*F.k,0,0])),[sin(p.a),0,cos(p.a)],mv),d=hypot(want[0]-f.p[0],want[2]-f.p[2]);if(f.u>=1&&u[1-i].u>=(mv?.75:1)&&d>(mv?.2+mv*.6:r.kind==='shake'?.15:.09)){f.u=0;f.a=f.p}if(f.u<1){f.u=min(1,f.u+h/(mv?.24:.17));const s=smooth(0,1,f.u);f.p=[mix(f.a[0],want[0],s),base(p)+sin(f.u*PI)*.075,mix(f.a[2],want[2],s)]}else f.p[1]=base(p)}
+  else if(r.cw>.02&&r.kind==='bleed')for(const i of[0,1]){const f=u[i],c=smooth(0,1,r.cw),e=i?-1:1,w=add([p.x,base(p)+.055,p.z],rot(F.pel,[(.13+.03*sin(r.gait*.5+i))*e*F.k,0,-.74*c*F.k]));f.p=f.p.map((v,j)=>damp(v,w[j],c<1?6:14,h));f.u=1}
+  else for(const i of[0,1]){if(r.hop&&r.hop[0]===i){const w=add([p.x,base(p)+r.hop[1],p.z],rot(F.pel,[(i?-.1:.1)*F.k,0,.06]));u[i].p=u[i].p.map((v,j)=>damp(v,w[j],16,h));u[i].u=1;continue}
+   const lame=r.limp&&r.limp[0]===i?r.limp[1]:0,good=r.limp&&r.limp[0]!==i?r.limp[1]:0; // 跛腳:壞的那隻拖著走、抬不高,好的那隻要趕快踩下去接重量
+   const f=u[i],mv=p.walkOn?p.mv*.2*(1-.45*good):0,want=add(add([p.x,base(p),p.z],rot(F.pel,[(i?-1:1)*(.1+.05*clamp(r.x[3]*8)-.03*clamp((r.x[3]-.2)*4))*F.k,0,0])),[sin(p.a),0,cos(p.a)],mv),d=hypot(want[0]-f.p[0],want[2]-f.p[2]);if(f.u>=1&&u[1-i].u>=(mv?.75:1)&&d>(mv?.2+mv*.6:r.kind==='shake'?.15:.09)){f.u=0;f.a=f.p}if(f.u<1){f.u=min(1,f.u+h/(mv?.24*(1+.75*lame-.3*good):.17));const s=smooth(0,1,f.u);f.p=[mix(f.a[0],want[0],s),base(p)+sin(f.u*PI)*.075*(1-.85*lame),mix(f.a[2],want[2],s)]}else f.p[1]=base(p)}
   if(r.g)clinging(p,r,h)}
  function update(dt,frozen){
   now+=dt;E.before?.();const n=max(1,Math.ceil(dt/H-1e-6)),h=dt/n;if(dt>0){let any=false;for(const p of busy)if(p.rider)any=true;if(any)S.poseAll();notice(dt);
-   for(const p of busy){if(p.r.kind==='held'){if((p.r.miss=(p.r.miss||0)+dt)>1.6)go(p,'after',{},true);continue}if(frozen&&p.r.g)continue;if(p.st==='in'){if(p.r.g)letgo(p,p.r,[0,0,0],true);if(p.r)end(p);continue}
+   for(const p of busy){if(p.r.kind==='down'){if(E2.harm)E2.harm.lie(p,p.r,dt);else end(p);continue}if(p.r.kind==='held'){if((p.r.miss=(p.r.miss||0)+dt)>1.6)go(p,'after',{},true);continue}if(frozen&&p.r.g)continue;if(p.st==='in'){if(p.r.g)letgo(p,p.r,[0,0,0],true);if(p.r)end(p);continue}
     // 會自己移動的(車上的、抱著貓走路的):這一格的位移分成小步走,貓才不會被當成瞬間移動
     const X=p.X||[p.x,p.z,p.a];if(p.rider)seat(p);const Y=[p.x,p.z,p.a],glide=(p.rider||p.walkOn)&&hypot(Y[0]-X[0],Y[1]-X[1])<3;
     for(let i=0;i<n&&p.r;i++){if(glide){const u=(i+1)/n;p.x=mix(X[0],Y[0],u);p.z=mix(X[1],Y[1],u);p.a=wrap(X[2]+wrap(Y[2]-X[2])*u)}step(p,p.r,h)}
@@ -283,7 +335,7 @@ window.TownPeople=function(E){'use strict';
  function wearing(g){const p=g.ped,r=p.r;if(!r||r.g!==g)return null;const L=v=>{const x=v[0]-p.x,z=v[2]-p.z,c=cos(p.a),s=sin(p.a);return[c*x-s*z,v[1],s*x+c*z]};return[p.fi,(p.walkOn?1:0)|(p.on?2:0)|r.face<<2,p.x,p.z,p.a,...r.x,r.tw||0,...r.h,...L(r.hands[0].p),...L(r.hands[1].p),...L(r.feet[0].p),...L(r.feet[1].p),p.pi||0]}
  function wear(q){const p=folk[q[0]];if(!p||p.r?.g||p.r?.kind!=='held'&&p.bare>now)return null;if(p.st==='in')p.st='stay';const r=p.r?.kind==='held'?p.r:go(p,'held',{},true),f=q[1];r.miss=0;r.F=null;
   if(p.rider){seat(p);if(!(f&1))p.rider.halt=.3}else{p.x=q[2];p.z=q[3];p.a=q[4];if(p.path){p.pi=clamp(q[25]|0,0,p.path.length-1);const w=f&2&&p.path[p.pi].e.cw||null;if((p.on||null)!==w){if(p.on)p.on.peds--;p.on=w;if(w)w.peds++}}}
-  r.o=[p.x,p.z];r.x=q.slice(5,9);r.tw=q[9];r.h=q.slice(10,13);r.face=clamp(f>>2&7,0,5);const W=i=>{const c=cos(p.a),s=sin(p.a),[x,y,z]=q.slice(i,i+3);return[p.x+c*x+s*z,y,p.z-s*x+c*z]};for(const i of[0,1]){r.hands[i].p=W(13+i*3);r.feet[i].p=W(19+i*3)}pose(p,r);return p}
+  r.o=[p.x,p.z];r.x=q.slice(5,9);r.tw=q[9];r.h=q.slice(10,13);r.face=clamp(f>>2&7,0,6);const W=i=>{const c=cos(p.a),s=sin(p.a),[x,y,z]=q.slice(i,i+3);return[p.x+c*x+s*z,y,p.z-s*x+c*z]};for(const i of[0,1]){r.hands[i].p=W(13+i*3);r.feet[i].p=W(19+i*3)}pose(p,r);return p}
  // 車撞到動物:按喇叭;機車騎士自己也嚇到
  const shock=(R,c)=>{const p=c.t==='scooter'&&riders.find(q=>q.rider===c);if(p){seat(p);if(!p.busy)go(p,'gasp',{at:R.at.map(v=>+v.toFixed(2)),wait:.1})}else setTimeout(()=>horn(R.at),260);event(R.at,'crash')};
  const kindOf=p=>p.r?OWN.has(p.r.kind)?2:1:0,quit=p=>{if(p.r&&!p.r.g)end(p)};
@@ -296,7 +348,26 @@ window.TownPeople=function(E){'use strict';
     const b=local(F,w);if(b[1]<-.02||b[1]>.62)continue;const th=atan2(b[0],b[2]),s=skin(th,clamp(b[1],0,.6)),arm=b[1]>.42&&abs(b[0])<.34&&abs(b[2])<.1;if(hypot(b[0],b[2])>hypot(s.p[0],s.p[2])+.015&&!arm)continue;
     const up=b[1]>.5||arm;const v=up?[clamp(b[0],-.2,.2),HIP+.603,clamp(b[2],-.1,.1)]:[s.p[0]*1.01,HIP+b[1],s.p[2]*1.01];return{p,head:false,at:[v[0],v[1]-HIP,v[2]],v:v.map(q=>q*F.k),n:up?[0,1,0]:s.n,w}}}return null}
  // 黏在人身上的東西:給靜止站姿的座標,回傳現在的位置和轉向
- function stick(p,v){const F=frame(p),h=v[1]>1.45*F.k;return h?{o:add(F.N,rot(F.h,[v[0],v[1]-(HIP+NECK)*F.k,v[2]])),q:F.h}:{o:add(F.P,rot(F.q,[v[0],v[1]-HIP*F.k,v[2]])),q:F.q}}
+ function stick(p,v){const F=frame(p),k=F.k,y=v[1]/k,x=v[0]/k,J=limbs(p);
+  if(J&&(y<.8||abs(x)>.3&&y<1.32)){ // 腿和手臂上的:跟著那一節骨頭
+   const i=x>=0?0:1,arm=y>=.8,[a,b,top,l]=arm?[J.sh[i],J.elb[i],1.37,ARM[0]]:y>.42?[J.hip[i],J.knee[i],.84,.42]:[J.knee[i],J.ank[i],.42,.4],Y=unit(sub(a,b));let X=cross(Y,arm?J.fb:J.ft);X=len(X)<1e-3?[1,0,0]:unit(X);const Z=cross(X,Y),o=add(add(lerp(a,b,clamp((top-y)/l)),X,(x-(arm?(i?-SH[0]:SH[0]):i?-.1:.1))*k),Z,v[2]),w=X[0]+Y[1]+Z[2];
+   let q;if(w>0){const s=sqrt(w+1)*2;q=[(Y[2]-Z[1])/s,(Z[0]-X[2])/s,(X[1]-Y[0])/s,s/4]}else if(X[0]>Y[1]&&X[0]>Z[2]){const s=sqrt(1+X[0]-Y[1]-Z[2])*2;q=[s/4,(Y[0]+X[1])/s,(Z[0]+X[2])/s,(Y[2]-Z[1])/s]}else if(Y[1]>Z[2]){const s=sqrt(1+Y[1]-X[0]-Z[2])*2;q=[(Y[0]+X[1])/s,s/4,(Z[1]+Y[2])/s,(Z[0]-X[2])/s]}else{const s=sqrt(1+Z[2]-X[0]-Y[1])*2;q=[(Z[0]+X[2])/s,(Z[1]+Y[2])/s,s/4,(X[1]-Y[0])/s]}return{o,q}}
+  return y>1.45?{o:add(F.N,rot(F.h,[v[0],v[1]-(HIP+NECK)*k,v[2]])),q:F.h}:{o:add(F.P,rot(F.q,[v[0],v[1]-HIP*k,v[2]])),q:F.q}}
+
+ // 這一刻每個關節在哪裡(反應中的人和騎士)。剛從地上爬起來時,從倒下的樣子慢慢接回來
+ function joints(p){const r=p.r,F=r?.F||frame(p),k=tall(p),car=p.rider,J={P:F.P,q:F.q,N:F.N,h:F.h,hip:[],knee:[],ank:[],sh:[],elb:[],wr:[],fw:rot(F.pel,car?[0,.75,.6]:[0,0,1]),ft:rot(F.pel,[0,0,1]),fb:rot(F.q,[0,0,1])};
+  for(const s of[0,1]){const g=s?-1:1,a=add([p.x,car?base(p)+.84:base(p)+(.84-r.x[3])*k,p.z],rot(F.pel,[g*.1*k,0,0])),[b,q]=reach(a,r?r.feet[s].p:onCar(p,PEG(s)),LEG[0]*k,LEG[1]*k,J.fw),u=world(F,[g*SH[0],SH[1],0]),[m,w]=reach(u,r?r.hands[s].p:onCar(p,BAR(s)),ARM[0]*k,ARM[1]*k,rot(F.q,[g*.7,-.55,-.5]));J.hip[s]=a;J.knee[s]=b;J.ank[s]=q;J.sh[s]=u;J.elb[s]=m;J.wr[s]=w}
+  const o=r?.b0;if(o){const u=smooth(0,1.3,r.t);if(u>=1)r.b0=null;else{const S=(a,b)=>{const d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3]<0?-1:1,q=a.map((v,i)=>mix(v,b[i]*d,u)),l=hypot(...q);return q.map(v=>v/l)};J.q=S(o.q,J.q);J.h=S(o.h,J.h);for(const n of['P','N','fw','ft','fb'])J[n]=lerp(o[n],J[n],u);for(const n of['hip','knee','ank','sh','elb','wr'])for(const s of[0,1])J[n][s]=lerp(o[n][s],J[n][s],u)}}return J}
+ /* 世界座標的一點對應到身上哪裡(給傷口用)。v:靜止站姿的座標、n:朝外、part:哪個部位 */
+ function spot(p,w){const F=frame(p),a=rot(inv(F.h),sub(w,F.N)).map(v=>v/F.k);if(a[1]>.06&&hypot(a[0],a[1]-.2,a[2])<.5)return patchAt(p,atan2(a[0],a[2]),.6+a[1]);const b=local(F,w);if(abs(b[0])>.2&&b[1]>.08)return patchAt(p,b[0]>0?PI/2:-PI/2,clamp(b[1],.14,.44),true);
+  if(b[1]<-.03){const J=limbs(p),i=J?len(sub(lerp(J.hip[0],J.knee[0],.7),w))<len(sub(lerp(J.hip[1],J.knee[1],.7),w))?0:1:b[0]>=0?0:1;return legAt(p,i,atan2(b[0]-(i?-.1:.1),b[2]),clamp(b[1],-.6,-.08))}return patchAt(p,atan2(b[0],b[2]),clamp(b[1],0,.56))}
+ const legAt=(p,i,th,y)=>{const k=tall(p);return{v:[((i?-.1:.1)+sin(th)*.088)*k,(HIP+y)*k,cos(th)*.095*k],n:[sin(th),0,cos(th)],part:i?'legR':'legL'}};
+ // th:繞身體的角度(0 是正面);y:從髖部算起的高度,負的是腿,.6 以上是頭
+ function patchAt(p,th,y,arm){const k=tall(p),S=sin(th),c=cos(th);if(y<-.03)return legAt(p,S>=0?0:1,th,y);
+  if(y>.6){const f=c>.25,t=y>.88;return{v:(t?[S*.06,1.42+.345,c*.06]:f?[clamp(S*.12,-.09,.09),1.42+clamp(y-.6,.07,.2),.137]:abs(S)>abs(c)?[sign(S)*.14,1.42+.2,c*.08]:[S*.1,1.42+.22,-.165]).map(q=>q*k),n:t?[0,1,0]:f?[0,0,1]:abs(S)>abs(c)?[sign(S),0,0]:[0,0,-1],part:f&&!t?'face':'head'}}
+  if(arm||abs(S)>.93&&y>.14&&y<.46){const e=S>=0?1:-1;return{v:[e*.335*k,(HIP+clamp(y,.16,.44))*k,0],n:[e,0,0],part:e>0?'armL':'armR'}}
+  const s=skin(th,y);return{v:[s.p[0]*1.03*k,(HIP+y)*k,s.p[2]*1.03*k],n:s.n,part:c<-.1?'back':y>.3?'chest':'belly'}}
+ const PATCH={face:[0,.74],head:[.6,.95],armL:[PI/2,.32],armR:[-PI/2,.32],chest:[0,.42],belly:[0,.15],back:[PI,.32],legL:[.5,-.26],legR:[-.5,-.26]},partSpot=(p,n)=>patchAt(p,PATCH[n][0]+rnd(-.25,.25),PATCH[n][1]+rnd(-.03,.03));
 
  /* ---- 畫面 ---- */
  let tick=0;
@@ -304,10 +375,8 @@ window.TownPeople=function(E){'use strict';
   const dt=clamp(t-tick,0,.1);tick=t;let n=0;const f=[0,0,0,0],e=cam.matrixWorld.elements,cx=e[12],cy=e[13],cz=e[14];
   let nc=0,nh=0;phones.length=0;
   folk.forEach((p,i)=>{const car=p.rider;if(p.st==='in'||!see(car||p)){p.gw=p.mv?1:0;return}const k=tall(p),r=p.r,c=tint[i],j=n*2;let N,h;
-   if(r?.F||car){const F=r?.F||frame(p),fw=rot(F.pel,car?[0,.75,.6]:[0,0,1]),fb=rot(F.q,[0,0,1]);set(mB,n,F.P,F.q,k);N=F.N;h=F.h;
-    for(const s of[0,1]){const g=s?-1:1,a=add([p.x,car?base(p)+.84:base(p)+(.84-r.x[3])*k,p.z],rot(F.pel,[g*.1*k,0,0])),[b,q]=reach(a,r?r.feet[s].p:onCar(p,PEG(s)),LEG[0]*k,LEG[1]*k,fw);bone(mT,j+s,a,b,fw,k);bone(mS,j+s,b,q,rot(F.pel,[0,0,1]),k);
-     const u=world(F,[g*SH[0],SH[1],0]),[m,w]=reach(u,r?r.hands[s].p:onCar(p,BAR(s)),ARM[0]*k,ARM[1]*k,rot(F.q,[g*.7,-.55,-.5]));bone(mU,j+s,u,m,fb,k);bone(mA,j+s,m,w,fb,k)}
-    if(car){set(mC,nc,N,h,k);mC.setColorAt(nc++,HELM[p.c2*HELM.length|0])}if(r?.phone&&nh<16)set(mP,nh++,add(lerp(r.hands[0].p,r.hands[1].p,.5),rot(F.h,[0,.05,.01])),F.h,k)}
+   if(r?.F||car){const q=r?.J||joints(p);if(r){r.K=q;r.Kt=now}set(mB,n,q.P,q.q,k);N=q.N;h=q.h;for(const s of[0,1]){bone(mT,j+s,q.hip[s],q.knee[s],q.fw,k);bone(mS,j+s,q.knee[s],q.ank[s],q.ft,k);bone(mU,j+s,q.sh[s],q.elb[s],q.fb,k);bone(mA,j+s,q.elb[s],q.wr[s],q.fb,k)}
+    if(car){set(mC,nc,N,h,k);mC.setColorAt(nc++,HELM[p.c2*HELM.length|0])}if(r?.phone&&nh<16)set(mP,nh++,r.phone===2?add(q.wr[1],rot(h,[.02,.05,.02])):add(lerp(r.hands[0].p,r.hands[1].p,.5),rot(h,[0,.05,.01])),h,k)}
    else{const y=base(p),a=p.a,g=p.gw=damp(p.gw??0,p.mv?1:0,12,dt),w=sin(p.ph)*.55*g,q=cos(p.ph),b=y+abs(q)*.04*g,X=cos(a)*k,Z=-sin(a)*k;put(mB,n,p.x,b+HIP*k,p.z,a,k,k,k);N=[p.x,b+(HIP+NECK)*k,p.z];h=p.hy||p.hp?qm(qy(a),qm(qy(p.hy||0),qx(p.hp||0))):null;
     for(const s of[0,1]){const o=s?-1:1,v=w*o,x=p.x+X*.1*o,z=p.z+Z*.1*o,H0=b+.84*k,l=LEG[0]*k;leg(mT,j+s,x,H0,z,a,v,k);leg(mS,j+s,x-l*sin(a)*sin(v),H0-l*cos(v),z-l*cos(a)*sin(v),a,v+.62*g*max(0,-q*o),k);
      const A=-v*.75,x1=p.x+X*SH[0]*o,z1=p.z+Z*SH[0]*o,y1=b+(HIP+SH[1])*k,m=ARM[0]*k;leg(mU,j+s,x1,y1,z1,a,A,k);leg(mA,j+s,x1-m*sin(a)*sin(A),y1-m*cos(A),z1-m*cos(a)*sin(A),a,A-.1-.25*g,k)}}
@@ -315,5 +384,5 @@ window.TownPeople=function(E){'use strict';
    const x=cx-N[0],y=cy-N[1],z=cz-N[2];if(x*x+y*y+z*z<(r?3600:900)){const d=h?rot(h,[0,0,1]):[sin(p.a),0,cos(p.a)];if(d[0]*x+d[1]*y+d[2]*z>0){const K=r?r.face:0,o=mF[K];if(f[K]<o.instanceMatrix.count){if(h)set(o,f[K]++,N,h,k);else put(o,f[K]++,N[0],N[1],N[2],p.a,k,k,k)}}}
    mB.setColorAt(n,c[0]);mH.setColorAt(n,c[2]);for(const s of[0,1]){mU.setColorAt(j+s,c[0]);mA.setColorAt(j+s,c[2]);mT.setColorAt(j+s,c[1]);mS.setColorAt(j+s,c[1])}n++});
   for(const o of all){o.count=o===mB||o===mH?n:n*2;o.visible=n>0;o.instanceMatrix.needsUpdate=o.instanceColor.needsUpdate=true}for(const[o,q]of[[mC,nc],[mP,nh]]){o.count=q;o.visible=q>0;if(q)o.instanceMatrix.needsUpdate=true}mC.instanceColor.needsUpdate=true;mF.forEach((o,i)=>{o.count=f[i];o.visible=f[i]>0;if(f[i])o.instanceMatrix.needsUpdate=true})}
- return{riders,folk,hosts:folk,shock,remote,wearing,wear,HOLD,kindOf,quit,event,go,update,draw,near,touch,place,foot,release,strike,hit,stick,frame,busy,voice,spin,rot,get now(){return now}}
+ const E2={riders,folk,joints,spot,patchAt,partSpot,partAt,PARTS,HEAVY,hurtBad,provoke,grab,end,tall,gather,seek,hash,hosts:folk,shock,remote,wearing,wear,HOLD,kindOf,quit,event,go,update,draw,near,touch,place,foot,release,strike,hit,stick,frame,busy,voice,spin,rot,get now(){return now}};return E2
 };

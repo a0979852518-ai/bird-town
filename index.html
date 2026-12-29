@@ -72,7 +72,7 @@ body.gone #c{filter:grayscale(.85) brightness(.72);transition:filter .8s}body.go
 <section class="plate" id="who" hidden><div><b id="wn"></b><span id="wd"></span></div><button id="wx">放開</button></section>
 <nav class="plate" id="bar"><button id="bBird" aria-pressed="false">當鳥</button><button id="bMap" aria-pressed="true">俯瞰</button><button id="bFol" aria-pressed="false">跟隨</button><button id="bFly" aria-pressed="false">巡覽</button><i></i><button id="bPause" aria-pressed="false">暫停</button><button id="bSpd" aria-label="模擬速度">1×</button></nav>
 <div id="fly" hidden><p id="say" hidden></p><p id="tip"></p><div id="mark" hidden><span id="markT"></span></div><div id="red"></div><div id="tags"></div><div class="plate" id="mates" hidden><strong id="mateT"></strong><small id="mine"></small></div><p id="fps" hidden></p><div id="dead" hidden><h2 id="deadH">麻雀死了</h2><p id="deadT"></p><p>按 Space 重生</p></div><div class="plate" id="meter"><div class="hp"><span>血量</span><b id="hp">100</b></div><div class="bar"><i id="hbar"></i></div><b id="kmh" class="v">0</b><small>公里／時</small><div class="bar"><i id="kbar"></i></div><span>離地 <span id="alt">0.0</span> 公尺　<span id="mic"></span></span><div id="eM"><span>升降 <span id="vs">0.0</span> 公尺／秒</span><span id="eSay"></span><div style="height:8px"></div><span>體力</span><div class="bar"><i id="ebar"></i></div><div class="two"><span>左翼</span><span>右翼</span><div class="bar"><i id="wL"></i></div><div class="bar"><i id="wR"></i></div></div></div></div></div>
-<section id="go" hidden><div class="plate"><h2 id="goT">禾雀鎮</h2><div id="goL"><div id="goR0" role="group" aria-label="選角色"><button id="rBird" aria-pressed="true">麻雀</button><button id="rCat" aria-pressed="false">橘貓</button><button id="rEagle" aria-pressed="false">老鷹</button></div><dl id="dBird"><dt>滑鼠</dt><dd>控制方向</dd><dt>W</dt><dd>拍翅往前飛，放開就滑翔，太慢會掉下去</dd><dt>S</dt><dd>煞車，按住就拍翅停在空中</dd><dt>A　D</dt><dd>大角度轉彎</dd><dt>Shift</dt><dd>按住加速，往下衝時會收翅</dd><dt>Space</dt><dd>起飛，飛行時降落在圓圈標示處</dd><dt>滑鼠中鍵</dt><dd>大便，會永久留在小鎮裡</dd><dt>小心</dt><dd>停在地上時貓會來抓你，看到提示就快飛；停在馬路上會被車撞</dd><dt>V</dt><dd>切換第一人稱、第三人稱</dd><dt>Q</dt><dd>換角色：麻雀、橘貓、老鷹</dd><dt>其他</dt><dd>滾輪調鏡頭遠近、T 回起點、N 聲音、F 顯示 FPS、1 2 3 換體型、R 開麥說話、C 去找貓</dd></dl><dl id="dCat"><dt>滑鼠</dt><dd>看四周，移動方向跟著視線</dd><dt>WASD</dt><dd>散步，按住 Shift 先小跑再奔跑</dd><dt>Space</dt><dd>跳，按久一點跳得比較高</dd><dt>爬牆</dt><dd>往牆、柱子、電線桿或樹幹走就會爬上去。W 上、S 下、A D 橫移，爬到頂會自己翻上去</dd><dt>牆上</dt><dd>Space 往外蹬，按著 W 是往上竄，C 放手</dd><dt>小心車</dt><dd>過馬路會被車撞飛，車速快會直接撞死</dd><dt>抓小鳥</dt><dd>C 潛行靠近，右鍵飛撲，抓到後按 E 吃掉（會回血）</dd><dt>路人</dt><dd>往人或機車騎士身上跳（W＋Space）會抓住他。有人會抱你、摸你，有人會把你甩掉</dd><dt>動作</dt><dd>C 潛行、X 坐下、E 或左鍵伸爪、右鍵飛撲、Z 伸懶腰。放著不動，貓會自己張望、嗅聞</dd><dt>小心</dt><dd>從兩層樓半以上掉下來會失去平衡，太高會摔死</dd><dt>其他</dt><dd>V 第一人稱、Q 換角色、滾輪調遠近、T 回地盤、N 聲音、F 顯示 FPS、R 開麥說話</dd></dl><dl id="dEagle"><dt>滑鼠</dt><dd>決定要飛的方向，老鷹很重，會慢慢轉過去</dd><dt>Space</dt><dd>起飛：平地要助跑，站在高處會直接蹬出去。飛行時降落在圓圈標示處</dd><dt>W</dt><dd>強力拍翼，拍完就回到滑翔。按住會維持一般飛行速度</dd><dt>Shift</dt><dd>衝刺，很耗體力</dd><dt>A　D</dt><dd>收左翼、收右翼，會往那一側傾斜轉彎。一起按就收翅俯衝</dd><dt>Z　C</dt><dd>抬高左翼、抬高右翼</dd><dt>S</dt><dd>抬高身體煞車</dd><dt>滑鼠中鍵</dt><dd>大便，會永久留在小鎮裡</dd><dt>爬升</dt><dd>俯衝後拉起來，或在有細塵往上飄的地方盤旋</dd><dt>失速</dt><dd>太慢又抬頭就會往下掉，把視線往下看就能恢復</dd><dt>地面</dt><dd>WASD 走路，Shift 快走，E 跳一下。走在馬路上會被車撞</dd><dt>其他</dt><dd>V 第一人稱、Q 換角色、滾輪調遠近、T 到雕像頭頂、N 聲音、F 顯示 FPS、R 開麥說話</dd></dl></div><div id="goR"><div id="goN"><h3>和朋友一起玩</h3><label>你的名字<input id="nName" maxlength="10" placeholder="麻雀" autocomplete="off"></label><button id="nOpen">開房間</button><div id="nRoom" hidden><p>把連結傳給朋友，打開就會出現在同一個小鎮。最多 4 個人。</p><input id="nLink" readonly aria-label="房間連結"><button id="nCopy">複製連結</button><button id="nLeave">離開房間</button></div><p id="nMsg" role="status" hidden></p><div id="nVoice"><button id="nMic">開麥（R）</button><button id="nTry">試聽我的鳥聲</button><p>朋友聽到的你會像小鳥一樣尖，飛得越遠越小聲。戴耳機效果最好。</p><p id="vMsg" role="status" hidden></p></div></div><label id="goS">飛行速度<input id="pace" type="range" min="0.5" max="1" step="0.05" value="1"><span id="paceT"></span></label><button id="goB">點一下開始飛</button><button id="goM">看小鎮地圖（Tab）</button><button id="goP" hidden></button></div></div></section>
+<section id="go" hidden><div class="plate"><h2 id="goT">禾雀鎮</h2><div id="goL"><div id="goR0" role="group" aria-label="選角色"><button id="rBird" aria-pressed="true">麻雀</button><button id="rCat" aria-pressed="false">橘貓</button><button id="rEagle" aria-pressed="false">老鷹</button></div><dl id="dBird"><dt>滑鼠</dt><dd>控制方向</dd><dt>W</dt><dd>拍翅往前飛，放開就滑翔，太慢會掉下去</dd><dt>S</dt><dd>煞車，按住就拍翅停在空中</dd><dt>A　D</dt><dd>大角度轉彎</dd><dt>Shift</dt><dd>按住加速，往下衝時會收翅</dd><dt>Space</dt><dd>起飛，飛行時降落在圓圈標示處</dd><dt>滑鼠中鍵</dt><dd>大便，會永久留在小鎮裡</dd><dt>小心</dt><dd>停在地上時貓會來抓你，看到提示就快飛；停在馬路上會被車撞</dd><dt>V</dt><dd>切換第一人稱、第三人稱</dd><dt>Q</dt><dd>換角色：麻雀、橘貓、老鷹</dd><dt>其他</dt><dd>滾輪調鏡頭遠近、T 回起點、N 聲音、F 顯示 FPS、1 2 3 換體型、R 開麥說話、C 去找貓</dd></dl><dl id="dCat"><dt>滑鼠</dt><dd>看四周，移動方向跟著視線</dd><dt>WASD</dt><dd>散步，按住 Shift 先小跑再奔跑</dd><dt>Space</dt><dd>跳，按久一點跳得比較高</dd><dt>爬牆</dt><dd>往牆、柱子、電線桿或樹幹走就會爬上去。W 上、S 下、A D 橫移，爬到頂會自己翻上去</dd><dt>牆上</dt><dd>Space 往外蹬，按著 W 是往上竄，C 放手</dd><dt>小心車</dt><dd>過馬路會被車撞飛，車速快會直接撞死</dd><dt>抓小鳥</dt><dd>C 潛行靠近，右鍵飛撲，抓到後按 E 吃掉（會回血）</dd><dt>路人</dt><dd>往人或機車騎士身上跳（W＋Space）會抓住他。有人會抱你、摸你，有人會把你甩掉</dd><dt>抓傷人</dt><dd>抓在身上時左鍵抓、右鍵咬，用 W A S D 換位置，抓到腿會跛腳、抓到臉會摀臉；在地上按 E 抓腳</dd><dt>動作</dt><dd>C 潛行、X 坐下、E 或左鍵伸爪、右鍵飛撲、Z 伸懶腰。放著不動，貓會自己張望、嗅聞</dd><dt>小心</dt><dd>從兩層樓半以上掉下來會失去平衡，太高會摔死</dd><dt>其他</dt><dd>V 第一人稱、Q 換角色、滾輪調遠近、T 回地盤、N 聲音、F 顯示 FPS、R 開麥說話</dd></dl><dl id="dEagle"><dt>滑鼠</dt><dd>決定要飛的方向，老鷹很重，會慢慢轉過去</dd><dt>Space</dt><dd>起飛：平地要助跑，站在高處會直接蹬出去。飛行時降落在圓圈標示處</dd><dt>W</dt><dd>強力拍翼，拍完就回到滑翔。按住會維持一般飛行速度</dd><dt>Shift</dt><dd>衝刺，很耗體力</dd><dt>A　D</dt><dd>收左翼、收右翼，會往那一側傾斜轉彎。一起按就收翅俯衝</dd><dt>Z　C</dt><dd>抬高左翼、抬高右翼</dd><dt>S</dt><dd>抬高身體煞車</dd><dt>滑鼠中鍵</dt><dd>大便，會永久留在小鎮裡</dd><dt>爬升</dt><dd>俯衝後拉起來，或在有細塵往上飄的地方盤旋</dd><dt>失速</dt><dd>太慢又抬頭就會往下掉，把視線往下看就能恢復</dd><dt>抓獵物</dt><dd>準星對著小鳥、貓或大人按 E 俯衝抓取。抓到後按住 E 抓緊、X 放開，落地後按 E 吃。越重掙扎越厲害，大人提不起來：點 E 抓傷，按住 E 抓著不放</dd><dt>地面</dt><dd>WASD 走路，Shift 快走，E 跳一下。走在馬路上會被車撞</dd><dt>其他</dt><dd>V 第一人稱、Q 換角色、滾輪調遠近、T 到雕像頭頂、N 聲音、F 顯示 FPS、R 開麥說話</dd></dl></div><div id="goR"><div id="goN"><h3>和朋友一起玩</h3><label>你的名字<input id="nName" maxlength="10" placeholder="麻雀" autocomplete="off"></label><button id="nOpen">開房間</button><div id="nRoom" hidden><p>把連結傳給朋友，打開就會出現在同一個小鎮。最多 4 個人。</p><input id="nLink" readonly aria-label="房間連結"><button id="nCopy">複製連結</button><button id="nLeave">離開房間</button></div><p id="nMsg" role="status" hidden></p><div id="nVoice"><button id="nMic">開麥（R）</button><button id="nTry">試聽我的鳥聲</button><p>朋友聽到的你會像小鳥一樣尖，飛得越遠越小聲。戴耳機效果最好。</p><p id="vMsg" role="status" hidden></p></div></div><label id="goS">飛行速度<input id="pace" type="range" min="0.5" max="1" step="0.05" value="1"><span id="paceT"></span></label><button id="goB">點一下開始飛</button><button id="goM">看小鎮地圖（Tab）</button><button id="goP" hidden></button></div></div></section>
 <div id="load">正在蓋城鎮…</div>
 
 <!--
@@ -476,7 +476,7 @@ function goal(p){ // 依身分與時刻決定下一個去處
   else if(p.role==='clerk')Object.assign(w,h<21?{shop:7,market:1}:{home:5});
   else Object.assign(w,h<11?{market:5,shop:2,school:1}:h<17?{shop:4,park:2,home:2,temple:1}:{home:3,market:2,park:2,canal:2});
   let t=rnd()*Object.values(w).reduce((a,b)=>a+b,0),k='home';for(const q in w)if((t-=w[q])<=0){k=q;break}
-  if(k==='home')return p.home;
+  if(k==='home'||p.lost>.05||p.inj)return p.home; // 受傷的人回家
   let best=null,bd=1e9;for(let i=0;i<22;i++){const q=pick(byKind[k]);if(q===p.at||q.vis&&q.n>0)continue;const d=(Math.hypot(q.x-p.x,q.z-p.z)+.6*Math.hypot(q.x-p.home.x,q.z-p.home.z))*rr(.6,1.4);if(d<bd){bd=d;best=q}}return best||p.home}
 function go(p){const q=goal(p);if(!q||q===p.at){p.dwell=rr(6,25);return}
   const path=findPath(p.at.g,q.g);if(!path){p.dwell=5;return}
@@ -486,13 +486,13 @@ for(const role in ROLE)for(let i=0;i<ROLE[role].n;i++){const h=pick(byKind.home)
 function step1(p,dt){
   p.mv=0;if(p.pause>0){p.pause-=dt;return}if(p.busy&&!p.walkOn)return; // 正在甩貓、擦鳥屎(town/people.js),先不走路
   if(p.rush>0)p.rush-=dt;
-  if(p.st==='in'||p.st==='stay'){const n=T.hour<5||T.hour>21;p.dwell-=n&&p.at!==p.home?dt*6:dt;if(p.dwell<=0){if(n&&p.at===p.home&&rnd()<.93)p.dwell=rr(15,60);else if(sync.follow)p.dwell=0;else{go(p);told('peds',p)}}return}
+  if(p.st==='in'||p.st==='stay'){const n=T.hour<5||T.hour>21;p.dwell-=n&&p.at!==p.home?dt*6:dt;if((p.lost>.05||p.inj)&&p.st==='stay')p.dwell=Math.min(p.dwell,.5);if(p.dwell<=0){if(n&&p.at===p.home&&rnd()<.93)p.dwell=rr(15,60);else if(sync.follow)p.dwell=0;else{go(p);told('peds',p)}}return}
   const s=p.path[p.pi],cw=s.e.cw;
   if(cw&&!p.on){ // 等小綠人
     if(sync.follow&&!p.r?.g||walk(cw.v,cw.k)!=='G'||cw.conns.some(c=>c.users.size)){p.st='wait';cw.q++;const b=s.g;p.want=Math.atan2(b.x-p.x,b.z-p.z);turn(p,dt);return}
     p.on=cw;cw.peds++;p.half=0;told('peds',p)}
   p.st='walk';
-  const j=s.g.j,tx=s.g.x+p.ox*j,tz=s.g.z+p.oz*j,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz),v=(p.on?Math.max(1.6,p.v*1.15):p.v)*(p.rush>0?p.likes==='scared'?1.6:1.3:1)*(p.walkOn?.62:1),m=v*dt;
+  const j=s.g.j,tx=s.g.x+p.ox*j,tz=s.g.z+p.oz*j,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz),v=(p.on?Math.max(1.6,p.v*1.15):p.v)*(p.rush>0?p.likes==='scared'?1.6:1.3:1)*(p.walkOn?p.wk||.62:1),m=v*dt;
   if(p.on&&d<1.6){p.on.peds--;p.on=0} // 踏上對面人行道就釋放斑馬線
   if(d<=m){p.x=tx;p.z=tz;p.on=null;p.pi++;
     if(p.pi>=p.path.length){p.at=p.to;p.to=null;p.st=p.at.vis?'stay':'in';p.want=p.at.face;const k=p.at.kind;p.dwell=k==='home'?rr(20,60):k==='school'?rr(40,110):rr(20,75);told('peds',p)}}
@@ -522,6 +522,8 @@ if(typeof module!=='undefined')module.exports=SIM;
 <script src="town/birds.js"></script>
 <script src="town/sync.js"></script>
 <script src="town/crash.js"></script>
+<script src="town/doll.js"></script>
+<script src="town/harm.js"></script>
 <script src="bird/data.js"></script>
 <script src="bird/voice.js"></script>
 <script src="bird/net.js"></script>
@@ -534,6 +536,7 @@ if(typeof module!=='undefined')module.exports=SIM;
 <script src="cat/fall.js"></script>
 <script src="cat/player.js"></script>
 <script src="cat/hunt.js"></script>
+<script src="cat/claw.js"></script>
 <script src="cat/tabby.profile.js"></script>
 <script src="cat/cats.js"></script>
 <script src="eagle/flight.js"></script>
@@ -542,6 +545,7 @@ if(typeof module!=='undefined')module.exports=SIM;
 <script src="eagle/motion.js"></script>
 <script src="eagle/fall.js"></script>
 <script src="eagle/player.js"></script>
+<script src="eagle/hunt.js"></script>
 <script id="view">
 /* ============ 2. 畫面 ============ */
 function buildView(){

@@ -4,7 +4,7 @@
    負責的人離開、關掉網頁、切到別的分頁時,由下一個人接手,從當下的樣子繼續。 */
 window.TownSync=function(E){'use strict';
  const {S,people,flock}=E,Y=S.sync,{hypot,min,max,exp,PI,round,floor}=Math,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),now=()=>performance.now()/1000,
-  VER=3,STEP=.1,LAG=.15,NO=65535,me=(Math.random()*4294967296>>>0).toString(36),segs=S.lanes.concat(S.conns),sigs=S.nodes.filter(v=>v.sig),ST=['in','stay','walk','wait'],cats=()=>E.pets()?.list||[];
+  VER=4,STEP=.1,LAG=.15,NO=65535,me=(Math.random()*4294967296>>>0).toString(36),segs=S.lanes.concat(S.conns),sigs=S.nodes.filter(v=>v.sig),ST=['in','stay','walk','wait'],cats=()=>E.pets()?.list||[];
  segs.forEach((g,i)=>g.si=i);S.places.forEach((p,i)=>p.ix=i);
  let boss=true,term=0,top=0,lead=null,ready=true,acc=0,at=[0,0,0],base=null,heard=0,asked=0,bad='';
  /* ---- 讀寫位元組 ---- */
@@ -37,8 +37,8 @@ window.TownSync=function(E){'use strict';
   if(!kind&&mine&&(mine===1?p.r.t>1:p.r.miss>.5))people.quit(p);
   if(p.at!==A||p.to!==to){p.at=A;p.to=to;p.path=to?S.findPath(A.g,to.g):null;p.pi=0;count=true}
   if((st==='walk'||st==='wait')&&!p.path?.length)return;
-  if(p.r){p.dwell=dwell;return} // 正在反應:位置由反應自己決定
-  const was=p.st;p.st=st;p.dwell=dwell;p.rush=rush;if(p.path)p.pi=min(pi,p.path.length-1);cross(p,f&4&&p.path?p.path[p.pi].e.cw||null:null);p.pause=kind?1.4:0;
+  if(p.r&&!p.walkOn){p.dwell=dwell;return} // 正在反應:位置由反應自己決定(受傷還在走的人照樣校正)
+  const was=p.st;p.st=st;p.dwell=dwell;p.rush=rush;if(p.path)p.pi=min(pi,p.path.length-1);cross(p,f&4&&p.path?p.path[p.pi].e.cw||null:null);p.pause=kind&&!p.r?1.4:0;
   const dx=x-p.x,dz=z-p.z;if(full||was==='in'||hypot(dx,dz)>2.5){p.x=x;p.z=z;p.a=p.want=a;p.fix=null}else{p.fix=hypot(dx,dz)>.05?[dx,dz]:null;if(st==='stay')p.want=a}}
  let count=false;const recount=()=>{count=false;for(const q of S.places)q.n=0;for(const p of S.peds)(p.to||p.at).n++};
 
@@ -48,7 +48,7 @@ window.TownSync=function(E){'use strict';
   const W=new Write,C=full?S.cars:[...new Set([...Y.cars,...slice(S.cars,0,22)])],P=full?S.peds:[...new Set([...Y.peds,...slice(S.peds,1,38)])],N=full?sigs:[...new Set([...Y.nodes,...slice(sigs,2,5)])];
   W.u8(full?2:1);W.u8(VER);W.u32(term);W.f64(S.T.time);W.f32(S.T.hour);if(full){W.u16(S.cars.length);W.u16(S.peds.length);W.u16(segs.length);W.u16(S.places.length)}
   W.u16(C.length);for(const c of C)carOut(W,c,full);W.u16(P.length);for(const p of P)pedOut(W,p);W.u8(N.length);for(const v of N){W.u8(sigs.indexOf(v));W.u8(v.pi);W.u16(v.t*1000)}
-  W.u8(flock?1:0);flock?.write(W,full);const K=cats();W.u8(K.length);for(const c of K){const on=!c.away&&!c.player;W.u8(on?1:0);if(on)c.write(W)}
+  W.u8(flock?1:0);flock?.write(W,full);const K=cats();W.u8(K.length);for(const c of K){const on=!c.away&&!c.player&&!c.doll;W.u8(on?1:0);if(on)c.write(W)}
   return W.out}
  function take(u,id){
   const B=new Read(u),type=B.u8(),ver=B.u8(),t=B.u32(),time=B.f64(),hour=B.f32(),full=type===2;if(ver!==VER||type<1||type>2)return;top=max(top,t);
@@ -57,7 +57,7 @@ window.TownSync=function(E){'use strict';
   const b=time-now();base=base===null||full||Math.abs(b-base)>1?b:max(base-.002,b);if(full||Math.abs(S.T.time-time)>2)S.T.time=time;S.T.hour=((hour%24)+24)%24;const late=S.T.time-time;
   for(let i=B.u16();i--;)carIn(B,full,late);for(let i=B.u16();i--;)pedIn(B,full);if(count||full)recount();
   for(let i=B.u8();i--;){const v=need(sigs[B.u8()],'號誌'),k=B.u8(),q=B.u16()/1000;if(!v.ph[k])throw Error('號誌');if(v.pi!==k||Math.abs(v.t-q)>.25)v.t=q;v.pi=k}
-  if(B.u8())flock.read(B,time);const K=cats();if(K.length)for(let i=0,n=B.u8();i<n;i++)if(B.u8()){const c=need(K[i],'貓');c.read(B,time);if(c.player||c.away)c.net=null} // 貓的模型還沒載入就先不管
+  if(B.u8())flock.read(B,time);const K=cats();if(K.length)for(let i=0,n=B.u8();i<n;i++)if(B.u8()){const c=need(K[i],'貓');c.read(B,time);if(c.player||c.away||c.doll)c.net=null} // 貓的模型還沒載入就先不管
   if(full)ready=true}
 
  /* ---- 誰負責:有在看的人優先,再看誰先接手(term 大),一樣就比代號。每台電腦算出來的結果相同 ---- */
@@ -66,14 +66,14 @@ window.TownSync=function(E){'use strict';
   const M=mates(),L=[{k:me,t:boss?term:0,w:awake()},...M.map(m=>({k:m.key,t:m.term||0,w:m.wake!==false&&!m.mute,m}))].sort((a,b)=>b.w-a.w||b.t-a.t||(a.k<b.k?-1:1)),q=L[0];for(const o of L)top=max(top,o.t);
   if(q.k===me){if(boss&&(term||!M.length)){Y.on=M.length>0;return}const was=boss;boss=true;lead=null;term=++top;if(!was)own();Y.on=M.length>0;E.net()?.hello();full()}
   else if(boss||lead!==q.m.id){boss=false;term=0;lead=q.m.id;ready=false;asked=heard=now();Y.on=false;Y.follow=true;for(const k of['cars','peds','nodes'])Y[k].clear();for(const b of flock?.list||[])b.w=null;for(const c of cats())c.net=null;E.net().hello();E.net().tell({e:'full'},lead)}}
- function own(){Y.follow=false;for(const p of S.peds){p.pause=0;p.fix=null}flock?.own();for(const c of cats())if(!c.player&&!c.away)c.own();base=null}
- const full=id=>{if(boss&&mates().length)E.net().town(pack(true),id)};
+ function own(){Y.follow=false;for(const p of S.peds){p.pause=0;p.fix=null}flock?.own();for(const c of cats())if(!c.player&&!c.away&&!c.doll)c.own();base=null}
+ const full=id=>{if(boss&&mates().length){E.net().town(pack(true),id);E.harm?.()?.all(id)}};
  document.addEventListener('visibilitychange',()=>{if(!E.net()?.room)return;E.net().hello();decide();if(!boss&&awake()){asked=now();E.net().tell({e:'full'},lead)}});
 
  /* ---- 誰變成了哪一隻貓:那隻就不再自己活動;變回來時從那個位置繼續 ---- */
  function roles(){
-  const P=E.player(),mineCat=P?.cat;for(const c of cats()){let m=null;for(const q of mates())if(q.isCat&&q.catId===c.id){m=q;break}
-   if(m){c.away=true;const b=m.cat.body;c.last=[b.x,b.y,b.z,b.a];if(c===mineCat&&m.key<me&&P.mode==='ground'){const o=cats().find(k=>k!==c&&!k.away&&!mates().some(q=>q.isCat&&q.catId===k.id));if(o){const p=[...P.p],a=P.a;P.drop();P.take(o,p,a)}}}
+  const P=E.player(),mineCat=P?.cat;for(const c of cats()){if(c.doll)continue;let m=null;for(const q of mates())if(q.isCat&&q.catId===c.id){m=q;break}
+   if(m){c.away=true;const b=m.cat.body;c.last=[b.x,b.y,b.z,b.a];if(c===mineCat&&m.key<me&&P.mode==='ground'){const o=cats().find(k=>k!==c&&!k.away&&!k.doll&&!mates().some(q=>q.isCat&&q.catId===k.id));if(o){const p=[...P.p],a=P.a;P.drop();P.take(o,p,a)}}}
    else if(c.away){c.away=false;c.net=null;if(c.player||!c.last)continue;[c.x,c.y,c.z,c.a]=c.last;c.speed=c.w=0;if(boss){c.home={x:c.x,z:c.z,r:c.home.r};c.own();if(c.lost)c.home={x:c.start.x,z:c.start.z,r:c.start.r}}}}}
 
  /* ---- 每一格 ---- */
@@ -81,10 +81,10 @@ window.TownSync=function(E){'use strict';
   const N=E.net();if(!N?.room){if(!boss){boss=true;own()}term=0;Y.on=false;return}roles();
   for(const c of S.cars)if(c.off){const k=exp(-3*dt);for(let i=0;i<3;i++)c.off[i]*=k;if(hypot(c.off[0],c.off[1])<.02&&Math.abs(c.off[2])<.01)c.off=null}
   if(boss){if((acc+=dt)<STEP)return;acc=min(acc-STEP,STEP);if(Y.on){N.town(pack(false));for(const k of['cars','peds','nodes'])Y[k].clear()}return}
-  for(const p of S.peds)if(p.fix){const k=1-exp(-5*dt);if(p.r){p.fix=null;continue}p.x+=p.fix[0]*k;p.z+=p.fix[1]*k;p.fix[0]*=1-k;p.fix[1]*=1-k;if(hypot(p.fix[0],p.fix[1])<.01)p.fix=null}
+  for(const p of S.peds)if(p.fix){const k=1-exp(-5*dt);if(p.r&&!p.walkOn){p.fix=null;continue}p.x+=p.fix[0]*k;p.z+=p.fix[1]*k;p.fix[0]*=1-k;p.fix[1]*=1-k;if(hypot(p.fix[0],p.fix[1])<.01)p.fix=null}
   const m=N.mates.get(lead),t=now();if(!m)decide();else if(t-heard>3.5){m.mute=true;decide()}else if(!ready&&t-asked>1.2){asked=t;N.tell({e:'full'},lead)}}
  // 模擬要走多快,才會跟負責的那台對齊
  const pace=()=>{if(boss||base===null)return 1;const d=now()+base-S.T.time;return clamp(1+d*.9,.5,1.6)};
- return{me,ver:VER,update,take,decide,full,pace,time:()=>base===null?S.T.time-LAG:now()+base-LAG,left(id){if(boss)for(const b of flock?.list||[])if(b.by===id)flock.finish(b);decide()},
+ return{me,ver:VER,update,take,decide,full,pace,time:()=>base===null?S.T.time-LAG:now()+base-LAG,left(id){E.harm?.()?.left(id);if(boss)for(const b of flock?.list||[])if(b.by===id)flock.finish(b);decide()},
   open(mineRoom){term=mineRoom?1000:0;boss=true;top=term;bad=''},get hello(){return{v:VER,k:me,t:boss?term:0,w:awake()?1:0}},get follow(){return Y.follow},get boss(){return boss},get live(){return mates().length>0},get lead(){return lead},get ready(){return ready},get term(){return term},get bad(){return bad}}
 };

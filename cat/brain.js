@@ -23,7 +23,7 @@ class Pet{
   if(dt<=0)return;this.brain.update(dt);const M=this.motion,s=M.top.s,k=this.scale;let want=0,turn=0;
   if(s.kind==='gait'&&this.to&&M.state===M.goal){const dx=this.to[0]-this.x,dz=this.to[1]-this.z,d=hypot(dx,dz)/k,err=wrap(atan2(dx,dz)-this.a);
    if(d<.1||d<.45&&abs(err)>1.1&&this.speed<.7)this.to=null; // 已經到了(太近又在旁邊就不繞圈)
-   else{want=min(this.pace,sqrt(2*1.5*max(0,d-.06))+.05)*(abs(err)>.8?clamp(1.55-abs(err)*.62,.3,1):1);if(abs(err)>.8)want=min(want,.8);want=max(want,.16);turn=clamp(err*3.4,-1,1)*min(2.3,(this.speed>.9?2:1.3)/max(.35,this.speed))*smooth(.02,.16,this.speed)}}
+   else{want=min(this.pace,sqrt(2*1.5*max(0,d-.06))+.05)*(abs(err)>.8?clamp(1.55-abs(err)*.62,.3,1):1);if(abs(err)>.8)want=min(want,.8);want=max(want,.16)*(this.slow||1);turn=clamp(err*3.4,-1,1)*min(2.3,(this.speed>.9?2:1.3)/max(.35,this.speed))*smooth(.02,.16,this.speed)}}
   if(s.kind==='gait'&&this.spin&&!this.to)turn=this.spin;else if(this.to)this.spin=0;
   // 慣性:加速度和轉速都有上限,而且是漸變的
   const top=want>1.4?3.2:1.5,a=clamp((want-this.speed)*5,-2.4,top);this.acc=damp(this.acc,a,14,dt);const was=this.speed;this.speed=max(0,this.speed+this.acc*dt);if(!want&&this.speed<.02)this.speed=0;const acc=(this.speed-was)/dt;this.w=damp(this.w,turn,7,dt);if(!want&&this.speed===0&&abs(this.w)<.02)this.w=0;this.a=wrap(this.a+this.w*dt);
@@ -40,7 +40,7 @@ class Pet{
   const place=this.place={x:this.x,y:this.y,z:this.z,yaw:this.a,scale:k};
   M.update(dt,{speed:this.speed,turn:this.w,accel:clamp(acc,-4,4),place,carry:!!this.prey,look:this.lookAt,mood:this.mood,ground:detail>1?p=>this.world.floor(p[0],p[2],this.y+.2*k/.6).y-this.y:null},detail);
   if(detail){const b=M.body.gp,p=M.b;const h=b[p.pelvis*3+1],q=b[p.spine[p.spine.length-1]*3+1];this.box[3]=((h+q)/2+this.p.hump+max(0,q-h)*.45)*k}
-  const c=cos(this.a)*k,n=sin(this.a)*k,e=this.group.matrix.elements;e[0]=c;e[1]=0;e[2]=-n;e[4]=0;e[5]=k;e[6]=0;e[8]=n;e[9]=0;e[10]=c;e[12]=this.x;e[13]=this.y;e[14]=this.z;this.group.matrixWorldNeedsUpdate=true
+  const c=cos(this.a)*k,n=sin(this.a)*k,e=this.group.matrix.elements;e[0]=c;e[1]=0;e[2]=-n;e[4]=0;e[5]=k;e[6]=0;e[8]=n;e[9]=0;e[10]=c;e[12]=this.x;e[13]=this.y;e[14]=this.z;this.group.matrixWorldNeedsUpdate=true;if(this.ease&&this.ease.step(dt,[this.x,this.y,this.z],[0,Math.sin(this.a/2),0,Math.cos(this.a/2)],k))this.ease=null // 剛從地上爬起來
  }
  /* ---- 連線:一台電腦負責讓小鎮的貓活動,其他人收位置和動作,自己播 ---- */
  write(W){const M=this.motion,l=this.lookAt;W.u8((this.prey?1:0)|(this.hop?2:0)|(l?4:0));W.u8((M.turns||0)&255);W.u8(NAMES(this).indexOf(M.state));for(const v of[this.x,this.y,this.z,this.a,this.speed,this.w])W.f32(v);W.u8(clamp(this.prey?.left??1)*250);if(l)for(const v of[l[0]-this.x,l[1]-this.y,l[2]-this.z])W.i16(clamp(v,-120,120)*250)}

@@ -22,8 +22,8 @@ class Player{
  get heading(){return-this.bird.aimYaw}
  /* ---- 開始、離開、重生 ---- */
  take(at,yaw,held=null){this.on=true;this.group.visible=true;this.hp??=this.s.hp;if(this.dead)this.hp=this.s.hp;this.dead=false;this.deadT=0;this.why='';this.flash=0;this.limp=this.ease=null;this.f.stamina=1;this.left=0;this.t=0;this.cool=0;this.calmT=0;this.flinch=[0,0];this.hurtAt=-9;this.lifted=0;this.gbank=this.gp=undefined;this.stats={air:0,flap:0};this.showP=null;this.seam=null;this.burst=null;this.motion.mode='';this.stand(at,yaw,held);this.snap()}
- drop(){this.on=false;this.group.visible=false;this.goal=null;if(this.dead){this.hp=this.s.hp;this.dead=false}this.limp=this.ease=null}
- stand(at,yaw,held=null){this.p=[...at];if(yaw!=null)this.a=yaw;this.held=held;this.v=[0,0,0];this.speed=0;this.w=0;this.n=UP;this.go=null;this.goal=null;this.free=false;this.down=false;this.open=0;this.turnTo=null;this.mode='ground';this.burst=null;this.safe=[...at];this.safeHeld=held}
+ drop(){this.loose?.(true);this.strike=null;this.on=false;this.group.visible=false;this.goal=null;if(this.dead){this.hp=this.s.hp;this.dead=false}this.limp=this.ease=null}
+ stand(at,yaw,held=null){this.strike=null;this.pull=0;this.p=[...at];if(yaw!=null)this.a=yaw;this.held=held;this.v=[0,0,0];this.speed=0;this.w=0;this.n=UP;this.go=null;this.goal=null;this.free=false;this.down=false;this.open=0;this.turnTo=null;this.mode='ground';this.burst=null;this.safe=[...at];this.safeHeld=held}
  revive(){this.hp=this.s.hp;this.dead=false;const S=this.S,q=S.nearPerches(this.p[0],14,this.p[2],90).find(o=>this.roomy(o)&&o.y>5);if(q)this.take([q.x,q.y,q.z],this.best(q),q);else this.take(this.safe,this.a,this.safeHeld)}
  // 從高處要朝哪邊站:前面最空曠的方向
  best(o){let far=-1,a=0;for(let i=0;i<32;i++){const b=(wire(o)?o.a:0)+i/32*PI*2;if(wire(o)&&abs(sin(b-o.a))<.98)continue;const h=this.town.ray([o.x,o.y+.5,o.z],[sin(b),0,cos(b)],90,false),l=(h?h.t:90)*clamp(this.slide(o,b)/9,.05,1);if(l>far){far=l;a=b}}this.room=far;return a}
@@ -40,7 +40,8 @@ class Player{
  join(T=.3){this.seam=this.showP?{p:[...this.showP],q:[...this.showQ],T,t:0,set:false}:null}
  /* ---- 按鍵 ---- */
  press(code){
-  if(this.limp)return true;const m=this.mode;
+  if(this.limp)return true;const m=this.mode;if(m==='latch'){if(code==='Space')this.loose(false);else if(code==='KeyE')this.rip();else if(code==='KeyX')this.loose(false);return true}
+  if((code==='KeyE'||code==='KeyX')&&this.harm&&this.hunting(code))return true;
   if(code==='Space'){if(m==='ground')this.takeoff();else if(m==='air'){if(this.goal){this.goal=null;this.note('繼續飛')}else this.descend()}else if(m==='launch'&&!this.free)this.abort('取消起飛');return true}
   if(code==='KeyE'){if(m==='ground')this.hop();return true}
   return false}
@@ -51,6 +52,7 @@ class Player{
   this.t+=dt;this.cool=max(0,this.cool-dt);this.flash=max(0,this.flash-dt*1.4);for(let i=0;i<2;i++)this.flinch[i]=damp(this.flinch[i],0,5,dt);const T=this.town,e=this.bird;T.refresh(this.p[0],this.p[2],dt);this.sky.update(dt,this.S.T?.hour);
   if(k.up||k.down)e.aimPitch=clamp(e.aimPitch+((k.up?1:0)-(k.down?1:0))*1.4*dt,-1.35,1.25);
   const Y=e.aimYaw,F=[-sin(Y),0,cos(Y)],L=[cos(Y),0,sin(Y)],iz=(k.w?1:0)-(k.s?1:0),ix=(k.a?1:0)-(k.d?1:0),n=hypot(ix,iz)||1;this.in={any:!!(ix||iz),wish:[(F[0]*iz+L[0]*ix)/n,0,(F[2]*iz+L[2]*ix)/n],run:!!k.shift,w:!!(k.w||k.fire),s:!!k.s,tuck:[k.a?1:0,k.d?1:0],raise:[k.z?1:0,k.c?1:0]};
+  this.key_=!!k.e;this.haul?.(dt);
   if(this.struck()&&!this.limp)return this.pose(dt);
   if(this.limp){this.fallen(dt);this.pose(dt);return}
   this.calmT=this.mode==='ground'&&this.speed<.05?this.calmT+dt:0;if(this.calmT>1.5&&this.hp<this.s.hp)this.hp=min(this.s.hp,this.hp+this.s.heal*dt);
@@ -67,7 +69,7 @@ class Player{
   const I=this.in,s=this.s,p=this.p,W=this.held;let goal=null,want=0;
   if(this.go){this.go.t+=h;goal=wire(W)?this.across(W):this.heading;want=this.speed>1&&!W?s.run:0;if(abs(wrap(goal-this.a))<.22||this.go.t>2){if(this.begin())return}}
   else if(W){if(I.any)goal=wire(W)?this.across(W):atan2(I.wish[0],I.wish[2])}
-  else if(I.any){goal=atan2(I.wish[0],I.wish[2]);want=I.run?s.run:s.walk}
+  else if(I.any){goal=atan2(I.wish[0],I.wish[2]);want=(I.run?s.run:s.walk)*(this.grip?1-min(.6,this.grip.m*.14):1)}
   else if(this.fp)goal=abs(wrap(this.heading-this.a))>.8||this.turning?this.heading:null;
   // 很重:轉身要先轉得起來,停也要慢慢停
   const err=goal===null?0:wrap(goal-this.a),top=mix(s.turn,s.turn_run,smooth(.8,2,this.speed)),w=goal===null?0:clamp(err*4.2,-top,top);this.turning=this.fp&&abs(err)>.1;this.w+=clamp(w-this.w,-s.turn_acc*h,s.turn_acc*h);this.a=wrap(this.a+this.w*h);want*=clamp(1.25-abs(err)*.75,0,1);
@@ -101,6 +103,7 @@ class Player{
    let far=reach(this.a);this.twist=0;if(far<28)for(const b of[.45,-.45,.8,-.8,1.1,-1.1,1.4,-1.4]){const q=reach(this.a+b)-abs(b)*3;if(q>far+3){far=q;this.twist=b}}
    if(far<13){this.twist=0;this.note('前面太擠了，換個方向');return false}if(W&&this.slide(this.p,this.a,3)<2.9){if(this.clear(d,s.runway)<s.runway-.05){this.note('下面有東西擋著，換個方向');return false}this.stretch=1.4;this.lift('launch',0);return true}if(!W&&deep<1.1){this.note('下面空間不夠');return false}
    this.lift('perch',this.speed>1?.3:0);return true}
+  if(this.grip?.m>2){this.note('太重了，從平地飛不起來。按 X 放開，或拖到高處再飛');return false}
   if(this.clear(d,s.runway)<s.runway-.05&&(!e||e.d>1)){this.note('前面空間不夠助跑，換個方向');return false}
   // 平地:頂風的時候不用跑那麼快。已經在跑就跳過蹲下和張翅
   const wind=-dot(this.sky.at(this.p[0],1,this.p[2]),d);this.stretch=clamp((s.off_speed-wind)/3.2,1.15,1.7);let t=0;if(this.speed>.7)for(t=.6;t<1.1&&pace('GroundLaunch',t)*this.stretch<this.speed;t+=.02);this.lift('launch',t);return true}
@@ -138,7 +141,8 @@ class Player{
   if(x[1]>s.ceiling){c.pitch=min(c.pitch,-.12);this.tell('太高了，空氣變薄')}
   for(let i=0;i<2;i++)c.tuck[i]=max(c.tuck[i],this.flinch[i]*.8);
   // 快碰到地面時會自己拉平;刻意往下衝(看得很低)就不幫忙
-  if(!launch&&!this.goal&&this.high<4&&e.aimPitch>-.5&&!(c.tuck[0]&&c.tuck[1]))c.pitch=max(c.pitch,mix(.04,e.aimPitch,smooth(1,4,this.high)));
+  if(!launch&&!this.goal&&!this.strike?.q&&this.high<4&&e.aimPitch>-.5&&!(c.tuck[0]&&c.tuck[1]))c.pitch=max(c.pitch,mix(.04,e.aimPitch,smooth(1,4,this.high)));
+  this.swoop?.(h,c);if(this.mode==='latch'||this.limp)return;
   f.update(h,c,(a,b,d)=>this.sky.at(a,b,d));this.ctl=c;this.v=[...f.v];this.speed=hypot(f.v[0],f.v[2]);this.a=f.head;this.after(h)}
  beating(b){if(b>1.15&&!(this.loud>1.15)){this.beatNoise(1);this.K.kick=max(this.K.kick,.1)}this.loud=b}
  beatNoise(p){const s=this.sound;if(s.ctx&&s.on&&!s.quiet){s.puff(230,.26,.3*p,.55,.42);s.puff(90,.2,.22*p,.7,.6)}}
@@ -166,9 +170,9 @@ class Player{
   if(l>.02&&l<1.5){const q=this.cast(was,d.map(v=>v/l),l+.05,true);if(q&&!q.who?.ped){for(let i=0;i<3;i++)c[i]=q.p[i]+q.n[i]*.06}}
   this.last=[...c];
   const g=T.floor(c[0],c[2],c[1]+.05);this.under=g;this.high=c[1]-this.profile.center[1]-g.y;this.p=[c[0],c[1]-this.profile.center[1],c[2]];
-  for(let i=0;i<2;i++){const m=T.contact(c[0],c[1],c[2],s.body,true);if(!m)break;if(!this.bump(m))return;}
+  for(let i=0;i<2;i++){const m=T.contact(c[0],c[1],c[2],s.body,true);if(!m||m[4]?.ped&&(this.strike||this.pull>0))break;if(!this.bump(m))return;}
   // 腳碰到地面
-  if(this.high<.03&&this.airT>.35&&!g.water&&g.n[1]>.75&&f.v[1]<.2){const sink=-f.v[1],v=hypot(f.v[0],f.v[2]);if(sink<s.safe&&abs(f.bank)<.9){if(v<9.5){this.settle(v,sink);return}if(this.high<-.08){this.crash([0,1,0],max(sink,s.safe+.4+(v-9.5)*.3),'落地太快，翻了一圈');return}}}
+  if(this.high<.03&&this.airT>.35&&!this.strike?.near&&!g.water&&g.n[1]>.75&&f.v[1]<.2){const sink=-f.v[1],v=hypot(f.v[0],f.v[2]);if(sink<s.safe&&abs(f.bank)<.9){if(v<9.5){this.settle(v,sink);return}if(this.high<-.08){this.crash([0,1,0],max(sink,s.safe+.4+(v-9.5)*.3),'落地太快，翻了一圈');return}}}
   if(g.water&&this.high<-.2){this.splash();return}
   this.tips()}
  // 身體碰到東西。回傳 false 表示已經換狀態
@@ -179,7 +183,7 @@ class Player{
   for(let i=0;i<3;i++)f.v[i]+=N[i]*vn*1.15;this.scrape(vn,N);return true}
  scrape(vn,N,side=null){if(vn>1.2&&this.t-this.hurtAt>.25){this.hurtAt=this.t;this.sound.event('bump',clamp(vn/7,.2,1),0,this.ear);this.fx.burst('feather',this.f.x,2+Math.round(vn),1,this.v,.3);this.K.kick=max(this.K.kick,clamp(vn/10))}if(side!==null)this.flinch[side]=clamp(this.flinch[side]+vn*.12)}
  // 翅膀:從肩膀往翼尖看,伸出去的範圍裡有東西就會勾到
- tips(){const f=this.f,s=this.s,P=this.profile.flight;for(let i=0;i<2;i++){const w=f.wing[i],L=(P.span/2)*(P.span_min+(1-P.span_min)*clamp(w.ext))*s.reach,d=Q.rot(f.q,[w.s*cos(w.lift),sin(w.lift),0]),q=this.cast(f.x,d,L,true);if(!q||q.t<.12)continue;const r=d.map(v=>v*q.t),vt=add(f.v,cross(Q.rot(f.q,f.w),r)),vn=-dot(vt,q.n),over=(L-q.t)/L;if(this.airT<.6&&q.n[1]>.7)continue;
+ tips(){const f=this.f,s=this.s,P=this.profile.flight;for(let i=0;i<2;i++){const w=f.wing[i],L=(P.span/2)*(P.span_min+(1-P.span_min)*clamp(w.ext))*s.reach,d=Q.rot(f.q,[w.s*cos(w.lift),sin(w.lift),0]),q=this.cast(f.x,d,L,true);if(!q||q.t<.12||q.who?.ped&&(this.strike||this.pull>0))continue;const r=d.map(v=>v*q.t),vt=add(f.v,cross(Q.rot(f.q,f.w),r)),vn=-dot(vt,q.n),over=(L-q.t)/L;if(this.airT<.6&&q.n[1]>.7)continue;
    if(vn>s.safe+2.4&&over>.45){this.crash(q.n,vn*.72,q.who?.car?'翅膀撞上車子':q.who?'翅膀撞到東西':'翅膀撞上牆');return}
    // 沒有撞得很重:翅膀彈回來,身體被推開、轉一點
    const j=(max(0,vn)*.5+over*2.2)*.16;for(let k=0;k<3;k++)f.v[k]+=q.n[k]*j;f.w[1]=clamp(f.w[1]-w.s*.05*over*max(1,vn),-2.5,2.5);if(vn>1.5){for(let k=0;k<3;k++)f.v[k]*=1-.012*over;this.scrape(vn*.6,q.n,i)}}}
@@ -250,7 +254,7 @@ class Player{
  /* ---- 血量、撞擊 ---- */
  pain(v){const s=this.s;return v<=s.safe?0:s.hp*((v-s.safe)/(s.deadly-s.safe))**1.6}
  hurt(n,why){if(this.dead||n<1)return;this.hp=max(0,this.hp-n);this.flash=clamp(this.flash+.3+n/70);this.calmT=0;this.why=why;this.sound.event('hurt',clamp(n/60),0,this.ear);if(this.hp<=0){this.dead=true;this.deadT=0;this.sound.event('die',1,0,this.ear);if(!this.limp)this.lose([0,0,0])}}
- lose(spin){this.limp=new R.Limp(this.motion,this.showP||this.p,this.showQ||yawQ(this.a),this.profile.scale,this.town,this.v,spin);this.mode='limp';this.burst=this.goal=this.go=this.held=null;this.free=this.down=false;this.rest=0;this.hitAt=this.dealtAt=-9;this.dealt=0;this.seam=null}
+ lose(spin){this.loose?.(true);this.strike=null;this.pull=0;this.limp=new R.Limp(this.motion,this.showP||this.p,this.showQ||yawQ(this.a),this.profile.scale,this.town,this.v,spin);this.mode='limp';this.burst=this.goal=this.go=this.held=null;this.free=this.down=false;this.rest=0;this.hitAt=this.dealtAt=-9;this.dealt=0;this.seam=null}
  crash(N,vn,why){const f=this.f,w=this.flying?Q.rot(f.q,f.w):[0,0,0];if(this.flying&&this.mode!=='land')this.v=[...f.v];this.lose([w[0]+(Math.random()-.5)*2,w[1]+(Math.random()-.5)*2,w[2]+(Math.random()-.5)*2]);const c=this.limp.c;this.sound.event('crash',clamp(vn/14,.35,1),0,this.ear);this.fx.burst('feather',c,Math.round(8+vn*1.6),1.6+vn*.08,this.v,.12);this.K.kick=1;const n=this.pain(vn);this.dealt=n;this.dealtAt=this.t;this.note(why+'！');this.hurt(n,why)}
  fallen(dt){const L=this.limp;if(this.dead)this.deadT+=dt;
   if(!(this.dead&&this.rest>1.2)){const v0=L.vel;L.step(dt,this.dead?.08:L.touches?.3:.9,!this.dead&&!L.down&&L.vel[1]<-4);
@@ -274,9 +278,10 @@ class Player{
   else if(m==='land')d={mode:'land',t:this.clock,touch:this.down,v:this.speed,air:this.speed,wing:null,tail:null,look,lookW:this.down?smooth(2.4,3.2,this.clock):.4,stretch:1};
   else if(m==='launch')d={mode:'launch',t:this.clock,v:this.speed,stretch:mix(1,this.stretch,smooth(.5,1,this.clock)),look,lookW:.4};
   else if(m==='perch')d={mode:'perch',t:this.clock,v:0,look,lookW:.4};
+  else if(m==='latch'){const t=this.flapC||.32,u=Q.mul(yawQ(this.a),Q.axis(1,0,0,-.5));q=u;this.showQ=q;d={mode:'air',wing,bank:0,tail:{spread:.8,pitch:-.2},stall:0,brake:.55,legs:1,load:1,air:4,gust:0,burst:{t,w:1},level:0,look,lookW:.5}}
   else if(m==='hop')d=this.free||this.clock<.56?{mode:'perch',t:this.clock,v:0,look,lookW:.5}:{};
   else d={mode:'ground',v:this.speed,turn:this.w,open:this.open,look:abs(look.yaw)>2.2?{yaw:0,pitch:0}:look,lookW:1};
-  d.place=place;d.ground=ground;d.tailUp=this.tailUp||0;this.last_=d;M.update(dt,d);if(this.ease&&this.ease.step(dt,P,q,k))this.ease=null;PET.frame(this.group,P,q,k);this.world(this.p)}
+  d.place=place;d.ground=ground;d.tailUp=this.tailUp||0;d.peck=this.pecking?.()||0;this.last_=d;M.update(dt,d);if(this.ease&&this.ease.step(dt,P,q,k))this.ease=null;PET.frame(this.group,P,q,k);this.clutch?.(dt);this.world(this.p)}
  // 給其他系統(連線、聲音、貓)用的位置
  world(p){const e=this.bird;e.x=p[0];e.y=p[1]+(this.flying?.3:0);e.z=p[2];e.v=this.flying||this.limp?[...this.v]:this.facing.map(v=>v*this.speed);e.speed=hypot(...e.v)}
  get ear(){return{a:{scale:4.5},x:this.p[0],y:this.p[1],z:this.p[2],flying:this.flying,state:this.limp?'Tumble':'',speed:hypot(...this.v),near:0,v:this.v}}
@@ -290,16 +295,16 @@ class Player{
    K.dist=damp(K.dist,this.limp?2.8:fly?4+.055*sp:2.7+.15*this.speed,2.2,dt);const rt=[-cos(K.yaw),0,-sin(K.yaw)],up=cross(rt,d),D=K.dist*zoom,off=add(d.map(v=>-v*D),up,D*.16),L=hypot(...off),u=off.map(v=>v/L),q=this.cast(K.f,u,L+.2,false),seen=q?max(.7,q.t-.18):L;K.open=seen<K.open?damp(K.open,seen,24,dt):damp(K.open,seen,3,dt);if(!q&&K.open>L*.97)K.open=L;F=add(K.f,u,min(L,K.open));F[0]+=n(31,1)*shake*D*.3;F[1]+=n(37,2)*shake*D*.3;const g=T.floor(F[0],F[2],F[1]+.1);F[1]=max(F[1],g.y+.18);K.fov=damp(K.fov,57+(calm?5:22)*fast,3.5,dt)}
   cam.position.set(...F);cam.lookAt(F[0]+d[0],F[1]+d[1],F[2]+d[2]);cam.rotateZ(-K.lean);const nr=this.fp?.05:.12;if(abs(cam.fov-K.fov)>.02||abs(cam.near-nr)>.01){cam.fov=K.fov;cam.near=nr;cam.updateProjectionMatrix()}
   view.x=this.p[0]+d[0]*(fly?40:26);view.z=this.p[2]+d[2]*(fly?40:26);view.dist=fly?55:40;return fly?90:66}
- tip(){const m=this.mode,f=this.f;if(this.dead||this.limp)return'';if(this.go)return'轉向中…';if(m==='launch'&&!this.free)return'助跑…';if(m==='land')return this.down?'':'W 重飛';if(this.goal)return'降落中　W 取消';
-  if(m==='air'){if(f.stall>.4)return'失速：把視線往下看，或按 W 拍翼';if(f.air<f_ref(f)*1.04)return'空速太低：往下看，或按 W 拍翼';return this.stats.air<30?'滑鼠 轉彎　A D 收左右翼　A＋D 俯衝　W 拍翼　Shift 衝刺　S 煞車　Space 降落':''}
+ tip(){const m=this.mode,f=this.f;if(this.dead||this.limp)return'';const T=this.huntTip?.();if(T)return T;if(this.go)return'轉向中…';if(m==='launch'&&!this.free)return'助跑…';if(m==='land')return this.down?'':'W 重飛';if(this.goal)return'降落中　W 取消';
+  if(m==='air'){if(f.stall>.4)return'失速：把視線往下看，或按 W 拍翼';if(f.air<f_ref(f)*1.04)return'空速太低：往下看，或按 W 拍翼';return this.stats.air<30?'滑鼠 轉彎　W 拍翼　Shift 衝刺　A＋D 俯衝　S 煞車　E 抓獵物　Space 降落':''}
   if(m==='ground')return this.held?'Space 起飛':'WASD 走路　Shift 快走　E 跳　Space 起飛';return''}
 }
 const wire=o=>o?.on==='電線',f_ref=f=>sqrt(2*f.p.mass*G/(1.225*f.p.area*f.p.cl_max));
-const STEPS={ground:'ground',hop:'hopStep',launch:'launch',perch:'perch',air:'soar',land:'land'};
+const STEPS={ground:'ground',hop:'hopStep',launch:'launch',perch:'perch',air:'soar',land:'land',latch:'latchStep'};
 /* 連線:把動畫需要的狀態壓成一小包,朋友那邊用同一套 Motion 重新播。前 21 格和第 26 格的意義跟貓一樣 */
-const MODES=['ground','hop','launch','perch','air','land','limp'],N=43;
+const MODES=['ground','hop','launch','perch','air','land','limp','latch'],N=43;
 Player.prototype.pack=function(time,idle){const d=this.last_||{},w=d.wing||[{ext:1,lift:0,inc:0},{ext:1,lift:0,inc:0}],T=d.tail||{},b=d.burst||{},p=this.limp?this.p:this.showP||this.p,q=this.limp?[0,0,0,1]:this.showQ||yawQ(this.a),l=d.look||{};
- return[time,200+MODES.indexOf(this.mode),this.clock||0,...p,...(this.flying||this.limp?this.v:this.facing.map(v=>v*this.speed)),this.a,d.v||0,d.turn||0,d.open||0,d.touch?1:0,d.stretch||1,...q,this.profile.scale,(this.dead?1:0)|(idle?2:0),w[0].ext,w[0].lift,w[0].inc,w[1].ext,w[1].lift,this.hp/this.s.hp,w[1].inc,d.bank||0,T.spread??.3,T.pitch||0,d.stall||0,d.brake||0,d.legs||0,d.load||1,d.air||0,b.t||0,b.w||0,d.level||0,l.yaw||0,l.pitch||0,d.lookW??1,this.held?1:0,d.gust||0,...(this.limp?this.limp.x.flatMap(a=>sub(a,p)):[])]};
+ return[time,200+MODES.indexOf(this.mode),this.clock||0,...p,...(this.flying||this.limp?this.v:this.facing.map(v=>v*this.speed)),this.a,d.v||0,d.turn||0,d.open||0,d.touch?1:0,d.stretch||1,...q,this.profile.scale,(this.dead?1:0)|(idle?2:0),w[0].ext,w[0].lift,w[0].inc,w[1].ext,w[1].lift,this.hp/this.s.hp,w[1].inc,d.bank||0,T.spread??.3,T.pitch||0,d.stall||0,d.brake||0,d.legs||0,d.load||1,d.air||0,b.t||0,b.w||0,d.level||0,l.yaw||0,l.pitch||0,d.lookW??1,this.held?1:0,d.gust||0,...(this.limp?this.limp.x.flatMap(a=>sub(a,p)):[]),...(this.freight?.(p)||[])]};
 R.isEagle=f=>(f.length===N+1||f.length===N+1+R.LIMP*3)&&Number.isInteger(f[1])&&f[1]>=200&&f[1]<200+MODES.length&&f[19]>.2&&f[19]<3&&abs(hypot(f[15],f[16],f[17],f[18])-1)<.05;
 // 朋友的老鷹
 R.Puppet=class{
@@ -307,7 +312,7 @@ R.Puppet=class{
  show(a,b,u,late,dt,floor){const n=i=>mix(a[i],b[i],u),c=u>=.5?b:a,M=this.motion,k=c[19],mode=MODES[c[1]-200],go=c[20]&2?0:late,p=[n(3)+n(6)*go,n(4)+n(7)*go,n(5)+n(8)*go],q=Q.slerp(a.slice(15,19),b.slice(15,19),u),H=N+1;
   if(c.length>H){if(!this.skin){this.skin=new R.Skin(M,this.at||p,this.aq||q,k);this.ease=null}const e=a.length===b.length,x=[];for(let i=0;i<R.LIMP;i++)x.push([0,1,2].map(j=>p[j]+(e?n(H+i*3+j):c[H+i*3+j])));this.skin.apply(x,p,!!(c[20]&1));PET.frame(this.group,p,[0,0,0,1],k);this.at=p;this.aq=[0,0,0,1];return p}
   if(this.skin){this.skin=null;this.ease=new PET.Ease(M,this.at,this.aq,k,1);M.mode=''}
-  const same=a[1]===b[1]&&b[2]>=a[2],w=[{ext:n(21),lift:n(22),inc:n(23)},{ext:n(24),lift:n(25),inc:n(27)}],m=mode==='hop'?'perch':mode==='limp'?'ground':mode;
+  const same=a[1]===b[1]&&b[2]>=a[2],w=[{ext:n(21),lift:n(22),inc:n(23)},{ext:n(24),lift:n(25),inc:n(27)}],m=mode==='hop'?'perch':mode==='limp'?'ground':mode==='latch'?'air':mode;
   M.update(dt,{mode:m,t:same?n(2):c[2],v:n(10),turn:n(11),open:n(12),touch:!!c[13],stretch:n(14),wing:m==='air'||m==='launch'||m==='perch'?w:null,bank:n(28),tail:m==='air'||m==='launch'||m==='perch'?{spread:n(29),pitch:n(30)}:null,stall:n(31),brake:n(32),legs:n(33),load:n(34),air:n(35),burst:c[37]>0?{t:b[36]>=a[36]&&a[37]>0?n(36):c[36],w:c[37]}:null,level:n(38),look:{yaw:a[39]+wrap(b[39]-a[39])*u,pitch:n(40)},lookW:n(41),gust:n(43),place:{p,q,k},ground:c[42]?null:g=>floor(g[0],g[2],p[1]+.3).y-p[1]});
   if(this.ease&&this.ease.step(dt,p,q,k))this.ease=null;this.at=p;this.aq=q;PET.frame(this.group,p,q,k);return p}};
 R.Player=Player;R.tool={root,pace,when,ref:f_ref};

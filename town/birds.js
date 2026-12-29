@@ -12,15 +12,16 @@ window.TownBirds=function(E){'use strict';
  const mid=[0,.22,0],GEO=[geo(p=>rig.apply(p,C.Idle,0)),geo(p=>rig.apply(p,C.Peck,.5)),geo(p=>rig.apply(p,C.Hop,.45)),...[0,1,2,3,4,5].map(i=>geo(p=>rig.apply(p,C.Fly,i/6),mid)),
   // 被叼住:頭和翅膀垂下來。原點在身體中間,方便放到嘴裡
   geo(p=>{rig.apply(p,C.Idle,0);rig.apply(p,C.legs,1,.7);rig.bend(p,'Head',0,-flip*.9);for(const[w,k]of[[rig.map.left,1],[rig.map.right,-1]]){rig.bend(p,w[0],2,-k*.55);rig.bend(p,w[1],2,-k*.3)}},[0,.2,0])];
+ const BASE=GEO.length;for(let i=0;i<BASE;i++){const g=GEO[i].clone(),c=g.attributes.color.clone(),a=c.array;for(let j=0;j<a.length;j+=3){const l=min(1,(a[j]*.35+a[j+1]*.5+a[j+2]*.15)*.95+.1);a[j]=l*.84;a[j+1]=l*.89;a[j+2]=l}g.setAttribute('color',c);GEO.push(g)} // 鴿子:同一副骨架,灰色、體型兩倍
  const mat=new THREE.MeshLambertMaterial({vertexColors:true}),mesh=GEO.map(g=>{const o=new THREE.InstancedMesh(g,mat,MAX);o.frustumCulled=false;o.castShadow=true;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.count=0;o.visible=false;scene.add(o);return o});
  /* ---- 一群一群的家:公園、廟埕、市場、三合院、榕樹街 ---- */
  const area=t=>S.areas.find(a=>a.t===t),cen=a=>a&&[a.cx??(a.x0+a.x1)/2,a.cz??(a.z0+a.z1)/2],up=[0,1,0];
  const good=(x,z)=>{const f=town.floor(x,z,1.2);return!f.water&&f.y>.1&&f.y<.75&&f.n[1]>.97&&!S.solids.some(b=>x>b.x0-.3&&x<b.x1+.3&&z>b.z0-.3&&z<b.z1+.3)&&!town.ray([x,f.y+.05,z],up,2.5,false)?f.y:null};
- const HOMES=[[E.home&&[E.home.x-.6,E.home.z+9],6],[S.statue&&[S.statue.x+3,S.statue.z+15],7],[area('temple')&&[area('temple').cx,area('temple').z1-7],6],[cen(area('market')),5],[cen(area('farm')),6],[cen(area('forest')),6]];
+ const HOMES=[[E.home&&[E.home.x-.6,E.home.z+9],6],[S.statue&&[S.statue.x+3,S.statue.z+15],7],[area('temple')&&[area('temple').cx,area('temple').z1-7],6],[cen(area('market')),5],[cen(area('farm')),6],[cen(area('forest')),6],[area('temple')&&[area('temple').cx+7,area('temple').z1-3],5,1],[S.statue&&[S.statue.x-6,S.statue.z+13],5,1]];
  const flocks=[],list=[];
- for(const[at,n]of HOMES){if(!at)continue;let c=null;for(let i=0;i<200&&!c;i++){const r=.9*sqrt(i),a=i*2.4,x=at[0]+sin(a)*r,z=at[1]+cos(a)*r;if([[0,0],[1,0],[-1,0],[0,1],[0,-1]].every(([p,q])=>good(x+p,z+q)!==null))c=[x,z]}if(!c)continue;
-  const f={c,home:c,t:rnd(20,8),calm:0,birds:[]};flocks.push(f);for(let i=0;i<n;i++)f.birds.push(born(f))}
- function born(f){const b={id:'p'+list.length,f,x:0,y:0,z:0,a:rnd(6.28),st:'ground',t:rnd(1),pose:0,tilt:0,v:[0,0,0],ph:rnd(1),fear:-1,hold:null,i:list.length,s:.94+.12*((list.length*.618)%1),hop:null,gone:0};put(b);list.push(b);return b}
+ for(const[at,n,kind]of HOMES){if(!at)continue;let c=null;for(let i=0;i<200&&!c;i++){const r=.9*sqrt(i),a=i*2.4,x=at[0]+sin(a)*r,z=at[1]+cos(a)*r;if([[0,0],[1,0],[-1,0],[0,1],[0,-1]].every(([p,q])=>good(x+p,z+q)!==null))c=[x,z]}if(!c)continue;
+  const f={c,home:c,t:rnd(20,8),calm:0,birds:[],kind:kind||0};flocks.push(f);for(let i=0;i<n;i++)f.birds.push(born(f))}
+ function born(f){const b={id:'p'+list.length,f,x:0,y:0,z:0,a:rnd(6.28),st:'ground',t:rnd(1),pose:0,tilt:0,v:[0,0,0],ph:rnd(1),fear:-1,hold:null,i:list.length,s:(f.kind?2.02:1)*(.94+.12*((list.length*.618)%1)),kind:f.kind,m:f.kind?.34:.028,hop:null,gone:0};put(b);list.push(b);return b}
  function put(b){for(let i=0;i<40;i++){const r=sqrt(Math.random())*1.9,a=rnd(6.28),x=b.f.c[0]+sin(a)*r,z=b.f.c[1]+cos(a)*r,y=good(x,z);if(y!==null){b.x=x;b.y=y;b.z=z;b.st='ground';b.v=[0,0,0];return true}}b.st='away';b.gone=5;return false}
  /* ---- 害怕:誰在靠近 ---- */
  const threats=f=>{const o=[],[X,Z]=f.c,R=20,near=(x,z,r=R)=>abs(x-X)<r&&abs(z-Z)<r;
@@ -69,6 +70,8 @@ window.TownBirds=function(E){'use strict';
  const where=id=>{const b=list.find(q=>q.id===id);return b&&b.st==='ground'?b:null};
  function snatch(p,r,by){let best=null,d0=r;for(const b of list){if(!alive(b))continue;const d=hypot(b.x-p[0],(b.y+.05-p[1])*.8,b.z-p[2]);if(d<d0){d0=d;best=b}}if(!best)return null;return catch_(best,p,by)}
  function catch_(best,p,by){best.st='held';best.by=by;best.lock=now+1;best.w=null;best.fear=-1;best.hop=null;best.left=1;fx.burst('feather',[best.x,best.y+.06,best.z],7,1.1);chirp(best);for(const o of best.f.birds)if(o!==best&&o.st==='ground'){o.why={x:p[0],y:p[1],z:p[2]};o.fear=rnd(.25)}return best}
+ // 從爪子裡逃掉
+ function free(b,p){[b.x,b.y,b.z]=p;b.by=null;b.lock=now+1;b.w=null;if(E.follow?.()){b.st='fly';E.tell?.({e:'freed',b:b.i,p:p.map(v=>+v.toFixed(2))});return}flee(b,{x:p[0]+rnd(1,-1),z:p[2]+rnd(1,-1)})}
  const ghost=()=>({ghost:true,st:'held',left:1,s:1}); // 玩家的麻雀被抓時,貓嘴裡叼的這一隻
  function finish(b){if(b.ghost)return;b.st='away';b.by=null;b.gone=rnd(120,60);b.left=1;b.lock=now+1;if(E.follow?.())E.tell?.({e:'eaten',b:b.i})}
  /* ---- 連線:一台電腦負責讓小鳥活動,其他人收位置,晚 0.15 秒平順地畫出來 ---- */
@@ -84,8 +87,8 @@ window.TownBirds=function(E){'use strict';
  /* ---- 畫面 ---- */
  const m4=new THREE.Matrix4(),qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),pv=new THREE.Vector3(),sv=new THREE.Vector3(),X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0);
  function draw(cam,holders){
-  const c=cam.position,n=mesh.map(()=>0);for(const b of list){if(b.st==='away'||b.st==='held')continue;const dx=b.x-c.x,dz=b.z-c.z;if(dx*dx+dz*dz>8100)continue;const k=b.pose,fl=k>2;if(n[k]>=MAX)continue;qa.setFromAxisAngle(Y,b.a).multiply(qb.setFromAxisAngle(X,b.tilt));m4.compose(pv.set(b.x,b.y+(fl?.22*size:0),b.z),qa,sv.setScalar(b.s));mesh[k].setMatrixAt(n[k]++,m4)}
-  const K=mesh.length-1;for(const h of holders){if(n[K]>=MAX)break;const s=max(.35,.45+.55*(h.left??1));m4.compose(pv.set(...h.p),qa.set(...h.q),sv.setScalar(s));mesh[K].setMatrixAt(n[K]++,m4)}
+  const c=cam.position,n=mesh.map(()=>0);for(const b of list){if(b.st==='away'||b.st==='held')continue;const dx=b.x-c.x,dz=b.z-c.z;if(dx*dx+dz*dz>8100)continue;const fl=b.pose>2,k=b.pose+(b.kind?BASE:0);if(n[k]>=MAX)continue;qa.setFromAxisAngle(Y,b.a).multiply(qb.setFromAxisAngle(X,b.tilt));m4.compose(pv.set(b.x,b.y+(fl?.22*size*b.s:0),b.z),qa,sv.setScalar(b.s));mesh[k].setMatrixAt(n[k]++,m4)}
+  for(const h of holders){const K=(h.pose??BASE-1)+(h.k?BASE:0);if(n[K]>=MAX)break;const s=max(.35,.45+.55*(h.left??1))*(h.s||1);m4.compose(pv.set(...h.p),qa.set(...h.q),sv.setScalar(s));mesh[K].setMatrixAt(n[K]++,m4)}
   mesh.forEach((o,i)=>{o.count=n[i];o.visible=n[i]>0;if(n[i])o.instanceMatrix.needsUpdate=true})}
- return{update,draw,write,read,own,catch_,near,where,snatch,ghost,finish,list,flocks,good}
+ return{free,BASE,update,draw,write,read,own,catch_,near,where,snatch,ghost,finish,list,flocks,good}
 };

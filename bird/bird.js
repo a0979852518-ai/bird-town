@@ -260,8 +260,8 @@ class Town{
   if((this.wait-=dt)>0)return;this.wait=.1;const S=this.S,L=this.live=[],R=48,near=(o,r=R)=>abs(o.x-x)<r&&abs(o.z-z)<r;
   for(const c of S.cars)if(near(c))for(const b of this.boxes(c.t))L.push({b,o:c,y:0,car:c});
   for(const q of this.still)if(near(q.o))L.push(q);
-  for(const P of[this.pets,this.guests])if(P)for(const c of P)if(!c.player&&c.up!==false&&near(c))L.push({b:c.box,o:c,y:c.y,car:c}); // 貓的背也站得上去,會跟著貓走
-  for(const p of S.peds)if(p.st!=='in'&&near(p,40))L.push({ped:p,o:p,r:.24,y0:.1,y1:p.kid?1.6:1.9});
+  for(const P of[this.pets,this.guests])if(P)for(const c of P)if(!c.player&&!c.doll&&c.up!==false&&near(c))L.push({b:c.box,o:c,y:c.y,car:c}); // 貓的背也站得上去,會跟著貓走
+  for(const p of S.peds)if(p.st!=='in'&&near(p,40))L.push({ped:p,o:p,r:.24,y0:.1,y1:p.r?.kind==='down'?.35:p.r?.cw>.5?.7:p.kid?1.6:1.9});
   this.trees=this.trunks.filter(t=>near(t));for(const t of this.trees)L.push({o:t,r:t.r,y0:t.y0,y1:t.y1})
  }
  // 一顆球和場景的最深接觸:[nx,ny,nz,深度,是誰]
@@ -461,7 +461,7 @@ class Bird{
   this.calm=this.ground?this.calm+dt:0;if(this.calm>1.5&&this.hp<HP)this.hp=min(HP,this.hp+7*dt);
   this.struck();
   if(this.ride){const o=this.ride;o.x=this.x;o.z=this.z;const t=this.carry(o);this.x=o.x;this.z=o.z;this.yaw-=t;this.aimYaw-=t;if(o.car.cat&&this.ground)this.y=this.floorY=o.car.y+o.car.box[3]}
-  if(this.jaws){const h=window.PET?.preyAt?.(this.jaws);this.deadT+=dt;if(h){this.x=h.p[0];this.y=h.p[1]-this.a.center;this.z=h.p[2]}this.v=[0,0,0];this.speed=0;return} // 被貓叼著
+  if(this.jaws){const h=this.jaws.at?this.jaws.at():window.PET?.preyAt?.(this.jaws);this.deadT+=dt;if(h){this.x=h.p[0];this.y=h.p[1]-this.a.center;this.z=h.p[2]}this.v=[0,0,0];this.speed=0;return} // 被貓叼著
   if(this.state==='Tumble')return this.tumble(dt,k);
   this.stun=max(0,this.stun-dt);
   if(this.state==='GetUp')return this.getUp(dt);
@@ -757,7 +757,7 @@ class Fx{
   this.p=f('position',3);this.c=f('color',4);this.mesh=new THREE.Mesh(this.g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide}));this.mesh.frustumCulled=false;this.mesh.renderOrder=3}
  r(a,b){return a+(b-a)*Math.random()}
  burst(kind,p,n,power,base=[0,0,0],keep=.3){
-  const C={feather:[0x8a4a2a,0xb0683c,0xf1e2c4,0x6b3a24],dust:[0xcfc6b2,0xbdb5a4,0xe0d8c6],leaf:[0x7fb24a,0x9cc75c,0x5f9440,0xb5cf62],water:[0xdff3f7,0xbfe2ea,0xffffff],fur:[0xd98336,0xf0b46a,0xf6e6cc,0xb8601f]}[kind];
+  const C={feather:[0x8a4a2a,0xb0683c,0xf1e2c4,0x6b3a24],dust:[0xcfc6b2,0xbdb5a4,0xe0d8c6],leaf:[0x7fb24a,0x9cc75c,0x5f9440,0xb5cf62],water:[0xdff3f7,0xbfe2ea,0xffffff],fur:[0xd98336,0xf0b46a,0xf6e6cc,0xb8601f],blood:[0x8e0b0b,0x6f0808,0xa81410]}[kind];
   for(let i=0;i<n;i++){if(this.bits.length>260)this.bits.shift();const t=this.r(0,6.283),s=this.r(.3,1)*power,h=C[Math.random()*C.length|0];
    this.bits.push({kind,p:[p[0]+cos(t)*.03,p[1]+this.r(-.02,.03),p[2]+sin(t)*.03],v:[base[0]*keep+cos(t)*s,base[1]*keep*.5+this.r(.3,1)*power*.9,base[2]*keep+sin(t)*s],s:kind==='feather'?this.r(.014,.024):kind==='fur'?this.r(.008,.016):kind==='leaf'?this.r(.02,.045):this.r(.012,.03),c:[(h>>16)/255,(h>>8&255)/255,(h&255)/255],life:kind==='feather'?this.r(2,4):kind==='leaf'?this.r(1,2.2):this.r(.3,.7),age:0,a:this.r(0,6.3),w:this.r(-6,6)})}}
  event(n,p,b){const c=b.middle,foot=[b.x,b.floorY+.02,b.z];
@@ -769,7 +769,7 @@ class Fx{
  step(dt,b){
   // 貼地高速飛過會捲起灰塵,貼水面會拖出水花
   if(b.air&&(b.speed>9||b.hov&&b.alt<.7)&&b.alt<1.3&&(this.wake=(this.wake||0)+dt*max(9,b.speed)*(1.4-b.alt)*1.1)>1){this.wake=0;const f=V.scale(b.v,-.012);this.burst(b.water?'water':Math.random()<.2?'leaf':'dust',[b.x+f[0],b.floorY+.03,b.z+f[2]],b.water?4:2,b.water?2.2:1.2,b.v,.22)}
-  for(const e of this.bits){e.age+=dt;const k=Math.exp(-(e.kind==='feather'?4.5:e.kind==='water'?1.4:e.kind==='leaf'?2.6:3.4)*dt);for(let i=0;i<3;i++)e.v[i]*=k;e.v[1]-=(e.kind==='feather'?1.6:e.kind==='water'?9:e.kind==='leaf'?3:.6)*dt;for(let i=0;i<3;i++)e.p[i]+=e.v[i]*dt;e.a+=e.w*dt;const g=this.town.ground(e.p[0])+.03;if(e.p[1]<g&&e.v[1]<0){e.p[1]=g;e.v=[0,0,0];e.w=0}}
+  for(const e of this.bits){e.age+=dt;const k=Math.exp(-(e.kind==='feather'?4.5:e.kind==='water'||e.kind==='blood'?1.4:e.kind==='leaf'?2.6:3.4)*dt);for(let i=0;i<3;i++)e.v[i]*=k;e.v[1]-=(e.kind==='feather'?1.6:e.kind==='water'||e.kind==='blood'?9:e.kind==='leaf'?3:.6)*dt;for(let i=0;i<3;i++)e.p[i]+=e.v[i]*dt;e.a+=e.w*dt;const g=this.town.ground(e.p[0])+.03;if(e.p[1]<g&&e.v[1]<0){e.p[1]=g;e.v=[0,0,0];e.w=0}}
   this.bits=this.bits.filter(e=>e.age<e.life)}
  tips(b,pts,dt){const on=b.air?clamp(clamp((b.speed-15)/20)*.2+(b.load-2.4)*.35):0;this.tr.forEach((t,i)=>{for(const p of t)p.age+=dt;while(t.length&&t[0].age>.2)t.shift();t.push({p:pts[i],age:0,on})})}
  vert(p,c,a){const i=this.n++;this.p.set(p,i*3);this.c.set(c,i*4);this.c[i*4+3]=a}
@@ -813,7 +813,7 @@ window.BirdGame=function(E){
 
  /* ---- 操作 ---- */
  const keys={},M1=new Set();let active=false,running=false,free=false,zoom=1,mx=0,my=0,target=null,scan=0,wasBoost=false,quiet=false;
- const MAP={KeyW:'w',ArrowUp:'up',KeyS:'s',ArrowDown:'down',KeyA:'a',KeyD:'d',ArrowLeft:'a',ArrowRight:'d',ShiftLeft:'shift',ShiftRight:'shift',Space:'jump',KeyM:'m',KeyZ:'z',KeyC:'c'};
+ const MAP={KeyW:'w',ArrowUp:'up',KeyS:'s',ArrowDown:'down',KeyA:'a',KeyD:'d',ArrowLeft:'a',ArrowRight:'d',ShiftLeft:'shift',ShiftRight:'shift',Space:'jump',KeyM:'m',KeyZ:'z',KeyC:'c',KeyE:'e'};
  const clear=()=>{for(const k in keys)delete keys[k];M1.clear();mx=my=0};
  const lock=()=>{try{const p=el.requestPointerLock?.();p?.catch?.(()=>loose());if(!el.requestPointerLock)loose()}catch{loose()}};
  const loose=()=>{if(document.pointerLockElement!==el)free=true};
@@ -833,7 +833,7 @@ window.BirdGame=function(E){
  function stand(x,z,f,yaw){const k=bird.index,h=bird.hp;bird.reset();bird.hp=h;bird.index=k;bird.tune();bird.held=null;bird.x=x;bird.z=z;bird.y=bird.floorY=f.y;bird.floorN=f.n;bird.state='Idle';bird.alt=0;bird.yaw=bird.aimYaw=yaw;bird.aimPitch=0;town.wait=0;fx.bits.length=0;snap()}
  /* ---- 換角色:麻雀和貓 ---- */
  const crash=window.TownCrash?window.TownCrash({S,tell:d=>{if(sync?.follow)net.tell(d,sync.lead)},shock:(R,c)=>E.people?.shock(R,c)}):null;bird.cars=crash;
- let role='bird';const note2=t=>bird.say(t,1.8),player=window.PET?.Player?new window.PET.Player({cars:crash,bird,town,people:E.people,fx,sound,note:note2}):null,eagle=window.RAPTOR?.Player?new window.RAPTOR.Player({cars:crash,bird,town,fx,sound,S,scene,note:note2}):null,ORDER=['bird','cat','eagle'],WHO={bird:'麻雀',cat:'橘貓',eagle:'老鷹'};
+ let role='bird';const note2=t=>bird.say(t,1.8),player=window.PET?.Player?new window.PET.Player({cars:crash,bird,town,people:E.people,fx,sound,note:note2}):null,eagle=window.RAPTOR?.Player?new window.RAPTOR.Player({people:E.people,cars:crash,bird,town,fx,sound,S,scene,note:note2}):null,ORDER=['bird','cat','eagle'],WHO={bird:'麻雀',cat:'橘貓',eagle:'老鷹'};
  // 現在的角色飛得多快(風絲、邊緣模糊用)
  const soar=()=>role==='eagle'?(eagle.flying?hypot(...eagle.v):0):bird.air?bird.speed:0,soarV=()=>role==='eagle'?eagle.v:bird.v;
  /* ---- 大便:滑鼠中鍵。麻雀和老鷹都可以 ---- */
@@ -844,7 +844,7 @@ window.BirdGame=function(E){
  const asCat=m=>m.asCat||(m.asCat={puppet:true,player:true,get ref(){return'p'+m.key},get x(){return m.p.x},get y(){return m.p.y-.12},get z(){return m.p.z},get a(){return m.cat.body.a},get v(){return m.p.speed},get box(){return m.cat.body.box},get held(){return m.held},get air(){return m.air},get motion(){return m.cat.motion},get group(){return m.cat.group},get prey(){return m.cat.prey}});
  const mateCats=()=>net?[...net.mates.values()].filter(m=>m.seen&&m.isCat&&m.cat).map(asCat):[];
  // 小鎮裡現在有哪些貓(被朋友拿去玩的那隻,算朋友的)
- const town1=()=>(E.pets?.()?.list||[]).filter(c=>!c.away),cats=()=>{const L=town1();for(const c of L)c.ref=c.player?'p'+(sync?.me||''):'n'+c.id;return[...L,...mateCats()]};
+ const town1=()=>(E.pets?.()?.list||[]).filter(c=>!c.away&&!c.doll),cats=()=>{const L=town1();for(const c of L)c.ref=c.player?'p'+(sync?.me||''):'n'+c.id;return[...L,...mateCats()]};
  const mateOf=k=>net&&[...net.mates.values()].find(m=>'p'+m.key===k);
  const easy=()=>active&&running&&role==='bird'&&!bird.dead&&bird.ground&&!bird.ride&&!bird.held; // 停在地上,貓抓得到
  const jaws=(c,who)=>{bird.jaws=c;bird.hurt(9999,`被${who}抓住了`);return flock.ghost()};
@@ -852,7 +852,10 @@ window.BirdGame=function(E){
  const warn=(c,n)=>{bird.say(n>1?`${c.name}要撲過來了，快飛！`:`${c.name}在盯著你，慢慢靠過來了`,n>1?1.6:2.6);if(n>1)bird.flash=max(bird.flash,.35)};
  // 玩家的貓撲到的:小鎮的小鳥,或朋友的麻雀
  const snatch=(p,r)=>{const b=flock?.snatch(p,r,'me');if(b){if(sync?.follow)net.tell({e:'snatch',b:b.i},sync.lead);return b}const m=net?.prey?.(p,r);return m?{...flock.ghost(),friend:m}:null};
- const eaten=p=>[...town1(),...mateCats()].some(c=>c.prey&&hypot(c.x-p.x,c.z-p.z)<.8);
+ const eaten=p=>[...town1(),...mateCats()].some(c=>c.prey&&hypot(c.x-p.x,c.z-p.z)<.8)||!!eagle?.grip?.friend&&hypot(eagle.p[0]-p.x,eagle.p[2]-p.z)<1.6||!!net&&[...net.mates.values()].some(m=>m.isEagle&&m.prey&&hypot(m.p.x-p.x,m.p.z-p.z)<1.6);
+ // 受傷、流血、死亡(town/harm.js)
+ const harm=window.TownHarm&&E.people?window.TownHarm({S,THREE,scene,people:E.people,town,fx,sound,bird,flock,cats:()=>E.pets?.()?.list||[],ear:()=>active?[bird.x,bird.y,bird.z]:cam.position.toArray(),eyes:()=>[active?[bird.x,bird.y,bird.z]:cam.position.toArray(),...(net?[...net.mates.values()].filter(m=>m.seen).map(m=>[m.p.x,m.p.y,m.p.z]):[])],
+  note:t=>bird.say(t,2.4),me:()=>'p'+(sync?.me||''),boss:()=>!sync?.follow,live:()=>!!sync?.live,tell:(d,id)=>net?.tell(d,id),mateBirds:()=>net?.birds?.()||[],foe:()=>active?{x:bird.x,y:bird.y,z:bird.z,id:'bird',kind:'bird',speed:9,size:.3}:null}):null;if(harm)E.people.harm=harm;
  const poo=window.BirdPoo?window.BirdPoo({scene,S,people:E.people,town,fx,sound,save,note:t=>bird.say(t,1.4),ear:()=>[bird.x,bird.y,bird.z]}):null;let pooAt=-9;
  function relieve(){const t=performance.now()/1000,big=role==='eagle';if(!poo||role==='cat'||gone()||t-pooAt<(big?.4:.18))return;let p,v,q;
   if(big){if(eagle.limp)return;q=eagle.showQ||[0,sin(eagle.a/2),0,cos(eagle.a/2)];const b=Q.turn(q,[0,-.12,-1]);p=V.add(eagle.mid||eagle.p,V.scale(b,.3));v=V.add(eagle.flying?eagle.v:V.scale(eagle.facing,eagle.speed),V.scale(b,1.9));eagle.tailUp=.55}
@@ -893,7 +896,7 @@ window.BirdGame=function(E){
   if(role==='cat'){if(e.code==='KeyT'){const h=player.cat.start;player.take(player.cat,[h.x,h.y,h.z]);return}if(e.code==='KeyV'){player.fp=!player.fp;player.K.eye=null;bird.say(player.fp?'第一人稱':'第三人稱',.9);return}if(player.press(e.code)||!['KeyN','KeyF','KeyR'].includes(e.code))return}
   if(role==='eagle'){if(e.code==='KeyT'){high();eagle.snap();return}if(e.code==='KeyV'){eagle.fp=!eagle.fp;eagle.K.eye=null;bird.say(eagle.fp?'第一人稱':'第三人稱',.9);return}if(e.code==='Space')eagle.aim=eagle.mode==='air'?eagle.pick(cam):null;if(eagle.press(e.code)||!['KeyN','KeyF','KeyR'].includes(e.code))return}
   if(e.code==='Space')bird.action(bird.air&&!bird.approach?pick():null);
-  else if(e.code==='KeyE'){if(bird.state==='Idle')bird.set('Peck')}
+  else if(e.code==='KeyE'){if(bird.state==='Idle'){bird.set('Peck');const f=[-sin(bird.yaw),0,cos(bird.yaw)],q=harm?.legs([bird.x,bird.y,bird.z],f,.55);if(q)harm.person(q,{w:[bird.x,bird.y+.1,bird.z],d:.006,h:.05,v:[0,0,0],tiny:true})}}
   else if(e.code==='KeyT'){const i=bird.index;bird.reset();bird.index=i;bird.tune();fx.bits.length=0;snap()}
   else if(e.code==='KeyN')bird.say(sound.toggle()?'聲音開啟':'聲音關閉',.9);
   else if(e.code==='KeyF'){showF=!showF;ft=0;$('fps').hidden=!showF}
@@ -981,7 +984,7 @@ window.BirdGame=function(E){
    const n=max(1,Math.ceil(dt*120-1e-6));for(let i=0;i<n;i++)bird.tick(dt/n,k);
    if(net)net.collide();}
    for(const[a,p,s]of bird.events){fx.event(a,p,bird);sound.event(a,p,s,bird);if(a==='crash'||a==='bump'&&p>.4)K.kick=max(K.kick,p)}bird.events.length=0;fx.step(dt,bird);poo?.update(dt);bird.tailUp=damp(bird.tailUp||0,0,5,dt);if(eagle)eagle.tailUp=damp(eagle.tailUp||0,0,4,dt);
-   if((scan-=dt)<0){scan=.12;target=role==='eagle'?(eagle.mode==='air'&&!eagle.goal?eagle.pick(cam):null):bird.air&&!bird.approach&&bird.speed<15?pick():null}
+   if((scan-=dt)<0){scan=.12;target=role==='eagle'?(eagle.mode==='air'&&!eagle.goal?eagle.quarry?.(cam)||eagle.pick(cam):null):bird.air&&!bird.approach&&bird.speed<15?pick():null}
   }
   net?.update(dt);
   sound.update(role==='eagle'?eagle.ear:bird,mouth.state==='on'&&!net?.room,!running);
@@ -1027,15 +1030,16 @@ window.BirdGame=function(E){
  function enter(){active=true;pooNote();group.visible=true;document.body.classList.add('bird');clear();if(!running){$('go').hidden=false;$('fly').hidden=true}snap();el.style.cursor='none'}
  function leave(){active=false;dust.visible=false;running=false;group.visible=false;document.body.classList.remove('bird');$('go').hidden=true;$('fly').hidden=true;$('mark').hidden=true;$('dead').hidden=true;$('red').style.opacity=0;document.body.classList.remove('gone');if(gone())again();clear();mouth.stop();sound.update(bird,true,true);net?.hide();document.exitPointerLock?.();el.style.cursor='';if(start.done){$('goT').textContent='暫停中';$('goB').textContent='點一下繼續'}cam.fov=46;cam.updateProjectionMatrix();view.G.x=bird.x;view.G.z=bird.z}
  // 連線模組在另一個檔案;沒有開房間就完全不會動到
- const sync=window.TownSync&&E.people?window.TownSync({S,people:E.people,flock,pets:()=>E.pets?.(),net:()=>net,player:()=>player}):null;
- net=window.BirdNet?window.BirdNet({sync,crash,people:E.people,flock,cats:()=>E.pets?.()?.list||[],warn,easy,poo,jaws,eaten,player,eagle,role:()=>role,kit:()=>E.pets?.()?.kit(),mouth,mic,envelope:mouthEnvelope,D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,damp,$,save,put,calm,state:()=>({active,running,started:!!start.done}),note}):null;
- function birds(dt){crash?.keep();if(!active)net?.watch(dt);if(!flock)return;flock.update(dt);const H=[];for(const c of[...town1(),...mateCats()])if(c.prey&&c.group.visible){const h=window.PET.preyAt(c);if(h)H.push(h)}flock.draw(cam,H)}
+ const sync=window.TownSync&&E.people?window.TownSync({harm:()=>harm,S,people:E.people,flock,pets:()=>E.pets?.(),net:()=>net,player:()=>player}):null;
+ net=window.BirdNet?window.BirdNet({sync,crash,harm,people:E.people,flock,cats:()=>E.pets?.()?.list||[],warn,easy,poo,jaws,eaten,player,eagle,role:()=>role,kit:()=>E.pets?.()?.kit(),mouth,mic,envelope:mouthEnvelope,D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,damp,$,save,put,calm,state:()=>({active,running,started:!!start.done}),note}):null;
+ if(player)player.harm=harm;if(eagle)Object.assign(eagle,{harm,flock,net,sync});
+ function birds(dt){crash?.keep();if(!active)net?.watch(dt);if(!flock)return;flock.update(dt);const H=[];for(const c of[...town1(),...mateCats()])if(c.prey&&c.group.visible){const h=window.PET.preyAt(c);if(h)H.push({...h,s:c.prey.s,k:c.prey.kind})}for(const h of eagle?.held_?.()||[])H.push(h);if(net)for(const m of net.mates.values())if(m.isEagle&&m.seen&&m.prey)H.push(m.prey);flock.draw(cam,H);harm?.update(dt);harm?.paint(cam,dt)}
   /* ---- 給 town/people.js 用的:誰在哪裡 ---- */
  const near1={me:()=>'p'+(sync?.me||''),mine:()=>role==='cat'?player.cat:null,cats,boss:()=>!sync?.follow,tell:d=>net?.tell(d),before:()=>net?.before(),
   thing:k=>typeof k!=='string'?null:k[0]==='n'?E.pets?.()?.list[+k.slice(1)]||null:k==='p'+sync?.me?(role==='cat'?player.cat:null):(m=>m?.isCat&&m.cat?asCat(m):null)(mateOf(k)),
   where:k=>k==='p'+(sync?.me||'')?[bird.x,bird.y,bird.z]:(m=>m?.seen?[m.p.x,m.p.y,m.p.z]:null)(mateOf(k)),
   birds(){const o=[],ref='p'+(sync?.me||'');if(active&&running){if(role==='bird'&&!bird.dead)o.push({ref,x:bird.x,y:bird.y,z:bird.z,speed:bird.speed,near:.55});else if(role==='eagle'&&eagle.flying)o.push({ref,x:eagle.p[0],y:eagle.p[1]+.3,z:eagle.p[2],speed:hypot(...eagle.v),near:1.5,big:true})}
    if(net)for(const m of net.mates.values())if(m.seen&&!m.isCat&&!m.p.dead&&!m.p.idle)o.push({ref:'p'+m.key,x:m.p.x,y:m.p.y-(m.isEagle?.1:0),z:m.p.z,speed:m.p.speed,near:m.isEagle?1.5:.55,big:!!m.isEagle});return o}};
- return{people:E.people,sync,seen:near1,flock,birds,easy,nab,warn,snatch,poo,relieve,net,bird,town,rig,fx,sound,mouth,mic,player,eagle,become,high,pick:()=>target,idle:dt=>player?.on&&player.pose(dt),get role(){return role},enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
+ return{harm,people:E.people,sync,seen:near1,flock,birds,easy,nab,warn,snatch,poo,relieve,net,bird,town,rig,fx,sound,mouth,mic,player,eagle,become,high,pick:()=>target,idle:dt=>player?.on&&player.pose(dt),get role(){return role},enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
 };
 })();

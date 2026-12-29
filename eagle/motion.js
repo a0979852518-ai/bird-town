@@ -55,7 +55,7 @@ class Motion{
   if(this.fade<1){this.fade=min(1,this.fade+dt/this.fadeT);const u=smooth(0,1,this.fade);tmp.set(this.old);m.blend(tmp,out,u);out.set(tmp)}
   B.fk(out);
   if(fly>0||this.fly>.01)this.air(dt,d,this.fly);
-  if(stand)this.sway(d);if(d.tailUp>.01)B.turn(this.b.tail,Q.axis(1,0,0,d.tailUp));this.look(dt,d);
+  if(stand)this.sway(d);if(d.tailUp>.01)B.turn(this.b.tail,Q.axis(1,0,0,d.tailUp));if(d.peck>.01){B.turn(this.b.body,Q.axis(1,0,0,.62*d.peck));B.turn(this.b.neck,Q.axis(1,0,0,.85*d.peck));B.turn(this.b.head,Q.axis(1,0,0,.5*d.peck))}this.look(dt,d);
   if(foot&&this.fade>.02)this.plant(dt,d,foot);else for(const l of this.legs){l.lock=null;l.off.fill(0);l.g=damp(l.g,0,8,dt)}
   B.commit()}
 

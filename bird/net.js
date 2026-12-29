@@ -1,6 +1,6 @@
 // 和朋友一起飛:瀏覽器之間直接連線(WebRTC,用 Trystero 配對)。每個人算自己的鳥,把姿勢和說話聲送給大家;沒開房間時這個檔案不做任何事。
 window.BirdNet=function(X){'use strict';
- const {D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit,eagle,poo,jaws,eaten,sync,people,flock,cats,warn,easy:onGround,crash}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
+ const {D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit,eagle,harm,poo,jaws,eaten,sync,people,flock,cats,warn,easy:onGround,crash}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
  const APP='bird-town.a0979852518-ai.github.io',SITE='https://a0979852518-ai.github.io/bird-town/',MAX=4,DELAY=.11,HEAD=38,
   STATES=['Idle','Hop','Peck','LaunchReady','Liftoff','Glide','Fly','Dive','Air_Brake','Landing','Tumble','GetUp'],JOINTS=Object.keys(RAG),ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   able=/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname),mates=new Map,v3=new THREE.Vector3,now=()=>performance.now()/1000;
@@ -16,7 +16,7 @@ window.BirdNet=function(X){'use strict';
  /* ---- 收到朋友的姿勢 ---- */
  function read(d){ // 別人送來的資料要先檢查,格式不對就丟掉
   const u=d instanceof ArrayBuffer?new Uint8Array(d):ArrayBuffer.isView(d)?new Uint8Array(d.buffer,d.byteOffset,d.byteLength):null;if(!u||u.length%4)return null;
-  const f=new Float32Array(u.slice().buffer);if(window.PET?.isCat?.(f)||window.RAPTOR?.isEagle?.(f))return f.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)&&Math.abs(f[3])<2e3&&Math.abs(f[5])<2e3&&Math.abs(f[4])<500?f:null;if(f.length!==HEAD&&f.length!==HEAD+JOINTS.length*3||!f.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)||!STATES[f[1]]||!D.profiles[f[19]]||Math.abs(f[3])>2e3||Math.abs(f[5])>2e3||Math.abs(f[4])>500)return null;return f}
+  const f=new Float32Array(u.slice().buffer);if(window.PET?.isCat?.(f)||window.RAPTOR?.isEagle?.(f))return f.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)&&Math.abs(f[3])<2e3&&Math.abs(f[5])<2e3&&Math.abs(f[4])<500?f[1]>=200&&window.RAPTOR.split?window.RAPTOR.split(f):f:null;if(f.length!==HEAD&&f.length!==HEAD+JOINTS.length*3||!f.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)||!STATES[f[1]]||!D.profiles[f[19]]||Math.abs(f[3])>2e3||Math.abs(f[5])>2e3||Math.abs(f[4])>500)return null;return f}
  function join(id){
   if(mates.has(id)||mates.size>=MAX-1)return;
   const rig=new Rig(fromBase64(D.glb),D.skeleton),p=Object.create(Bird.prototype),fig=figure(rig),tag=document.createElement('div'),row=document.createElement('p');
@@ -42,7 +42,7 @@ window.BirdNet=function(X){'use strict';
   m.seen=true;m.fig.body.visible=true;m.rig.update(p,dt,p.dead?0:voice?.lines.get(m.id)?.mouth||0);place(p,m.fig,false);const D2=(p.x-cam.position.x)**2+(p.z-cam.position.z)**2;m.fig.body.castShadow=D2<1600;m.fig.body.visible=D2<160000&&!(p.dead&&eaten(p));if(D2>2500)m.fig.blob.visible=false
  }
  // 收起不是現在這個角色的模型
- function stow(m,keep){if(m.isCat&&keep!=='cat'){m.isCat=false;m.cat.group.visible=false;m.cat.body.up=false}if(m.isEagle&&keep!=='eagle'){m.isEagle=false;m.eagle.group.visible=false}}
+ function stow(m,keep){if(m.isCat&&keep!=='cat'){m.isCat=false;m.cat.group.visible=false;m.cat.body.up=false}if(m.isEagle&&keep!=='eagle'){m.isEagle=false;m.prey=null;m.eagle.group.visible=false}}
  // 朋友現在是貓或老鷹:姿勢由同一套動作系統重播,這裡只補平順
  function followBeast(m,t,dt){
   const L=m.snaps,big=L[0][1]>=100?L[0][1]>=200:L[1][1]>=200,same=f=>f&&f[1]>=100&&f[1]>=200===big;if(big)return followEagle(m,t,dt,L,same);
@@ -53,10 +53,10 @@ window.BirdNet=function(X){'use strict';
  function followEagle(m,t,dt,L,same){
   const k=eagle?.kit();if(!k){eagle?.load().catch(()=>{});m.seen=false;return}stow(m,'eagle');if(!m.eagle){m.eagle=new window.RAPTOR.Puppet(k);group.add(m.eagle.group)}
   let a=same(L[0])?L[0]:L[1],b=same(L[1])?L[1]:a;if(Math.hypot(a[3]-b[3],a[4]-b[4],a[5]-b[5])>18)a=b;const u=a===b?0:clamp((t-a[0])/(b[0]-a[0]||1)),late=clamp(t-(a===b?a[0]:Math.max(a[0],b[0])),0,.25),q=m.eagle.show(a,b,u,late,dt,(x,z,l)=>town.floor(x,z,l)),c=u>=1?b:a,p=m.p;
-  m.isEagle=true;m.seen=true;m.fig.body.visible=m.fig.blob.visible=false;p.state='Idle';p.rag=null;p.x=q[0];p.y=q[1]+.4;p.z=q[2];p.v=[mixv(a,b,6,u),mixv(a,b,7,u),mixv(a,b,8,u)];p.speed=Math.hypot(...p.v);p.life=clamp(c[26]);p.dead=!!(c[20]&1);p.idle=!!(c[20]&2);const D2=(q[0]-cam.position.x)**2+(q[2]-cam.position.z)**2;m.eagle.group.visible=D2<360000;for(const o of m.eagle.motion.body.meshes)o.castShadow=D2<6400
+  m.isEagle=true;m.seen=true;m.prey=window.RAPTOR.cargo?window.RAPTOR.cargo(a,b,u,q,harm,flock,m.id):null;m.fig.body.visible=m.fig.blob.visible=false;p.state='Idle';p.rag=null;p.x=q[0];p.y=q[1]+.4;p.z=q[2];p.v=[mixv(a,b,6,u),mixv(a,b,7,u),mixv(a,b,8,u)];p.speed=Math.hypot(...p.v);p.life=clamp(c[26]);p.dead=!!(c[20]&1);p.idle=!!(c[20]&2);const D2=(q[0]-cam.position.x)**2+(q[2]-cam.position.z)**2;m.eagle.group.visible=D2<360000;for(const o of m.eagle.motion.body.meshes)o.castShadow=D2<6400
  }
  /* 每一格最先做:朋友的貓抓著誰,先把那個人擺成一樣的姿勢,人和貓才會對得起來 */
- function before(){if(!room||!people)return;frame=now();for(const m of mates.values()){const L=m.snaps;if(!m.isCat||L.length<1)continue;const t=frame-m.off-DELAY;let i=0;while(i<L.length-1&&L[i+1][0]<=t)i++;const a=L[i],b=L[i+1]||a;if(a[1]<100||a[1]>=200||b[1]<100||b[1]>=200)continue;const q=window.PET.holding(a,b,a===b?1:clamp((t-a[0])/(b[0]-a[0]||1)));if(q)people.wear(q)}}
+ function before(){if(!room||!people)return;frame=now();for(const m of mates.values()){const L=m.snaps;if(!m.isCat&&!m.isEagle||L.length<1)continue;const t=frame-m.off-DELAY;let i=0;while(i<L.length-1&&L[i+1][0]<=t)i++;const a=L[i],b=L[i+1]||a;if(m.isEagle){const z=t>=(b[0]+a[0])/2?b.cargo:a.cargo;if(z?.[0]===3){const w=[...z.slice(1)];if(people.folk[w[0]])people.wear(w)}continue}if(a[1]<100||a[1]>=200||b[1]<100||b[1]>=200)continue;const q=window.PET.holding(a,b,a===b?1:clamp((t-a[0])/(b[0]-a[0]||1)));if(q)people.wear(q)}}
  const mixv=(a,b,i,u)=>a[i]+(b[i]-a[i])*u;
  // 互撞:先發現的人算一次,同時通知對方
  function collide(){
@@ -68,19 +68,21 @@ window.BirdNet=function(X){'use strict';
  }
  // 我的貓撲到朋友的麻雀
  function prey(p,r){for(const m of mates.values()){const q=m.p;if(!m.seen||m.isCat||m.isEagle||q.dead||q.idle||Math.hypot(q.x-p[0],q.y+.05-p[1],q.z-p[2])>r+.06)continue;sHit.send({cat:1},{target:m.id}).catch(()=>{});return m.name}return null}
+ // 我的老鷹抓到朋友的麻雀
+ const birds=()=>[...mates.values()].filter(m=>m.seen&&!m.isCat&&!m.isEagle&&!m.p.dead&&!m.p.idle),seize=id=>sHit.send({eagle:1},{target:id}).catch(()=>{});
  // 小鎮的貓在盯哪個朋友的麻雀(只有運轉小鎮的那台電腦會問)
  const down=id=>[...mates.values()].filter(m=>(!id||m.id===id)&&m.seen&&!m.isCat&&!m.isEagle&&!m.p.dead&&!m.p.idle&&['Idle','Hop','Peck'].includes(m.p.state)&&!m.snaps[0]?.[34]&&m.p.y-m.p.floorY<.05),tell=(d,target)=>{if(room&&mates.size)sAct.send(d,target?{target}:undefined).catch(()=>{})},hint=(id,c,n)=>tell({e:'warn',c:c.id,n},id);
  function nab(id,c,p,r){const m=down(id)[0];if(!m||Math.hypot(m.p.x-p[0],m.p.y+.05-p[1],m.p.z-p[2])>r+.08)return null;tell({e:'nab',c:c.id},id);return{...flock.ghost(),friend:m.name,mate:id}}
  // 小鎮裡發生的事:路人反應、抓到小鳥、改時間……
  function onAct(d,id){const m=mates.get(id);if(!m||!d||typeof d!=='object')return;try{const c=cats()[d.c],b=flock?.list[d.b];
-   if(d.e==='go'||d.e==='look'||d.e==='hold')people?.remote(d);else if(d.e==='full')sync.full(id);
+   if(harm?.remote(d,id));else if(d.e==='go'||d.e==='look'||d.e==='hold')people?.remote(d);else if(d.e==='full')sync.full(id);
    else if(d.e==='warn'){if(c&&onGround())warn(c,d.n>1?2:1)}
    else if(d.e==='nab'){if(c&&onGround()&&Math.hypot(c.x-bird.x,c.z-bird.z)<2)jaws(c,c.name||'貓');else tell({e:'miss',c:d.c},id)}
    else if(d.e==='miss'){if(c?.prey?.mate===id)c.prey=null}
    else if(d.e==='lost'){const k=player?.cat;if(b&&k?.prey===b){k.prey=null;bird.say('被別的貓搶走了',1.6)}}
    else if(sync.boss){if(d.e==='snatch'&&b){if(b.st==='ground'||b.st==='fly'||b.st==='perch')flock.catch_(b,[b.x,b.y,b.z],id);else tell({e:'lost',b:d.b},id)}else if(d.e==='eaten'&&b&&b.by===id)flock.finish(b);else if(d.e==='crash')crash?.stop(S.cars[d.i],d.h);else if(d.e==='hour'&&Number.isFinite(d.h))S.T.hour=((d.h%24)+24)%24}}catch(e){console.info('連線資料',e.message)}}
  function onTown(d,id){const u=d instanceof ArrayBuffer?new Uint8Array(d):ArrayBuffer.isView(d)?new Uint8Array(d.buffer,d.byteOffset,d.byteLength):null;if(!u||!mates.has(id)||u.length>60000)return;try{sync.take(u.slice(),id)}catch(e){console.info('小鎮資料',e.message)}}
- function onHit(d,id){const m=mates.get(id),t=now();if(m&&d&&d.cat===1){if(m.isCat&&role()==='bird'&&state().running&&!bird.dead&&Math.hypot(m.p.x-bird.x,m.p.y-bird.y,m.p.z-bird.z)<2.5)jaws({motion:m.cat.motion,group:m.cat.group,get prey(){return m.cat.prey}},m.name);return}if(!m||role()!=='bird'||!state().running||t-m.met<.9||!d||!Array.isArray(d.n)||d.n.length!==3||!d.n.every(Number.isFinite)||!Number.isFinite(d.v))return;const l=Math.hypot(...d.n);if(l<.5||l>1.5||d.v<0)return;m.met=t;bird.meet(d.n.map(v=>v/l),Math.min(d.v,90),m.name)}
+ function onHit(d,id){const m=mates.get(id),t=now();if(m&&d&&d.eagle===1){if(m.isEagle&&role()==='bird'&&state().running&&!bird.dead&&Math.hypot(m.p.x-bird.x,m.p.y-bird.y,m.p.z-bird.z)<14)jaws({at:()=>m.prey||{p:[m.p.x,m.p.y-.35,m.p.z]}},m.name);return}if(m&&d&&d.cat===1){if(m.isCat&&role()==='bird'&&state().running&&!bird.dead&&Math.hypot(m.p.x-bird.x,m.p.y-bird.y,m.p.z-bird.z)<2.5)jaws({motion:m.cat.motion,group:m.cat.group,get prey(){return m.cat.prey}},m.name);return}if(!m||role()!=='bird'||!state().running||t-m.met<.9||!d||!Array.isArray(d.n)||d.n.length!==3||!d.n.every(Number.isFinite)||!Number.isFinite(d.v))return;const l=Math.hypot(...d.n);if(l<.5||l>1.5||d.v<0)return;m.met=t;bird.meet(d.n.map(v=>v/l),Math.min(d.v,90),m.name)}
  function onHi(d,id){const m=mates.get(id);if(!m||!d)return;const first=m.name==='朋友';m.name=String(d.n||'麻雀').replace(/\s+/g,' ').trim().slice(0,10)||'麻雀';m.mic=!!d.m;if(!m.mic)voice?.detach(id);if(first&&!m.told){m.told=1;bird.say(m.name+'加入了',2)}
   const met=m.key;m.ver=d.v;m.key=typeof d.k==='string'?d.k.slice(0,12):'';m.term=Number.isFinite(d.t)?d.t:0;m.wake=d.w!==0;m.mute=false;if(sync){sync.decide();if(!met&&m.key&&sync.boss)sync.full(id)}say()}
 
@@ -138,5 +140,5 @@ window.BirdNet=function(X){'use strict';
  $('nLink').onclick=e=>e.target.select();if(!able){$('nOpen').disabled=true;$('nVoice').hidden=true;say('連線請用網站：a0979852518-ai.github.io/bird-town')}
  const invited=()=>/^#room=([A-Z0-9]{4,10})$/i.exec(location.hash)?.[1].toUpperCase();if(able&&invited())open(invited());
  addEventListener('hashchange',()=>{const c=invited();if(able&&c&&c!==code){if(room)close();history.replaceState(null,'','#room='+c);open(c)}});addEventListener('pagehide',()=>{room?.leave().catch(()=>{})});
- return{test:{onState,onHit,onTown,onAct},easy:down,nab,warn:hint,tell,hello,before,town:(d,target)=>{if(room)sTown.send(d,target?{target}:undefined).catch(()=>{})},watch(dt){if(room){for(const m of mates.values())follow(m,dt);frame=0}},prey,update,collide,tags,open,close,mates,voice,heard,get room(){return room},get code(){return code},get status(){return status},hide(){for(const m of mates.values())m.tag.hidden=true}}
+ return{test:{onState,onHit,onTown,onAct},easy:down,birds,seize,nab,warn:hint,tell,hello,before,town:(d,target)=>{if(room)sTown.send(d,target?{target}:undefined).catch(()=>{})},watch(dt){if(room){for(const m of mates.values())follow(m,dt);frame=0}},prey,update,collide,tags,open,close,mates,voice,heard,get room(){return room},get code(){return code},get status(){return status},hide(){for(const m of mates.values())m.tag.hidden=true}}
 };

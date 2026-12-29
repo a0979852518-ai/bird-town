@@ -64,7 +64,8 @@ class Soft{
    for(let it=0;it<6;it++){
     for(const[a,b,d]of this.C){const e=sub(x[a],x[b]),l=len(e)||1e-6,g=(l-d)/l/(w[a]+w[b]);for(let j=0;j<3;j++){x[a][j]-=e[j]*g*w[a];x[b][j]+=e[j]*g*w[b]}}
     for(const[a,b,lo,hi]of this.R){const e=sub(x[a],x[b]),l=len(e)||1e-6,d=l<lo?lo:l>hi?hi:0;if(!d)continue;const g=(l-d)/l/(w[a]+w[b])*.35;for(let j=0;j<3;j++){x[a][j]-=e[j]*g*w[a];x[b][j]+=e[j]*g*w[b]}}
-    if(near&&it>1)for(let i=0;i<n0;i++){const m=T.contact(x[i][0],x[i][1],x[i][2],r[i],false);if(!m)continue;for(let j=0;j<3;j++)x[i][j]+=m[j]*m[3];norm[i]=[m[0],m[1],m[2]];this.touch[i]=1}}
+    if(near&&it>1)for(let i=0;i<n0;i++){const m=T.contact(x[i][0],x[i][1],x[i][2],r[i],false);if(!m)continue;for(let j=0;j<3;j++)x[i][j]+=m[j]*m[3];norm[i]=[m[0],m[1],m[2]];this.touch[i]=1}
+    this.pin?.(x,(s+1)/n)} // 被老鷹抓著:這幾點跟著爪子
    if(tone>0)this.inner(()=>this.pull(tone*h));
    for(let i=0;i<n0;i++){const q=v[i];for(let j=0;j<3;j++)q[j]=clamp((x[i][j]-old[i][j])/h,-40,40);if(!this.touch[i])continue;this.touches++;
     const N=norm[i],a=dot(pre[i],N),z=dot(q,N),want=max(z>0?min(z,this.leash?max(.8,a):.8):0,a<-1.5?-a*(i<CORE?.1:.04):0),t=add(q,N,-z),l=len(t),grip=min(1,.55*max(0,want-a)/(l||1)+7*h);for(let j=0;j<3;j++)q[j]=t[j]*(1-grip)+N[j]*want;if(i<CORE&&-a>this.hit){this.hit=-a;this.hitN=N}}

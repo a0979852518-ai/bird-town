@@ -27,7 +27,7 @@ class Flight{
     wind(x,y,z)→[風] */
  update(dt,c,wind){this.left=min(this.left+dt,.12);while(this.left>=H-1e-9){this.left-=H;this.prev={x:this.x,q:this.q};this.step(c,wind)}const u=this.left/H,a=this.prev;return{x:[0,1,2].map(i=>mix(a.x[i],this.x[i],u)),q:(()=>{const d=a.q[0]*this.q[0]+a.q[1]*this.q[1]+a.q[2]*this.q[2]+a.q[3]*this.q[3]<0?-1:1,r=[0,1,2,3].map(i=>a.q[i]*(1-u)+this.q[i]*d*u),l=hypot(...r);return r.map(v=>v/l)})()}}
  step(c,wind){
-  const p=this.p,W=p.mass*G;this.t+=H;const wc=wind?wind(...this.x):[0,0,0],va=[this.v[0]-wc[0],this.v[1]-wc[1],this.v[2]-wc[2]],V=max(.3,hypot(...va)),ua=back(this.q,va),qd=.5*RHO*V*V;this.air=V;this.wind=wc;
+  const p=this.p,mass=p.mass+(this.cargo||0),W=mass*G,W0=p.mass*G;this.t+=H;const wc=wind?wind(...this.x):[0,0,0],va=[this.v[0]-wc[0],this.v[1]-wc[1],this.v[2]-wc[2]],V=max(.3,hypot(...va)),ua=back(this.q,va),qd=.5*RHO*V*V;this.air=V;this.wind=wc;
   const X=rot(this.q,[1,0,0]),Y=rot(this.q,[0,1,0]),Z=rot(this.q,[0,0,1]);this.bank=atan2(-X[1],Y[1]);this.pitch=asin(clamp(Z[1],-1,1));
   const gam=this.gamma=asin(clamp(va[1]/V,-1,1)),head=hypot(va[0],va[2])>.4?atan2(va[0],va[2]):atan2(Z[0],Z[2]);this.head=head;
   const al=this.aoa=atan2(-ua[1],ua[2]),beta=asin(clamp(ua[0]/V,-1,1));
@@ -62,16 +62,16 @@ class Flight{
    // 翅膀前後移動也能抬頭低頭,飛很慢、尾羽沒力的時候靠這個
    const most_=max(.05,min(1.5,lift/W))*W*p.shift*(1-.7*stall);M[0]-=clamp(need+cross(r,[0,k0*cl,0])[0]-wingM,-most_,most_)}
   // 身體和腳的阻力;側滑時身體側面會擋風,把機頭拉回來
-  const A=p.body_drag+c.legs*p.leg_drag+p.dive_drag*smooth(p.v_dive*.6,p.v_dive*1.15,V),kb=.5*RHO*V;for(let i=0;i<3;i++)F[i]-=kb*ua[i]*(i===2?A:i===0?p.side_area:.035);
+  const A=p.body_drag+c.legs*p.leg_drag+p.dive_drag*smooth(p.v_dive*.6,p.v_dive*1.15,V)+(this.cargo?.0015+.0026*this.cargo:0),kb=.5*RHO*V;for(let i=0;i<3;i++)F[i]-=kb*ua[i]*(i===2?A:i===0?p.side_area:.035);
   M[1]+=qd*p.yaw_hold*beta*1-this.w[1]*p.yaw_damp*(.4+V*.12);M[0]-=this.w[0]*.12*V*.06;M[2]-=this.w[2]*(.1+stall*p.stall_damp);if(over*stall>.1)M[2]-=clamp(wrap(this.cmd.bank-this.bank)*1.2-rate*.4,-1,1)*over*stall*p.righting*W; // 仰躺著往下掉:靠甩動翅膀和身體翻正
   if(stall>.05){M[2]+=stall*sin(this.t*2.3+1)*p.stall_roll*W*.03}
   /* ---- 拍翼:力道跟著動畫往下拍的時候才有。功率有上限,所以飛越快推力越小;慢的時候主要往上撐,但撐不起整個體重,沒辦法原地懸停 ---- */
-  let thrust=0;if(c.beat){const b=c.beat(H),tired=mix(.42,1,smooth(0,.22,this.stamina)),f=b*min(p.flap_force*W*(c.launch?c.gain??1:1),(c.sprint?p.sprint_power*(1-smooth(p.top*.97,p.top*1.02,V)):mix(p.flap_power,p.fast_power,smooth(p.cruise*.5,p.cruise*.85,V))*(1-.8*smooth(p.cruise*1.05,p.cruise*1.22,V)))*(c.gain??1)/(V+1.4))*tired,a=mix(p.flap_up,p.flap_up_fast,smooth(5,13,V)),r=[0,.02,.02];thrust=f*cos(a);push(r,[0,f*sin(a),f*cos(a)]);lift+=f*sin(a)}
+  let thrust=0;if(c.beat){const b=c.beat(H),tired=mix(.42,1,smooth(0,.22,this.stamina)),f=b*min(p.flap_force*W0*(c.launch?c.gain??1:1),(c.sprint?p.sprint_power*(1-smooth(p.top*.97,p.top*1.02,V)):mix(p.flap_power,p.fast_power,smooth(p.cruise*.5,p.cruise*.85,V))*(1-.8*smooth(p.cruise*1.05,p.cruise*1.22,V)))*(c.gain??1)/(V+1.4))*tired,a=mix(p.flap_up,p.flap_up_fast,smooth(5,13,V)),r=[0,.02,.02];thrust=f*cos(a);push(r,[0,f*sin(a),f*cos(a)]);lift+=f*sin(a)}
   this.thrust=thrust;const load=this.load+=(lift/W-this.load)*H*20;
   /* ---- 體力(1 = 滿)。強力爬升 > 起飛 > 加速拍翼 > 急轉彎 > 普通飛行 > 滑翔 ---- */
-  const e=p.energy,turn=max(0,load-1.35),climb=max(0,this.v[1]-max(0,wc[1]));this.cost=c.beat?(c.launch?e.launch:c.sprint?e.sprint:mix(e.flap,e.climb,smooth(.4,2.2,climb)))*(c.gain??1):turn>0?e.turn*min(2,turn):abs(this.cmd.bank)>.35||c.brake>.3?e.fly:-e.glide*(wc[1]>.6?1.6:1);this.stamina=clamp(this.stamina-this.cost*H);
+  const e=p.energy,turn=max(0,load-1.35),climb=max(0,this.v[1]-max(0,wc[1]));this.cost=c.beat?(c.launch?e.launch:c.sprint?e.sprint:mix(e.flap,e.climb,smooth(.4,2.2,climb)))*(c.gain??1)*(1+.8*(this.cargo||0)/p.mass):turn>0?e.turn*min(2,turn):abs(this.cmd.bank)>.35||c.brake>.3?e.fly:-e.glide*(wc[1]>.6?1.6:1);this.stamina=clamp(this.stamina-this.cost*H);
   /* ---- 積分 ---- */
-  const f=rot(this.q,F);for(let i=0;i<3;i++)this.v[i]+=(f[i]/p.mass-(i===1?G:0))*H;this.x=[0,1,2].map(i=>this.x[i]+this.v[i]*H);this.up=this.v[1];
+  const f=rot(this.q,F);for(let i=0;i<3;i++)this.v[i]+=(f[i]/mass-(i===1?G:0))*H;this.x=[0,1,2].map(i=>this.x[i]+this.v[i]*H);this.up=this.v[1];
   const I=[p.pitch_i,p.yaw_i,p.roll_i],gy=cross(this.w,[I[0]*this.w[0],I[1]*this.w[1],I[2]*this.w[2]]);for(let i=0;i<3;i++)this.w[i]=clamp(this.w[i]+(M[i]-gy[i])/I[i]*H,-9,9);
   const d=mul(this.q,[this.w[0]*H/2,this.w[1]*H/2,this.w[2]*H/2,0]);this.q=this.q.map((v,i)=>v+d[i]);const l=hypot(...this.q);this.q=this.q.map(v=>v/l)
  }
