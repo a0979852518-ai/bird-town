@@ -19,5 +19,5 @@ window.TownDoll=function(J,k,town,v,spin){
  const at=(o,q,y,z=0)=>add(o,Q.rot(q,[0,y*k,z*k])),x0=[J.P,at(J.P,J.q,.48),J.N,at(J.N,J.h,.16),at(J.N,J.h,.32),at(J.N,J.h,.14,.14),...['hip','sh','elb','wr','knee','ank'].flatMap(n=>[J[n][0],J[n][1]])].map(a=>[...a]);
  const skin={M:{m:{stand:STAND}},k,x0,frames:x=>({p:Q.basis(sub(x[I.nek],x[I.pel]),cross(sub(x[I.sL],x[I.sR]),sub(x[I.nek],x[I.pel]))),h:Q.basis(sub(x[I.crn],x[I.hed]),sub(x[I.nos],x[I.hed]))})};
  return new Doll(skin,town,v,spin)};
-window.TownDoll.N=NAMES.length;
+window.TownDoll.N=NAMES.length;window.TownDoll.I=I;window.TownDoll.W=NAMES.map(n=>1/PT[n][1]);
 })();

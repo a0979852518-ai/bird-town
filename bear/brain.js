@@ -5,12 +5,12 @@
 (function(){'use strict';
 const BEAR=window.BEAR,{math:{clamp,mix,smooth,wrap,damp}}=window.PET,{sin,cos,hypot,abs,min,max,atan2,random,PI,sign}=Math,R=(a,b=0)=>b+(a-b)*random(),chance=p=>random()<p;
 const BASE={man:1,kid:.7,cat:.2,bird:.04,eagle:.45,bear:1.5,car:.8};
-BEAR.DOING={roam:'慢慢散步',sniff:'低頭聞味道',look:'停下來張望',rest:'站著休息',forage:'找東西吃',watch:'盯著看',stand:'站起來觀察',avoid:'走開',warn:'威嚇',bluff:'佯攻',attack:'攻擊',leave:'離開',flee:'逃跑'};
+BEAR.DOING={roam:'慢慢散步',sniff:'低頭聞味道',look:'停下來張望',rest:'站著休息',forage:'找東西吃',watch:'盯著看',stand:'站起來觀察',avoid:'走開',warn:'威嚇',bluff:'佯攻',attack:'攻擊',drag:'拖著人',leave:'離開',flee:'逃跑'};
 BEAR.Mind=class{
  // E:{near(bear,R)→[{key,kind,ref,x,y,z,speed,loud,down}], allowed(x,z), time?}  home:{x0,x1,z0,z1, food:[[x,z],…]}
  constructor(bear,E,home){this.b=bear;this.E=E;this.home=home;this.known=new Map;this.state='look';this.t=0;this.T=3;this.clock=0;this.think=0;this.fear=0;this.anger=0;this.hunger=R(.8,.3);this.weary=.2;this.warned=0;this.blows=0;this.calmT=0;this.focus=null;this.to=null;this.scan=0;bear.met=(by,n)=>this.hurt(by,n)}
  set(s,T=3,to=null){this.state=s;this.t=0;this.T=T;this.did=0;if(to!==undefined)this.to=to;this.path=null}
- get mood(){return{watch:1,stand:1,avoid:0,warn:2,bluff:2,attack:3,flee:2,leave:1}[this.state]||0}
+ get mood(){return{watch:1,stand:1,avoid:0,warn:2,bluff:2,attack:3,drag:3,flee:2,leave:1}[this.state]||0}
  hurt(by,n){this.fear=clamp(this.fear+n/170);this.anger=clamp(this.anger+.35+n/90);const k=[...this.known.values()].find(q=>q.key===by||q.ref===by||q.ref?.ref===by);if(k){this.focus=k;k.hostile=30;k.known=1;k.bored=0}}
 
  /* ---- 感覺:看、聽、聞 ---- */
@@ -51,7 +51,7 @@ BEAR.Mind=class{
   const k=this.focus,s=this.stress,b=this.b,S=this.state;if(!k)return false;const near=k.d,low=b.hp<b.profile.play.hp*.42;
   if(low&&(this.fear>.45||k.hostile>0)&&s>.3||k.kind==='car'&&near<5&&k.close>1.5){if(S!=='flee')this.set('flee',R(9,6),this.spot(14,34,k));return true}
   if(S==='warn'&&near<2.1&&this.t>.9&&!k.down&&k.kind!=='kid'&&(k.kind==='man'||k.hostile>0)){this.set('attack',9);return true} // 威嚇的時候還貼上來
-  if(S==='attack'||S==='bluff'||S==='warn'||S==='flee'||S==='leave'&&this.t<2.5)return true; // 正在做的先做完
+  if(S==='drag'||S==='attack'||S==='bluff'||S==='warn'||S==='flee'||S==='leave'&&this.t<2.5)return true; // 正在做的先做完
   if(k.kind==='cat'||k.kind==='bird'){if(s>.16&&near<4&&S!=='watch'&&!(k.told>this.clock)){k.told=this.clock+R(26,14);this.set('watch',R(3,1.6))}return S==='watch'}
   const cornered=!this.spot(5,16,k),pushy=k.close>.45,hot=k.hostile>0||k.shock>0;
   // 真的攻擊:被打、被嚇到又貼得很近,或警告過還一直靠近
@@ -67,7 +67,7 @@ BEAR.Mind=class{
  update(dt){
   const b=this.b,D=b.drive;this.dt=dt;this.clock+=dt;this.t+=dt;this.hunger=clamp(this.hunger+dt*.004);this.weary=clamp(this.weary+dt*(b.v>1?.006:-.003));if(b.limp||b.mode!=='ground'){D.go=0;D.dir=null;return}
   if((this.think-=dt)<=0){const h=.14-this.think;this.think=.14;this.sense(h);this.react()}
-  const k=this.focus;D.hard=false;D.look=[0,0,1];b.voice=0;const look=(x,y,z,w=1)=>{const a=wrap(atan2(x-b.x,z-b.z)-b.a),d=hypot(x-b.x,z-b.z);D.look=[clamp(a,-1.15,1.15),clamp(atan2(y-b.y-1.15,d),-.6,.5),abs(a)>2.3?.2:w]},eye=k&&(k.x!==undefined)?()=>look(k.x,k.y+.9,k.z):()=>{},done=this.t>this.T;
+  const k=this.focus;D.hard=false;D.haul=D.veer=0;D.look=[0,0,1];b.voice=0;const look=(x,y,z,w=1)=>{const a=wrap(atan2(x-b.x,z-b.z)-b.a),d=hypot(x-b.x,z-b.z);D.look=[clamp(a,-1.15,1.15),clamp(atan2(y-b.y-1.15,d),-.6,.5),abs(a)>2.3?.2:w]},eye=k&&(k.x!==undefined)?()=>look(k.x,k.y+.9,k.z):()=>{},done=this.t>this.T;
   const near=k&&k.known>.5&&k.d<18;this[this.state](k,look,eye,done);b.mood=this.mood;if(near&&['roam','look','rest'].includes(this.state)&&!D.look[0]&&this.clock%7<2.6)eye()}
 
  /* ---- 每種狀態怎麼做 ---- */
@@ -87,11 +87,15 @@ BEAR.Mind=class{
  after(k){if(k.close<-.25||k.d>10){this.anger=max(0,this.anger-.25);k.bored=0;this.set('watch',R(4,2))}else if(this.stress>.42){const s=this.spot(8,24,k);if(s&&this.anger<.6)this.set('avoid',14,s);else this.set('look',.4)}else this.set('watch',2)}
  attack(k,look,eye,done){
   const b=this.b;if(!k||done||k.kind==='kid')return this.quit(k);eye();if(b.act&&!b.free){b.drive.go=0;return}const e=wrap(atan2(k.x-b.x,k.z-b.z)-b.a),E=abs(e),at=[k.x,k.y+(k.down?.2:1),k.z];
-  if(this.did>=(k.down?1:2)||this.blows>=3||k.d>9||k.down&&this.pressed===2)return this.quit(k);
+  if(k.down&&k.kind==='man'&&k.d<3.4&&b.free&&!(this.hauled>this.clock-70)&&this.drags!==k){this.drags=k;if(chance(.55)){this.hauled=this.clock;this.blows++;this.bit=0;this.prize=k;this.set('drag',R(7,3.6));return}} // 有時候會咬住拖走
+  if(this.did>=(k.down&&this.drags===k?1:2)||this.blows>=3||k.d>9||k.down&&this.pressed===2)return this.quit(k);
   if(k.down){if(k.d<1.95&&E<.6){this.did++;this.blows++;this.pressed=2;b.start('Maul',{target:[k.x,k.y,k.z],slide:k.d-1.22})}else if(k.d<1.1){this.quit(k)}else{b.drive.dir=b.a+e;b.drive.go=k.d>1.9?1.2:0}return}
   if(k.d>3.2&&k.d<4.75&&E<.35&&this.clear(k,k.d-.4)){this.did++;this.blows++;b.start('RushAttack',{target:at});return} // 中距離、前面沒有東西才撲
   if(k.d<2.1&&E<.75&&b.v<1.4){this.did++;this.blows++;const bite=k.d<1||E<.35&&chance(.4);b.start(bite?'Bite':e>0?'Swipe_L':'Swipe_R',{target:at,slide:k.d-1.5});return}
   b.drive.dir=b.a+e;b.drive.go=k.d>4.7?BEAR.events.Run.speed:k.d>2.1?BEAR.events.FastWalk.speed:0;b.drive.hard=k.d<2.6}
+ drag(_,look,eye,done){const b=this.b,D=b.drive,g=b.grip,k=this.prize;D.go=0;D.dir=null;
+  if(!g&&!this.bit){const e=k?wrap(atan2(k.x-b.x,k.z-b.z)-b.a):0;if(!k?.down||k.d>4.5||this.t>6||k.kind==='kid')return this.quit(k);look(k.x,k.y+.2,k.z);if(k.d<1.75&&abs(e)<.45&&b.v<.9&&b.free){this.bit=1;this.t=0;b.hold_=true;b.start('Bite',{target:[k.x,b.y+.22,k.z],slide:k.d-1.4});return}if(!b.act||b.free){D.dir=b.a+e;D.go=k.d>1.7?1.25:0}return}
+  if(g){this.did=1;if(g.t>.9){D.haul=-1;D.veer=.4*sin(this.home.x0+this.T*9)}if(g.t>2&&g.n<1&&chance(.012))b.tug()}if(g&&g.t>this.T||!g&&(this.did||this.t>2.6)){b.hold_=false;b.unhand();this.quit(k)}}
  // 打完就走,一段時間內不再找他
  quit(k){this.anger=clamp(this.anger-.55);if(k){k.hostile=0;k.bored=.2}const s=this.spot(14,34,k||this.b);this.pressed=false;this.set('leave',R(14,8),s||[this.b.x,this.b.z])}
  leave(k,look,eye,done){const d=this.steer(this.to[0],this.to[1],this.t<4?BEAR.events.FastWalk.speed:BEAR.events.Walk.speed*1.1);if(k&&this.clock%4<.9)eye();if(d<1.6||done||this.jam>1.6)this.set('look',R(6,3))}

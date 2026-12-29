@@ -258,7 +258,7 @@ class Town{
  // 附近會動的東西:車、人、樹幹
  refresh(x,z,dt){
   if((this.wait-=dt)>0)return;this.wait=.1;const S=this.S,L=this.live=[],R=48,near=(o,r=R)=>abs(o.x-x)<r&&abs(o.z-z)<r;
-  for(const c of S.cars)if(near(c))for(const b of this.boxes(c.t))L.push({b,o:c,y:0,car:c});
+  for(const c of S.cars)if(near(c)){if(c.down)L.push({b:[.95,1.7,.02,.46,0],o:c,y:c.down.y});else for(const b of this.boxes(c.t))L.push({b,o:c,y:0,car:c})}
   for(const q of this.still)if(near(q.o))L.push(q);
   for(const P of[this.pets,this.guests])if(P)for(const c of P)if(!c.player&&!c.doll&&c.up!==false&&near(c))L.push({b:c.box,o:c,y:c.y,car:c}); // 貓的背也站得上去,會跟著貓走
   for(const b of this.beasts?.()||[])if(near(b))L.push({b:b.box,o:b,y:b.y,car:b}); // 棕熊
@@ -856,7 +856,7 @@ window.BirdGame=function(E){
  const eaten=p=>[...town1(),...mateCats()].some(c=>c.prey&&hypot(c.x-p.x,c.z-p.z)<.8)||!!eagle?.grip?.friend&&hypot(eagle.p[0]-p.x,eagle.p[2]-p.z)<1.6||!!net&&[...net.mates.values()].some(m=>m.isEagle&&m.prey&&hypot(m.p.x-p.x,m.p.z-p.z)<1.6);
  // 受傷、流血、死亡(town/harm.js)
  const harm=window.TownHarm&&E.people?window.TownHarm({S,THREE,scene,people:E.people,town,fx,sound,bird,flock,cats:()=>E.pets?.()?.list||[],ear:()=>active?[bird.x,bird.y,bird.z]:cam.position.toArray(),eyes:()=>[active?[bird.x,bird.y,bird.z]:cam.position.toArray(),...(net?[...net.mates.values()].filter(m=>m.seen).map(m=>[m.p.x,m.p.y,m.p.z]):[])],
-  note:t=>bird.say(t,2.4),me:()=>'p'+(sync?.me||''),boss:()=>!sync?.follow,live:()=>!!sync?.live,tell:(d,id)=>net?.tell(d,id),mateBirds:()=>net?.birds?.()||[],menace:p=>!!bears?.menace(p),foe:()=>active?{x:bird.x,y:bird.y,z:bird.z,id:'bird',kind:'bird',speed:9,size:.3}:null}):null;if(harm)E.people.harm=harm;
+  note:t=>bird.say(t,2.4),me:()=>'p'+(sync?.me||''),boss:()=>!sync?.follow,live:()=>!!sync?.live,tell:(d,id)=>net?.tell(d,id),mateBirds:()=>net?.birds?.()||[],menace:p=>!!bears?.menace(p),mouth:k=>bears?.bears().find(b=>b.ref===k)?.mouth?.(),struck:(k,o)=>near1.struck(k,o),shapes:(x,z)=>(bears?.bears()||[]).filter(b=>abs(b.x-x)<2.6&&abs(b.z-z)<2.6&&b.mode!=='limp'&&b.motion.body.gp[4]).flatMap(b=>{const W=b.where,q=n=>b.motion.point(W,n);return[[q('Pelvis'),q('Chest'),.33],...['Arm.L|FrontPaw.L','Arm.R|FrontPaw.R','Shin.L|BackPaw.L','Shin.R|BackPaw.R'].map(n=>{const[a,c]=n.split('|');return[q(a),q(c),.12]})]}),foe:()=>active?{x:bird.x,y:bird.y,z:bird.z,id:'bird',kind:'bird',speed:9,size:.3}:null}):null;if(harm)E.people.harm=harm;
  const poo=window.BirdPoo?window.BirdPoo({scene,S,people:E.people,town,fx,sound,save,note:t=>bird.say(t,1.4),ear:()=>[bird.x,bird.y,bird.z]}):null;let pooAt=-9;
  function relieve(){const t=performance.now()/1000,big=role==='eagle';if(!poo||role==='cat'||role==='bear'||gone()||t-pooAt<(big?.4:.18))return;let p,v,q;
   if(big){if(eagle.limp)return;q=eagle.showQ||[0,sin(eagle.a/2),0,cos(eagle.a/2)];const b=Q.turn(q,[0,-.12,-1]);p=V.add(eagle.mid||eagle.p,V.scale(b,.3));v=V.add(eagle.flying?eagle.v:V.scale(eagle.facing,eagle.speed),V.scale(b,1.9));eagle.tailUp=.55}
@@ -985,7 +985,7 @@ window.BirdGame=function(E){
   if(!asked&&E.pets?.()){asked=true;E.pets().ready.then(()=>{const w=save('sparrow-role');if(role==='bird'&&!start.done&&w==='cat')become('cat');eagle?.load().then(()=>{if(role==='bird'&&!start.done&&w==='eagle')become('eagle');gl.compile(scene,cam)}).catch(e=>console.error('老鷹沒有載入',e)).then(()=>ursa?.load()).then(()=>{if(role==='bird'&&!start.done&&w==='bear')become('bear');gl.compile(scene,cam)}).catch(e=>console.error('棕熊沒有載入',e))})} // 記得上次選的角色
   if(running){
    if(free&&document.pointerLockElement!==el){const q=v=>Math.sign(v)*max(0,abs(v)-.06)**1.5;bird.aimYaw+=q(mx)*3.1*dt;bird.aimPitch=clamp(damp(bird.aimPitch,-my*1.15,5,dt),-1.35,1.25)}
-   if(role==='cat')player.update(dt,keys);else if(role==='eagle')eagle.update(dt,{...keys,fire:M1.has(0)&&eagle.mode!=='ground',s:keys.s||M1.has(2)});else if(role==='bear')ursa.update(dt,keys);else{
+   if(role==='cat')player.update(dt,keys);else if(role==='eagle')eagle.update(dt,{...keys,fire:M1.has(0)&&eagle.mode!=='ground',s:keys.s||M1.has(2)});else if(role==='bear')ursa.update(dt,M1.has(2)?{...keys,bite:1}:keys);else{
    const k={...keys};if(M1.has(0)&&!bird.ground)k.w=1;if(M1.has(2))k.s=1;
    if(k.shift&&!k.s&&!wasBoost&&bird.air&&!bird.approach)sound.event('boost',1,0,bird);wasBoost=!!k.shift;
    const n=max(1,Math.ceil(dt*120-1e-6));for(let i=0;i<n;i++)bird.tick(dt/n,k);
@@ -1054,7 +1054,8 @@ window.BirdGame=function(E){
   if(!gone())bird.say(o.why+'！',1.8);bird.flash=max(bird.flash||0,.4)}
  if(window.BEAR?.town&&E.people){
   const lanes=S.edges.map(e=>{const a=e.A,b=e.B,m=.2;return e.k%2?[min(a.x,b.x)-a.hv,max(a.x,b.x)+b.hv,a.z-e.h-m,a.z+e.h+m]:[a.x-e.h-m,a.x+e.h+m,min(a.z,b.z)-a.hh,max(a.z,b.z)+b.hh]}),walk=(x,z)=>!lanes.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3])&&!S.solids.some(b=>x>b.x0-.15&&x<b.x1+.15&&z>b.z0-.15&&z<b.z1+.15);
-  E.people.way=(x,z)=>{if(!walk(x,z))return false;const f=town.floor(x,z,.75);return!f.water&&f.y>-.3&&!town.contact(x,f.y+.85,z,.24,false)};
+  E.people.solid=(x,y,z,r,all)=>{const c=town.contact(x,y,z,r,false);return c&&(all?c[1]<.7:true)?c:null};E.people.crashed=(c,v)=>{fx.burst('dust',[c.x,.25,c.z],8+min(10,v|0),1.4);if(v>2&&hypot(c.x-bird.x,c.z-bird.z)<30)sound.event('step',1,0,{...bird})};E.people.land=(x,z)=>{const f=town.floor(x,z,.9);return f.water||f.y<-.3?null:f.y};E.people.off=(x,z)=>!walk(x,z);
+  E.people.way=(x,z,road)=>{if(road?S.solids.some(b=>x>b.x0-.15&&x<b.x1+.15&&z>b.z0-.15&&z<b.z1+.15):!walk(x,z))return false;const f=town.floor(x,z,.75);return!f.water&&f.y>-.3&&!town.contact(x,f.y+.85,z,.24,false)};
   bears=window.BEAR.town({S,scene,cam,town,people:E.people,fx,sound,cars:crash,harm:()=>harm,cats:()=>town1(),ear:()=>active?[bird.x,bird.y,bird.z]:cam.position.toArray(),me:selfAt,mates:others,mateBears:()=>net?[...net.mates.values()].filter(m=>m.isBear&&m.seen&&m.bear&&!m.p.idle).map(m=>m.bear):[],mine:()=>role==='bear'&&ursa?.on?ursa.bear:null,hitMe,tell:(d,id)=>net?.tell(d,id),lead:()=>sync?.lead,boss:()=>!sync?.follow,time:()=>sync.time(),note:(t,s)=>bird.say(t,s||1.8),allowed:walk});
   ursa=new window.BEAR.Player({bird,town,scene,game:bears.game,body:bears.body,note:(t,s)=>bird.say(t,s||1.8),ref:()=>'p'+(sync?.me||''),voice:()=>mouth.level});bears.ready.catch(e=>console.error('棕熊沒有載入',e))}
  function birds(dt){crash?.keep();if(!active)net?.watch(dt);if(!flock)return;flock.update(dt);const H=[];for(const c of[...town1(),...mateCats()])if(c.prey&&c.group.visible){const h=window.PET.preyAt(c);if(h)H.push({...h,s:c.prey.s,k:c.prey.kind})}for(const h of eagle?.held_?.()||[])H.push(h);if(net)for(const m of net.mates.values())if(m.isEagle&&m.seen&&m.prey)H.push(m.prey);flock.draw(cam,H);harm?.update(dt);harm?.paint(cam,dt);bears?.update(dt)}
@@ -1063,6 +1064,12 @@ window.BirdGame=function(E){
   thing:k=>typeof k!=='string'?null:k[0]==='n'?E.pets?.()?.list[+k.slice(1)]||null:k==='p'+sync?.me?(role==='cat'?player.cat:null):(m=>m?.isCat&&m.cat?asCat(m):null)(mateOf(k)),
   bears:()=>bears?.bears()||[],
   where:k=>k?.[0]==='b'?(w=>w&&[w.x,w.y+.4,w.z])(bears?.wild[+k.slice(1)]?.now):k==='p'+(sync?.me||'')?[bird.x,bird.y,bird.z]:(m=>m?.seen?[m.p.x,m.p.y,m.p.z]:null)(mateOf(k)),
+  // 攻擊的人是誰、在哪裡;反擊打到了怎麼辦(只有自己的電腦決定自己有沒有受傷)
+  foe(k){if(typeof k!=='string')return null;if(k[0]==='b'){const w=bears?.wild[+k.slice(1)]?.now;return w&&!w.dead?{kind:'bear',p:w.motion?.body?.gp[4]?w.mouth():[w.x,w.y+1,w.z],v:w.facing.map(q=>q*w.v),r:.4,mood:w.mood||0,ref:k}:null}
+   if(k==='p'+(sync?.me||'')){if(!active||!running||gone())return null;if(role==='bear'){const b=ursa.bear;return b.dead?null:{kind:'bear',p:b.mouth(),v:b.facing.map(q=>q*b.v),r:.4,mood:b.mood||0,ref:k}}if(role==='cat')return{kind:'cat',p:[player.p[0],player.p[1]+.16,player.p[2]],v:[...bird.v],r:.2,mood:0,ref:k};if(role==='eagle'){const q=eagle.mid||eagle.p;return{kind:'eagle',p:[...q],v:[...eagle.v],r:.34,mood:0,ref:k}}return{kind:'bird',p:[...bird.middle],v:[...bird.v],r:.09,mood:0,ref:k}}
+   const m=mateOf(k);if(!m?.seen||m.p.dead||m.p.idle)return null;const b=m.isBear&&m.bear;return b?{kind:'bear',p:b.mouth(),v:b.facing.map(q=>q*b.v),r:.4,mood:b.mood||0,ref:k}:{kind:m.isCat?'cat':m.isEagle?'eagle':'bird',p:[m.p.x,m.p.y+(m.isCat?.05:.04),m.p.z],v:m.p.v||[0,0,0],r:m.isCat?.2:m.isEagle?.34:.09,mood:0,ref:k}},
+  struck(k,o){if(k==='p'+(sync?.me||'')){if(role==='bear'&&ursa?.bear.grip&&Math.random()<o.let){ursa.bear.unhand();bird.say('被打中鼻子，鬆口了',1.8)}if(role==='cat'&&(player.mode==='hold'||player.limp)||role==='eagle'&&(eagle.limp||eagle.mode==='latch')||role==='bird'&&bird.state==='Tumble')return;hitMe(o)} // 已經倒地就不再打
+  else if(k?.[0]==='b'&&!sync?.follow){const w=bears?.wild[+k.slice(1)];if(!w||w.follow)return;w.bear.hurt(o.n,o.why,o.by);w.mind.hurt(o.by,o.n);if(w.bear.grip&&Math.random()<o.let*2)w.bear.unhand()}},
   birds(){const o=[],ref='p'+(sync?.me||'');if(active&&running){if(role==='bird'&&!bird.dead)o.push({ref,x:bird.x,y:bird.y,z:bird.z,speed:bird.speed,near:.55});else if(role==='eagle'&&eagle.flying)o.push({ref,x:eagle.p[0],y:eagle.p[1]+.3,z:eagle.p[2],speed:hypot(...eagle.v),near:1.5,big:true})}
    if(net)for(const m of net.mates.values())if(m.seen&&!m.isCat&&!m.isBear&&!m.p.dead&&!m.p.idle)o.push({ref:'p'+m.key,x:m.p.x,y:m.p.y-(m.isEagle?.1:0),z:m.p.z,speed:m.p.speed,near:m.isEagle?1.5:.55,big:!!m.isEagle});return o}};
  return{harm,people:E.people,sync,seen:near1,flock,birds,easy,nab,warn,snatch,poo,relieve,net,bird,town,rig,fx,sound,mouth,mic,player,eagle,get ursa(){return ursa},get bears(){return bears},hitMe,den,become,high,pick:()=>target,idle:dt=>player?.on&&player.pose(dt),get role(){return role},enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}

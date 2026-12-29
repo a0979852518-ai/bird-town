@@ -55,7 +55,7 @@ class Motion{
 
  /* ---- 步伐:四隻腳各自的相位 ---- */
  gait(dt,d){
-  const K=this.k.gait,v=d.v,w=d.w,ve=this.ve=max(v,abs(w)*.62),T=this.p.swap;this.idleT=(this.idleT+dt*(1+.9*(d.tired||0)))%this.k.root[this.p.idle].T;
+  const K=this.k.gait,v=abs(d.v),w=d.w,ve=this.ve=max(v,abs(w)*.62),T=this.p.swap;this.idleT=(this.idleT+dt*(1+.9*(d.tired||0)))%this.k.root[this.p.idle].T;
   if(!this.fam&&v>T[0])this.fam=1;else if(this.fam&&v<T[1])this.fam=0;
   const [a,b]=this.fam?[2,3]:[0,1],want=a+clamp((v-K[a].speed)/(K[b].speed-K[a].speed)),cross=abs(want-this.G)>1e-3&&(this.G>1&&this.G<2||want<2!==this.G<2);
   this.G+=clamp(want-this.G,-1,1)*(cross?min(1,dt*2.5/max(1e-6,abs(want-this.G))):1-exp(-12*dt));if(abs(want-this.G)<1e-3)this.G=want;

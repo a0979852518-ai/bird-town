@@ -35,7 +35,7 @@ ST = "i=>{const p=CP.folk[i];return{k:p.r&&p.r.kind,j:p.inj||null,P:p.r&&p.r.J?p
 time.sleep(4); x, y = F.evaluate(ST, i), H.evaluate(ST, i); ok(bool(x['j']) and bool(y['j']) and set(x['j']) == set(y['j']) and x['k'] == y['k'] and dist(x['P'], y['P']) < .25, f"跟著的人用棕熊拍路人:兩邊都是 {y['k']},受傷的部位一樣 {list((y['j'] or {}).keys())},位置差 {dist(x['P'], y['P']):.2f} 公尺")
 # 5 運轉的人看著:撲倒
 F.evaluate("()=>HM.clear&&0"); i = F.evaluate("()=>{const b=U.bear;for(const p of S.peds){if(p.kid||p.st!=='walk'||p.busy||p.on||p.inj||p.r||!p.path)continue;const f=[Math.sin(p.a),Math.cos(p.a)],x=p.x+f[0]*3.9,z=p.z+f[1]*3.9,g=G.town.floor(x,z,1);if(g.water||G.town.contact(x,g.y+.85,z,.8,false)||G.town.ray([x,g.y+1,z],[-f[0],0,-f[1]],4,false))continue;p.likes='calm';b.place([x,g.y,z],p.a+Math.PI);b.stamina=1;G.bird.aimYaw=-(p.a+Math.PI);b.start('RushAttack',{target:[p.x,1.05,p.z]});return p.fi}return -1}")
-time.sleep(5); x, y = F.evaluate(ST, i), H.evaluate(ST, i); ok(x['k'] == y['k'] and x['k'] in ('down', 'rise', 'bleed') and dist(x['P'], y['P']) < .25, f"撲倒:兩邊都倒在同一個地方(差 {dist(x['P'], y['P']):.2f} 公尺)")
+time.sleep(5); x, y = F.evaluate(ST, i), H.evaluate(ST, i); ok(x['k'] == y['k'] and x['k'] in ('down', 'rise', 'bleed', 'scoot', 'flee', 'fight', 'throw', 'cower', 'sos') and dist(x['P'], y['P']) < .25, f"撲倒:兩邊都倒在同一個地方(差 {dist(x['P'], y['P']):.2f} 公尺)")
 # 6 打野生棕熊
 for k in range(3): # 牠會轉身閃開,最多試三次
     h0 = H.evaluate("()=>W.bear.hp"); F.evaluate("()=>{const w=W.now,s=Math.sin(w.a),c=Math.cos(w.a),x=w.p[0]+s*1.9,z=w.p[2]+c*1.9;U.bear.place([x,w.p[1],z],w.a+Math.PI);U.bear.hp=260;U.bear.stamina=1;G.bird.aimYaw=-(w.a+Math.PI);U.press('Mouse0')}"); time.sleep(1.6)

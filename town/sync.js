@@ -4,7 +4,7 @@
    負責的人離開、關掉網頁、切到別的分頁時,由下一個人接手,從當下的樣子繼續。 */
 window.TownSync=function(E){'use strict';
  const {S,people,flock}=E,Y=S.sync,{hypot,min,max,exp,PI,round,floor}=Math,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),now=()=>performance.now()/1000,
-  VER=5,STEP=.1,LAG=.15,NO=65535,me=(Math.random()*4294967296>>>0).toString(36),segs=S.lanes.concat(S.conns),sigs=S.nodes.filter(v=>v.sig),ST=['in','stay','walk','wait'],cats=()=>E.pets()?.list||[];
+  VER=6,STEP=.1,LAG=.15,NO=65535,me=(Math.random()*4294967296>>>0).toString(36),segs=S.lanes.concat(S.conns),sigs=S.nodes.filter(v=>v.sig),ST=['in','stay','walk','wait'],cats=()=>E.pets()?.list||[];
  segs.forEach((g,i)=>g.si=i);S.places.forEach((p,i)=>p.ix=i);
  let boss=true,term=0,top=0,lead=null,ready=true,acc=0,at=[0,0,0],base=null,heard=0,asked=0,bad='';
  /* ---- 讀寫位元組 ---- */
@@ -19,10 +19,12 @@ window.TownSync=function(E){'use strict';
 
  /* ---- 車 ---- */
  function carOut(W,c,full){
-  const L=c.seg.lane?c.seg.outs:null,n=L&&c.next?L.indexOf(c.next):-1;W.u16(c.id);W.u16(c.seg.si);W.u16(c.s*64);W.u8(c.v*16);W.u8(n<0?255:n);W.u8((c.res?1:0)|(c.out?2:0)|(c.prev?4:0)|(c.done&&c.done===c.seg?8:0)|(c.halt>0?16:0));W.u8(c.wait*4);if(c.out)W.u16(c.out.si);if(c.prev)W.u16(c.prev.si);if(c.t==='bus')W.u8(c.dwell*20);if(full){W.f32(c.v0);W.f32(c.lat)}}
+  const L=c.seg.lane?c.seg.outs:null,n=L&&c.next?L.indexOf(c.next):-1;W.u16(c.id);W.u16(c.seg.si);W.u16(c.s*64);W.u8(c.v*16);W.u8(n<0?255:n);W.u8((c.res?1:0)|(c.out?2:0)|(c.prev?4:0)|(c.done&&c.done===c.seg?8:0)|(c.halt>0?16:0)|(c.down?32:0));W.u8(c.wait*4);if(c.down){W.f32(c.down.x);W.f32(c.down.z);W.f32(c.down.a);W.f32(c.down.y)}if(c.out)W.u16(c.out.si);if(c.prev)W.u16(c.prev.si);if(c.t==='bus')W.u8(c.dwell*20);if(full){W.f32(c.v0);W.f32(c.lat)}}
  function carIn(B,full,late){
-  const c=need(S.cars[B.u16()],'車'),g=need(segs[B.u16()],'路'),s=B.u16()/64,v=B.u8()/16,n=B.u8(),f=B.u8(),wait=B.u8()/4,out=f&2?need(segs[B.u16()],'路'):null,prev=f&4?need(segs[B.u16()],'路'):null;if(c.t==='bus')c.dwell=B.u8()/20;if(full){c.v0=B.f32();c.lat=B.f32()}
+  const c=need(S.cars[B.u16()],'車'),g=need(segs[B.u16()],'路'),s=B.u16()/64,v=B.u8()/16,n=B.u8(),f=B.u8(),wait=B.u8()/4,D=f&32?[B.f32(),B.f32(),B.f32(),B.f32()]:null,out=f&2?need(segs[B.u16()],'路'):null,prev=f&4?need(segs[B.u16()],'路'):null;if(c.t==='bus')c.dwell=B.u8()/20;if(full){c.v0=B.f32();c.lat=B.f32()}
   const next=g.lane?g.outs[n]||g.outs[0]:null,res=f&1&&next?next:null,x=c.x,z=c.z,a=c.a;if(g.lane&&!next)throw Error('路');
+  if(D){if(!c.down){S.lay(c,D[0],D[1],D[2],1,D[3])}else{Object.assign(c.down,{x:D[0],z:D[1],a:D[2],y:D[3]})}if(g.lane)c.seg=g;c.s=s;people.agree?.(c);return}
+  if(c.down){if(c.down.t<2.5&&S.T.time-c.down.at<2.5)return;c.down=null;people.agree?.(c)} // 剛剛才倒的:負責的那台還不知道,先不要扶起來
   c.res?.users.delete(c);c.out?.users.delete(c);const i=c.seg.cars.indexOf(c);if(i>=0)c.seg.cars.splice(i,1);
   c.seg=g;c.s=clamp(s+v*clamp(late,-.3,.3),0,g.len);c.v=v;c.next=next;c.res=res;c.out=out?.users?out:null;c.prev=prev;c.wait=wait;c.done=f&8?g:null;if(f&16)c.halt=max(c.halt||0,.35);c.res?.users.add(c);c.out?.users.add(c);
   let j=g.cars.findIndex(q=>q.s<c.s);if(j<0)j=g.cars.length;g.cars.splice(j,0,c);

@@ -14,7 +14,7 @@ class Bear{
   this.hp=this.profile.play.hp;this.stamina=1;this.seen=2;this.drive={dir:null,go:0,hard:false,look:[0,0,1]};this.hulls=this.profile.hull.map(([b,z,y,r])=>({b:this.motion.m.id[b],f:z,x:0,z:0,y,r,head:b==='Head'}));this.id=++count}
  get x(){return this.p[0]} get y(){return this.p[1]} get z(){return this.p[2]} get facing(){return[sin(this.a),0,cos(this.a)]}
  get speed(){return abs(this.v)} get tired(){return this.blown?1:1-smooth(.05,.35,this.stamina)} get up(){return this.act?.clip==='RearUp'&&this.act.t>.7&&this.act.t<3.4}
- place(at,a){this.p=[...at];this.a=a;this.v=this.w=this.acc=0;this.act=this.next=null;this.mode='ground';this.vy=0;this.high=at[1];this.tilt=0;this.grade=0;this.shove=[0,0];this.limp=this.ease=null;this.dead=false;this.deadT=0;this.why='';this.flash=0;this.calmT=0;this.t=0;this.blown=false;this.safe=[...at];this.out=null;this.checkT=0;this.bumpAt=this.hurtAt=this.flinchAt=this.hitAt=this.dealtAt=this.toldAt=-9;this.tramT=0;this.hitBy=new Map;this.ran=new Map;this.slope=0;this.town.wait=0;this.motion.forget();this.q=Q.axis(0,1,0,a);this.show=[...at];this.mid=add(at,UP,.8);this.measure()}
+ place(at,a){this.p=[...at];this.a=a;this.v=this.w=this.acc=0;if(this.grip||this.morsel)this.unhand();this.act=this.next=null;this.hold_=false;this.mode='ground';this.vy=0;this.high=at[1];this.tilt=0;this.grade=0;this.shove=[0,0];this.limp=this.ease=null;this.dead=false;this.deadT=0;this.why='';this.flash=0;this.calmT=0;this.t=0;this.blown=false;this.safe=[...at];this.out=null;this.checkT=0;this.bumpAt=this.hurtAt=this.flinchAt=this.hitAt=this.dealtAt=this.toldAt=-9;this.tramT=0;this.hitBy=new Map;this.ran=new Map;this.slope=0;this.town.wait=0;this.motion.forget();this.q=Q.axis(0,1,0,a);this.show=[...at];this.mid=add(at,UP,.8);this.measure()}
  say(t){this.E.note?.(t,this)}
  tell(t){if((this.toldAt||-9)<this.t-2.5){this.toldAt=this.t;this.say(t)}}
  cry(k,p=1,at){BEAR.sound?.(this.E,k,p,at||this.mouth())}
@@ -24,12 +24,12 @@ class Bear{
  /* ---- 動作 ---- */
  // 現在能不能開始別的動作
  get rising(){return!!this.ease&&this.ease.t<this.ease.T*.72} // 正在從地上爬起來
- get free(){const A=this.act;return this.mode==='ground'&&!this.rising&&(!A||A.t>=A.c.exit||['Alert','Sniff','Turn_L','Turn_R'].includes(A.clip))}
+ get free(){const A=this.act;return this.mode==='ground'&&!this.rising&&!this.grip&&(!A||A.t>=A.c.exit||['Alert','Sniff','Turn_L','Turn_R'].includes(A.clip))}
  get fighting(){return!!this.act?.c.jaw&&this.act.t<this.act.c.exit}
  // o:{target:[x,y,z] 對準哪裡, scale 轉身的幅度, keep 站著不放, force}
  start(clip,o={}){
   const c=this.profile.acts[clip];if(!c||this.mode!=='ground'||this.limp)return false;
-  if(!this.free&&!o.force){if(!this.act)return false;if(this.act.clip==='RearUp')this.act.keep=false;if(this.act.clip!==clip||this.act.t>.35)this.next={clip,o,till:this.t+(this.act.clip==='RearUp'?2.4:.5)};return false} // 先記著,收力做完就接
+  if(!this.free&&!o.force){if(!this.act||this.grip)return false;if(this.act.clip==='RearUp')this.act.keep=false;if(this.act.clip!==clip||this.act.t>.35)this.next={clip,o,till:this.t+(this.act.clip==='RearUp'?2.4:.5)};return false} // 先記著,收力做完就接
   if(c.cost&&this.stamina<c.cost*.7&&!o.force){this.tell('太累了，先喘口氣');return false}
   if(c.cost)this.stamina=max(0,this.stamina-c.cost);const r=this.motion.k.root[clip];let t=0,ex=0;
   // 已經在跑:從動作裡速度相同的那一刻接進去,不用先停下來
@@ -60,7 +60,7 @@ class Bear{
  step(h){
   const P=this.profile,M=P.move,D=this.drive;this.t+=h;if(this.mode==='air'){this.drop(h);return}
   if(this.next){if(this.t>this.next.till)this.next=null;else if(this.free&&!(this.act&&this.act.clip==='RearUp')){const n=this.next;this.start(n.clip,n.o)}}
-  let dz=0;if(this.act)dz=this.acting(h);else dz=this.walk(h);
+  let dz=0;if(this.act)dz=this.acting(h);else dz=this.grip?this.haul(h):this.walk(h);if(this.grip)this.gripping(h);
   const f=this.facing,q=[this.p[0]+f[0]*dz+this.shove[0]*h,this.p[1],this.p[2]+f[2]*dz+this.shove[1]*h];for(let i=0;i<2;i++)this.shove[i]*=exp(-4.5*h);
   const hit=this.block(q);if(hit){const d=-(hit[0]*f[0]+hit[2]*f[2]),into=this.v*d;if(d>.2){if(into>3.4&&this.t-this.bumpAt>.7)this.bonk(hit,into);else if(!this.act)this.v*=1-min(1,h*14*d);if(this.act)this.act.ex=0}}
   this.footing(q,h);
@@ -109,7 +109,7 @@ class Bear{
  animate(dt,commit){
   const P=this.profile,D=this.drive,A=this.act,up=this.mode==='air'?UP:[-sin(this.a)*sin(this.tilt),cos(this.tilt),-cos(this.a)*sin(this.tilt)];this.high=this.p[1];this.q=Q.basis(up,this.facing);this.show=[...this.p];
   const T=this.town,y0=this.p[1],air=this.mode==='air';
-  this.last={place:this.where,a:this.a,v:max(0,this.v),w:this.w,acc:A?0:this.acc,look:D.look,jaw:this.voice||0,act:A?{id:A.id,clip:A.clip,t:A.t,scale:A.scale}:null,aim:A?A.aim:null,tired:this.tired,ground:air?null:w=>T.floor(w[0],w[2],y0+P.move.step).y};
+  this.last={place:this.where,a:this.a,v:this.grip?this.v:max(0,this.v),w:this.w,acc:A?0:this.acc,look:this.grip?[0,0,0]:D.look,jaw:this.grip||this.morsel?max(.3,this.voice||0):this.voice||0,act:A?{id:A.id,clip:A.clip,t:A.t,scale:A.scale}:null,aim:this.grip?A?[A.aim[0]+this.grip.aim[0],min(A.aim[1],this.grip.aim[1])]:this.grip.aim:A?A.aim:null,tired:this.tired,ground:air?null:w=>T.floor(w[0],w[2],y0+P.move.step).y};
   this.motion.update(dt,this.last,this.seen,commit);if(this.seen)this.measure();if(commit){if(this.ease&&this.ease.step(dt,this.show,this.q,P.scale))this.ease=null;frame(this.group,this.show,this.q,P.scale)}
   const B=this.motion.body,c=B.pos(this.motion.b.chest),r=Q.rot(this.q,[c[0]*.5,c[1]*.92,c[2]*.5-.1]);this.mid=this.seen?add(this.show,r):add(this.show,UP,.85)}
  // 腳步、跺地、煞車、落地
@@ -133,7 +133,7 @@ class Bear{
   const v=L?L.vel:this.facing.map(q=>q*this.v),R=C.solve(h,v,'bear');if(!R)return false;H.set(h.car,this.t);this.kick=1;this.cry('slam',clamp(R.hit/10,.35,1),R.at);this.E.fx?.burst('fur',R.at,Math.round(6+R.hit*2),1.4+R.hit*.1,R.v,.12);this.E.fx?.burst('dust',[R.at[0],this.p[1]+.05,R.at[2]],10,1.8);C.stop(h.car,3);h.car.v*=R.keep??.6;const was=this.dead;
   if(R.hit>5.2||L){if(!L)this.lose(R.spin,null,R.v);this.limp.kick(R,C);this.why=R.why}else{this.shove=[R.v[0]*.8,R.v[2]*.8];this.v*=.3}
   if(!was){this.say(R.hit>5.2?R.say:'被'+R.name+'撞到了！');this.dealt=R.hurt*this.profile.play.hp;this.dealtAt=this.t;this.hurt(this.dealt,R.why);C.react(R)}return true}
- lose(spin,dv,v){const f=this.facing;this.act=this.next=null;const V=v||add(f.map(q=>q*this.v),dv||[0,0,0]);if(this.mode==='air')V[1]+=this.vy;this.limp=new BEAR.Limp(this.motion,this.show,this.q,this.profile.scale,this.town,V,spin);this.mode='limp';this.rest=0;this.dealt=0;this.dealtAt=this.hitAt=-9}
+ lose(spin,dv,v){const f=this.facing;this.unhand();this.act=this.next=null;const V=v||add(f.map(q=>q*this.v),dv||[0,0,0]);if(this.mode==='air')V[1]+=this.vy;this.limp=new BEAR.Limp(this.motion,this.show,this.q,this.profile.scale,this.town,V,spin);this.mode='limp';this.rest=0;this.dealt=0;this.dealtAt=this.hitAt=-9}
  fallen(dt){const L=this.limp;this.t+=dt;if(this.dead)this.deadT+=dt;
   if(dt>0&&!(this.dead&&this.rest>1.2)){const v0=L.vel;L.step(dt,this.dead?.05:L.touches?.3:.7,false);if(!this.dead&&L.touches&&L.down>.5&&L.speed<2.2)L.roll(dt);
    if(L.hitN){const n=this.pain((-dot(v0,L.hitN)+G*dt)*.95);if(this.t-this.dealtAt>.6)this.dealt=0;if(n>this.dealt){this.hurt(n-this.dealt,this.why||'從高處摔下來');this.dealt=n;this.dealtAt=this.t}}
@@ -146,7 +146,7 @@ class Bear{
  get ear(){return{a:{scale:20},x:this.p[0],y:this.p[1],z:this.p[2],flying:false,state:this.limp?'Tumble':'',speed:abs(this.v),near:0,v:this.facing.map(q=>q*this.v)}}
 
  /* ---- 連線:把動畫需要的狀態壓成一小包,別台電腦用同一套 Motion 重播 ---- */
- pack(time,idle){const A=this.act,d=this.last||{},l=d.look||[0,0,1],L=this.limp,p=L?L.c:this.show,f=this.facing;return[time,300+['ground','air','limp'].indexOf(this.mode),A?A.t:0,...p,...(L?L.vel:f.map(q=>q*this.v)),this.a,max(0,this.v),this.w,this.act?0:this.acc,A?CLIPS().indexOf(A.clip)+1:0,A?A.id:0,...this.q,this.profile.scale,(this.dead?1:0)|(idle?2:0),l[0],l[1],l[2]??1,A?A.aim[0]:0,A?A.aim[1]:0,this.hp/this.profile.play.hp,this.tired,this.motion.P%64,this.motion.G,this.mood||0,...(L?L.x.flatMap(a=>sub(a,p)):[])]}
+ pack(time,idle){const A=this.act,d=this.last||{},l=d.look||[0,0,1],L=this.limp,p=L?L.c:this.show,f=this.facing;return[time,300+['ground','air','limp'].indexOf(this.mode),A?A.t:0,...p,...(L?L.vel:f.map(q=>q*this.v)),this.a,this.grip?this.v:max(0,this.v),this.w,this.act?0:this.acc,A?CLIPS().indexOf(A.clip)+1:0,A?A.id:0,...this.q,this.profile.scale,(this.dead?1:0)|(idle?2:0)|(this.grip||this.morsel?4:0),l[0],l[1],l[2]??1,d.aim?d.aim[0]:0,d.aim?d.aim[1]:0,this.hp/this.profile.play.hp,this.tired,this.motion.P%64,this.motion.G,this.mood||0,...(L?L.x.flatMap(a=>sub(a,p)):[])]}
 }
 const N=31,CLIPS=()=>Object.keys(BEAR.breeds.brown.acts);
 BEAR.isBear=f=>(f.length===N||f.length===N+BEAR.LIMP*3)&&Number.isInteger(f[1])&&f[1]>=300&&f[1]<303&&f[19]>.3&&f[19]<2.5&&f[13]>=0&&f[13]<=CLIPS().length&&Number.isInteger(f[13])&&abs(hypot(f[15],f[16],f[17],f[18])-1)<.05;
@@ -155,13 +155,13 @@ BEAR.PACK=N;
 BEAR.Puppet=class{
  constructor(kit,ref){this.ref=ref;this.kind='bear';this.cat=true;this.t_='bear';this.puppet=true;this.profile=kit.profile;this.motion=new BEAR.Motion(kit.model,kit.profile);this.group=this.motion.body.group;this.group.matrixAutoUpdate=false;this.box=kit.profile.box;this.p=[0,-50,0];this.a=0;this.v=0;this.mode='ground';this.seen=2}
  get x(){return this.p[0]} get y(){return this.p[1]} get z(){return this.p[2]} get facing(){return[sin(this.a),0,cos(this.a)]} get speed(){return abs(this.v)} get up(){return this.act?.clip==='RearUp'&&this.act.t>.7&&this.act.t<3.4}
- get where(){return{p:this.show||this.p,q:this.q||[0,0,0,1],k:this.profile.scale}}
+ get where(){return{p:this.show||this.p,q:this.q||[0,0,0,1],k:this.profile.scale}} mouth(){return this.motion.point(this.where,'Jaw',[0,0,.12])}
  display(a,b,u,late,dt,floor){
   const n=i=>mix(a[i],b[i],u),c=u>=.5?b:a,M=this.motion,k=c[19],go=c[20]&2?0:late,p=[n(3)+n(6)*go,n(4)+n(7)*go*.5,n(5)+n(8)*go],q=Q.slerp(a.slice(15,19),b.slice(15,19),u),yaw=a[9]+wrap(b[9]-a[9])*u+n(11)*go,H=N;this.a=wrap(yaw);this.v=n(10);this.mood=c[30];this.dead=!!(c[20]&1);this.life=clamp(c[26]);
   if(c.length>H){if(!this.skin){this.skin=new BEAR.Skin(M,this.show||p,this.q||q,k);this.ease=null}const e=a.length===b.length,x=[];for(let i=0;i<BEAR.LIMP;i++)x.push([0,1,2].map(j=>p[j]+(e?n(H+i*3+j):c[H+i*3+j])));this.skin.apply(x,p,this.dead);frame(this.group,p,[0,0,0,1],k);this.show=p;this.q=[0,0,0,1];this.p=[p[0],p[1]-.5,p[2]];this.mode='limp';this.act=null;return p}
   if(this.skin){this.skin=null;this.ease=new PET.Ease(M,this.show,this.q,k,1.5);M.forget()}this.mode=c[1]===301?'air':'ground';
   const clip=c[13]?CLIPS()[c[13]-1]:null,same=a[13]===b[13]&&a[14]===b[14],t=clip?(same?n(2)+(u>=1?go:0):c[2]):0;this.act=clip?{id:c[14],clip,t}:null;M.sync(n(28),dt,abs(a[28]-b[28])>32);
-  const y0=p[1];this.show=p;this.q=q;this.p=p;M.update(dt,{place:{p,q,k},a:this.a,v:max(0,this.v),w:n(11),acc:n(12),look:[n(21),n(22),n(23)],jaw:this.voice||0,act:this.act,aim:clip?[n(24),n(25)]:null,tired:n(27),ground:this.mode==='air'?null:w=>floor(w[0],w[2],y0+.46).y},this.seen);
+  const y0=p[1];this.show=p;this.q=q;this.p=p;M.update(dt,{place:{p,q,k},a:this.a,v:c[20]&4?this.v:max(0,this.v),w:n(11),acc:n(12),look:[n(21),n(22),n(23)],jaw:c[20]&4?max(.3,this.voice||0):this.voice||0,act:this.act,aim:clip||c[20]&4?[n(24),n(25)]:null,tired:n(27),ground:this.mode==='air'?null:w=>floor(w[0],w[2],y0+.46).y},this.seen);
   if(this.ease&&this.ease.step(dt,p,q,k))this.ease=null;frame(this.group,p,q,k);return p}};
 BEAR.Bear=Bear;BEAR.v={add,sub,dot,len,unit};
 })();

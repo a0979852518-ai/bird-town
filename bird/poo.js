@@ -32,7 +32,7 @@ window.BirdPoo=function(E){'use strict';
  /* ---- 掉下來 ---- */
  function drop(p,v,r){if(drops.length>=FALL)drops.shift();const j=()=>(Math.random()-.5)*.24;drops.push({p:[...p],v:[v[0]+j(),v[1]+j(),v[2]+j()],r:r*(.85+Math.random()*.35),t:0,left:0});const e=ear();if(sound.ctx&&sound.on&&!sound.quiet){sound.puff(r>.08?300:900,.09,.16,1.2,.5);sound.tone(r>.08?150:420,.07,.07,'sine',.6)}}
  // 附近會動的東西:車(黏上去跟著走)、停著的車、樹幹、人
- function around(x,y,z){const T=Object.create(town),L=T.live=[],near=(o,R)=>abs(o.x-x)<R&&abs(o.z-z)<R;for(const c of S.cars)if(near(c,9))for(const b of c.t==='scooter'&&people?town.boxes(c.t,1):town.boxes(c.t))L.push({b,o:c,y:0,car:c});for(const q of town.still)if(near(q.o,9))L.push(q);for(const t of town.trunks)if(near(t,4))L.push({o:t,r:t.r,y0:t.y0,y1:t.y1});return T}
+ function around(x,y,z){const T=Object.create(town),L=T.live=[],near=(o,R)=>abs(o.x-x)<R&&abs(o.z-z)<R;for(const c of S.cars)if(near(c,9)&&!c.down)for(const b of c.t==='scooter'&&people?town.boxes(c.t,1):town.boxes(c.t))L.push({b,o:c,y:0,car:c});for(const q of town.still)if(near(q.o,9))L.push(q);for(const t of town.trunks)if(near(t,4))L.push({o:t,r:t.r,y0:t.y0,y1:t.y1});return T}
  function land(d,q,T){
   const n=q.n,flat=abs(n[1])>.6,vh=hypot(d.v[0],d.v[2]),car=q.who?.car&&!q.who.car.cat?q.who.car:null;let[x,y,z]=q.p;
   if(!car&&!q.who&&flat){const f=T.floor(x,z,y+.06);if(f.water){fx.burst('water',[x,y,z],r0(d)>.08?9:4,r0(d)>.08?1.6:.8);plop(d,q.p,.5);return}y=town.skin(x,z,y)}

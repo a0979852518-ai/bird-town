@@ -5,13 +5,13 @@ const BEAR=window.BEAR,PET=window.PET,{hypot,abs,sin,cos,max,min,atan2,random,PI
 /* E:{S,scene,town,people,fx,sound,ear,cars,harm(),cats(),me(),mates(),mateBears(),mine()→我的熊或 null,hitMe,tell,lead(),boss(),time(),note,cam,allowed,flying()} */
 BEAR.town=function(E){
  const {S,town,people}=E,wild=[],bears=()=>{const o=wild.map(w=>w.now).filter(Boolean),m=E.mine();if(m)o.push(m);for(const q of E.mateBears())o.push(q);return o};
- const seenBy=(c,R)=>{const e=E.ear();return hypot(c[0]-e[0],c[2]-e[2])<R},base={S,town,people,harm:E.harm,fx:E.fx,sound:E.sound,ear:E.ear,cars:E.cars,cats:E.cats,bears,me:E.me,mates:E.mates,hitMe:E.hitMe,tell:E.tell,lead:E.lead,note:E.note,mine:b=>b===E.mine(),seenBy},game=BEAR.world(base);
+ const seenBy=(c,R)=>{const e=E.ear();return hypot(c[0]-e[0],c[2]-e[2])<R},base={S,town,people,harm:E.harm,fx:E.fx,sound:E.sound,ear:E.ear,cars:E.cars,cats:E.cats,bears,me:E.me,mates:E.mates,hitMe:E.hitMe,tell:E.tell,lead:E.lead,note:E.note,mine:b=>b===E.mine(),seenBy},game=BEAR.world(base);base.boss=E.boss;
  base.strike=(...a)=>game.strike(...a);base.bump=b=>game.bump(b);base.nudge=b=>{if(E.boss()||b===E.mine())game.nudge(b)};
  // 熊自己的提示(「前面是落差」之類)只在是我的熊時顯示
  const body=mine=>({...base,cars:mine?E.cars:E.cars,note:mine?t=>E.note(t):null});
  const A=S.areas.find(a=>a.t==='forest'),home=A&&{x0:A.x0+2,x1:A.x1-2,z0:A.z0+2,z1:A.z1-2,cx:A.cx,cz:A.cz,food:[...town.trunks.filter(t=>t.x>A.x0+4&&t.x<A.x1-4&&t.z>A.z0+4&&t.z<A.z1-4).map(t=>[t.x,t.z]),...S.benches.filter(b=>b.x>A.x0&&b.x<A.x1&&b.z>A.z0&&b.z<A.z1).map(b=>[b.x,b.z])]};
  // 熊感覺得到的東西
- function near(b,R){const o=[],on=q=>abs(q.x-b.x)<R&&abs(q.z-b.z)<R;for(const p of S.peds)if(p.st!=='in'&&on(p)){const r=p.r;o.push({key:'m'+p.fi,ref:p,kind:p.kid?'kid':'man',x:p.x,y:0.1,z:p.z,speed:r?.run||p.mv||(r?.kind==='wary'?.6:0),loud:r?(r.kind==='flee'||r.kind==='brace'?.35:.08):0,down:r?.kind==='down'})}
+ function near(b,R){const o=[],on=q=>abs(q.x-b.x)<R&&abs(q.z-b.z)<R;for(const p of people.out)if(p.st!=='in'&&on(p)){const r=p.r;o.push({key:'m'+p.fi,ref:p,kind:p.kid?'kid':'man',x:p.x,y:0.1,z:p.z,speed:r?.run||p.mv||(r?.kind==='wary'?.6:0),loud:r?(r.kind==='flee'||r.kind==='brace'?.35:.08):0,down:r?.kind==='down'||r?.kind==='scoot'})}
   for(const c of E.cats())if(!c.player&&!c.away&&!c.doll&&on(c))o.push({key:'c'+c.id,ref:c,kind:'cat',x:c.x,y:c.y-.7,z:c.z,speed:c.v||0});
   for(const q of bears())if(q!==b&&on(q))o.push({key:q.ref,ref:q,kind:'bear',x:q.x,y:q.y,z:q.z,speed:abs(q.v||0),loud:q.mood>=2?.6:0,down:q.mode==='limp'});
   const me=E.me();if(me&&me.kind!=='bear'&&on(me))o.push({key:'me',ref:'me',kind:me.kind==='cat2'?'cat':me.kind,x:me.x,y:me.y-.9,z:me.z,speed:me.speed||0});for(const q of E.mates())if(q.kind!=='bear'&&on(q))o.push({key:'p'+q.id,ref:q.id,kind:q.kind==='cat2'?'cat':q.kind,x:q.x,y:q.y-.9,z:q.z,speed:q.speed||0});
