@@ -18,7 +18,8 @@ window.TownHarm=function(E){'use strict';
  function open(k,w,by){const V=get(k);if(!V)return null;V.by=by??V.by;if(V.p?.kid)return V;V.L=min(.6,V.L+(w.f||0));if(V.p&&w.part){const j=V.p.inj=V.p.inj||{};j[w.part]=min(1.2,(j[w.part]||0)+(w.h||0));V.last=w.part}let near=null;for(const q of V.W)if(hypot(...sub(q.v,w.v))<.05)near=q;const T=w.d>.12?17:w.d>.05?13:9;
   if(near){near.a=near.a*exp(-near.t/near.T)+w.d;near.t=0;near.T=max(near.T,T);near.s=min(1,near.s+w.d*3+.05)}else{V.W.push({v:w.v,n:w.n,a:w.d,T,t:0,s:clamp(.22+w.d*2.2)});if(V.W.length>7)V.W.shift()}return V}
  // 我弄傷了誰。告訴大家
- function cut(k,w){const v={v:r3(w.v),n:r3(w.n),d:+w.d.toFixed(3),f:+(w.f||0).toFixed(3),...(w.part?{part:w.part,h:+(w.h||0).toFixed(2)}:{})},V=open(k,v,E.me());if(V)E.tell({e:'cut',k,...v,by:E.me()});return V}
+ // by:誰弄的(預設是我;小鎮的熊自己攻擊時是熊的編號)
+ function cut(k,w,who_=E.me()){const v={v:r3(w.v),n:r3(w.n),d:+w.d.toFixed(3),f:+(w.f||0).toFixed(3),...(w.part?{part:w.part,h:+(w.h||0).toFixed(2)}:{})},V=open(k,v,who_);if(V)E.tell({e:'cut',k,...v,by:who_});return V}
  const NEWS=[[.15,'流了不少血，走得越來越慢'],[.27,'流太多血，走路不穩了']];
  function flow(V,dt){
   let q=0;const t=V.p,run=t?t.mv>1.2?1.35:1:1;for(const w of V.W){w.t+=dt;w.r=V.dead?w.a/w.T*exp(-w.t/w.T)*.45:w.a/w.T*exp(-w.t/w.T);q+=w.r}V.q=q*run;V.L=min(.62,V.L+V.q*dt);if(V.q<5e-4&&!V.dead)V.L=max(0,V.L-.0015*dt); // 止血以後慢慢恢復
@@ -62,22 +63,27 @@ window.TownHarm=function(E){'use strict';
  const PART={face:'臉',head:'頭',armL:'左手',armR:'右手',chest:'胸口',belly:'肚子',back:'背',legL:'左腿',legR:'右腿'},BLOOD={face:.7,head:.9,armL:.65,armR:.65,chest:1.1,belly:1.1,back:.95,legL:.55,legR:.55};
  // 傷到某個部位以後會怎樣,第一次才說
  function news(V,part){const j=V.p.inj,K=V.said=V.said||{},say=(k,t)=>{if(!K[k]){K[k]=1;E.note(label(V.p)+t)}},H=people.HEAVY;if(j.legL>=H&&j.legR>=H)say('crawl','兩條腿都重傷，只能用爬的');else if(part[0]==='l'&&j[part]>.15)say(part,PART[part]+(j[part]>=H?'重傷，拖著腳走':'受傷，走路一跛一跛'));else if(part==='face'&&j.face>.25)say(part,'臉受傷了，摀著臉看不見路');else if(part[0]==='a'&&j[part]>.3)say(part,PART[part]+'受傷，舉不起來')}
- /* 傷到路人。o:{w 世界座標 或 th,y 身體上的角度和高度 或 part 部位, d 流多少血, h 部位傷多重, f 馬上流掉, v 攻擊的速度, tiny 只是小傷, knock 撞倒} */
+ /* 傷到路人。o:{w 世界座標 或 th,y 身體上的角度和高度 或 part 部位, d 流多少血, h 部位傷多重, f 馬上流掉, v 攻擊的速度, tiny 只是小傷, knock 撞倒, by 誰弄的, push+at 被推出去的速度和碰到的位置(熊)} */
  function person(p,o){
   if(p.kid){if(!p.r?.g&&!p.busy)people.go(p,'after',{flee:true});kidNote();return false}if(p.st==='in')return false;
-  const s=o.part?people.partSpot(p,o.part):o.w?people.spot(p,o.w):people.patchAt(p,o.th,o.y),at=people.stick(p,s.v)?.o||[p.x,1.2,p.z],v=o.v||[0,0,0],V=cut(p.fi,{v:s.v,n:s.n,part:s.part,h:o.h??o.d*3,d:o.d*BLOOD[s.part]*(p.role==='elder'?1.15:1),f:o.f||0});if(!o.tiny&&!p.rider)news(V,s.part);cry(at,o.d>.1?'rake':'claw',clamp(.45+o.d*2));if(!o.tiny)spray(at,v,clamp(o.d*2.4));E.tell({e:'spray',p:r3(at),v:r3(v),k:+clamp(o.d*2.4).toFixed(2),t:o.tiny?1:0});
+  const s=o.part?people.partSpot(p,o.part):o.w?people.spot(p,o.w):people.patchAt(p,o.th,o.y),at=people.stick(p,s.v)?.o||[p.x,1.2,p.z],v=o.v||[0,0,0],V=cut(p.fi,{v:s.v,n:s.n,part:s.part,h:o.h??o.d*3,d:o.d*BLOOD[s.part]*(p.role==='elder'?1.15:1),f:o.f||0},o.by);if(!o.tiny&&!p.rider&&V.by===E.me())news(V,s.part);cry(at,o.d>.1?'rake':'claw',clamp(.45+o.d*2));if(!o.tiny)spray(at,v,clamp(o.d*2.4));E.tell({e:'spray',p:r3(at),v:r3(v),k:+clamp(o.d*2.4).toFixed(2),t:o.tiny?1:0});
   if(p.r?.kind==='down')return true;
   if(p.r?.g){p.r.g.hurt=s.part;people.provoke(p.r.g);return true}if(p.r?.kind==='held')return true;
-  if(o.knock&&!p.rider){fell(p,v,false);return true}
-  people.go(p,'ouch',{part:s.part,by:E.me(),...(o.tiny?{tiny:true}:{}),...(o.d>.14?{hard:true}:{})});if(p.r){const h=people.rot([0,-sin(p.a/2),0,cos(p.a/2)],v);p.r.v[0]+=clamp(h[2]*.2,-3,3);p.r.v[1]-=clamp(h[0]*.2,-3,3);p.r.s=[clamp(v[0]*.08,-1,1),clamp(v[2]*.08,-1,1)]}
+  if(o.knock&&!p.rider){fell(p,o.push||v,false,o.push&&{m:1,at:o.at});return true}
+  people.go(p,'ouch',{part:s.part,by:o.by||E.me(),...(o.tiny?{tiny:true}:{}),...(o.d>.14?{hard:true}:{})});if(p.r){const h=people.rot([0,-sin(p.a/2),0,cos(p.a/2)],v);p.r.v[0]+=clamp(h[2]*.2,-3,3);p.r.v[1]-=clamp(h[0]*.2,-3,3);p.r.s=[clamp(v[0]*.08,-1,1),clamp(v[2]*.08,-1,1)]}
   if(!o.tiny)people.gather(p,{p:p.fi,y:1.2},o.d>.1?15:9,'blood');return true}
  // 倒下。v:被撞的速度
- function fell(p,v=[0,0,0],out=true){if(p.rider||p.kid||p.r?.kind==='down')return;people.go(p,'down',{v:r3(v.map(q=>clamp(q,-14,14))),out:out?1:0})}
+ // o.m:v 已經是這個人得到的速度(熊撞的,照動量算好了);o.at:碰到哪裡,那邊先被帶走,身體才會照撞擊的方向彎、轉
+ function fell(p,v=[0,0,0],out=true,o=null){if(p.rider||p.kid||p.r?.kind==='down')return;people.go(p,'down',{v:r3(v.map(q=>clamp(q,-14,14))),out:out?1:0,...(o||{})})}
+ // 已經倒在地上的人又被推、被壓
+ function shove(p,at,v,quiet){const r=p.r,D=r?.doll;if(!D)return;if(!quiet)E.tell({e:'shove',i:p.fi,p:r3(at),v:r3(v)});r.fix=r.from=null;D.done=false;r.rest=0;r.t=min(r.t,6);D.x.forEach((q,i)=>{const d=hypot(q[0]-at[0],q[1]-at[1],q[2]-at[2]),w=exp(-d*d/.09);for(let j=0;j<3;j++)D.v[i][j]+=v[j]*(.25+1.1*w)})}
  // 每一格由 town/people.js 呼叫:倒下的人的身體
  function lie(p,r,dt){
   r.t+=dt;if(p.on){p.on.peds--;p.on=null}p.walkOn=false;p.mv=0;const k=people.tall(p);
   if(!r.doll){if(!window.TownDoll||!window.PET?.Soft){people.end(p);return}const J=people.joints(p),f=[sin(p.a),0,cos(p.a)],v=r.v0=Array.isArray(r.v)&&r.v.length===3?r.v:[0,0,0],hit=hypot(...v),u=people.spin,m=.11; // 4.5 公斤撞 60 公斤:速度大約留下一成
-   const b=add(v.map(q=>q*m),f,hit>3?0:.45),s=hit>3?[v[2]*.16,0,-v[0]*.16]:[f[2]*1.1+rnd(.5,-.5),rnd(1,-1),-f[0]*1.1+rnd(.5,-.5)];r.doll=window.TownDoll(J,k,town,b,s);r.x=[0,0,0,0];r.v=[0,0,0,0];r.rest=0;r.org=[p.x,p.z];if(hit>3)for(let i=0;i<3;i++){r.doll.v[1][i]+=v[i]*.16;r.doll.v[3][i]+=v[i]*.12}}
+   const big=r.m?1:0,at=Array.isArray(r.at)&&r.at.length===3?r.at:null;let b=add(v.map(q=>q*m),f,hit>3?0:.45),s=hit>3?[v[2]*.16,0,-v[0]*.16]:[f[2]*1.1+rnd(.5,-.5),rnd(1,-1),-f[0]*1.1+rnd(.5,-.5)];
+   if(big){b=[...v];const c=[p.x,.95*k+.1,p.z],e=at?sub(at,c):[0,.3,0],x=[e[1]*v[2]-e[2]*v[1],e[2]*v[0]-e[0]*v[2],e[0]*v[1]-e[1]*v[0]],q=min(1,6/(hypot(...x)*2.6||1))*2.6;s=x.map(t=>t*q)}
+   r.doll=window.TownDoll(J,k,town,b,s);r.x=[0,0,0,0];r.v=[0,0,0,0];r.rest=0;r.org=[p.x,p.z];if(big&&at){const D=r.doll;let n=0,m=[0,0,0];const W=D.x.map(q=>{const d=hypot(...sub(q,at)),w=exp(-d*d/.07);n+=1;return w});W.forEach((w,i)=>{for(let j=0;j<3;j++){const g=v[j]*.8*w;D.v[i][j]+=g;m[j]+=g/n}});for(const q of D.v)for(let j=0;j<3;j++)q[j]-=m[j]}else if(hit>3)for(let i=0;i<3;i++){r.doll.v[1][i]+=v[i]*.16;r.doll.v[3][i]+=v[i]*.12}}
   const D=r.doll;if(r.fix){r.ft=min(1,(r.ft||0)+dt*1.6);const s=smooth(0,1,r.ft);D.x=r.from.map((q,i)=>q.map((x,j)=>mix(x,r.fix[i][j],s)));D.done=true}
   else if(!D.done&&dt>0){const was=D.vel[1];D.step(min(dt,.06),r.t<.35?.5:.02,false);if(D.hit>1.6&&!r.boom){r.boom=true;cry([p.x,.5,p.z],'fall',.9);fx.burst('dust',[D.c[0],D.c[1]-.1,D.c[2]],7,.9)}r.rest=D.touches&&D.speed<.32?r.rest+dt:max(0,r.rest-dt);if(r.rest>1||r.t>9){D.done=true;if(E.boss())E.tell({e:'lie',i:p.fi,x:D.x.map(r3)})}}
   if(!D.done||!r.J||r.fix&&r.ft<1){r.J=D.joints;const c=r.J.P;p.x=c[0];p.z=c[2];r.F={P:r.J.P,q:r.J.q,N:r.J.N,h:r.J.h,k,pel:r.J.q}}
@@ -88,7 +94,7 @@ window.TownHarm=function(E){'use strict';
   if(V.L>FAINT&&r?.kind!=='down'){if(r?.g)people.release(r.g,null,false);fell(p);E.tell({e:'say',i:p.fi,n:1});say(V,1)}
   if(!E.boss())return;
   if(r?.kind==='down'){V.out+=dt;if(V.L>DEAD&&!V.dead){die(V);E.tell({e:'die',i:p.fi})}
-   if(!V.dead&&r.doll?.done&&(r.out?V.q<8e-4&&V.out>16:V.L<FAINT-.02&&V.out>2.6)){V.out=0;V.L=min(V.L,.3);rise(p)}
+   if(!V.dead&&r.doll?.done&&!E.menace?.(p)&&(r.out?V.q<8e-4&&V.out>16:V.L<FAINT-.02&&V.out>2.6)){V.out=0;V.L=min(V.L,.3);rise(p)}
    if(V.dead){V.gone=(V.gone||0)+dt;const far=E.eyes().every(e=>hypot(e[0]-p.x,e[2]-p.z)>38);if(V.gone>80&&far||V.gone>260){bury(p);E.tell({e:'gone',i:p.fi})}}}
   else{V.out=0;if(!r&&(V.L>.07||V.q>.0012||people.hurtBad(p))&&p.st!=='in'&&V.L<FAINT&&!V.W.every(w=>w.a<.01))people.go(p,'bleed',{})}
   if(!r&&V.q<3e-4&&V.L<.01&&!people.hurtBad(p))heal(V.k)}
@@ -149,6 +155,7 @@ window.TownHarm=function(E){'use strict';
  function remote(d,id){
   if(d.e==='cut'){if(good(d.k)&&num(d.v,3)&&num(d.n,3)&&d.d>=0&&d.d<1&&d.f>=0&&d.f<1)open(d.k,{v:d.v,n:d.n,d:d.d,f:d.f,part:people.PARTS.includes(d.part)?d.part:null,h:clamp(+d.h||0)},typeof d.by==='string'?d.by:null);return true}
   if(d.e==='spray'){if(num(d.p,3)&&num(d.v,3)){const k=clamp(+d.k||0);if(!d.t)spray(d.p,d.v,k);cry(d.p,k>.24?'rake':'claw',clamp(.45+k))}return true}
+  if(d.e==='shove'){const p=folk[d.i];if(p&&num(d.p,3)&&num(d.v,3))shove(p,d.p,d.v.map(q=>clamp(q,-6,6)),true);return true}
   if(d.e==='say'){const V=hurt.get(d.i);if(V?.p)say(V,1);return true}if(d.e==='die'){const V=folk[d.i]&&get(d.i);if(V)die(V);return true}
   if(d.e==='gone'){const p=S.peds[d.i];if(p)bury(p);return true}
   if(d.e==='lie'){const r=folk[d.i]?.r;if(r?.kind==='down'&&r.doll&&Array.isArray(d.x)&&d.x.length===r.doll.x.length&&d.x.every(q=>num(q,3))){r.from=r.doll.x.map(q=>[...q]);r.fix=d.x;r.ft=0}return true}
@@ -165,5 +172,5 @@ window.TownHarm=function(E){'use strict';
  function all(id){for(const V of hurt.values()){const D=V.p?.r?.kind==='down'&&V.p.r.doll;E.tell({e:'sick',k:V.k,L:+V.L.toFixed(3),x:V.dead?1:0,j:V.p?.inj||null,W:V.W.map(w=>[...r3(w.v),...r3(w.n),+w.a.toFixed(3),w.T,+w.t.toFixed(1),+w.s.toFixed(2)]),...(D?{J:D.x.map(r3)}:{})},id);if(V.c?.doll?.still&&V.c.doll.x)E.tell({e:'dead',c:V.c.id,p:r3(V.c.doll.c),x:V.c.doll.x.map(a=>r3(sub(a,V.c.doll.c)))},id)}}
  function left(id){for(const c of cats())if(c.doll&&!c.doll.mine&&!c.doll.still&&c.doll.by===id)c.doll.t=9}
  function clear(){for(const k of[...hurt.keys()])heal(k);stains.length=drops.length=0;dirty=true}
- return{cut,person,fell,lie,update,paint,hold,limp,see,prey,at,legs,show,remote,all,left,clear,hurt,stains,drops,mass,manMass,spray,cry,place,back,home,dolls,FAINT,DEAD,kidNote,label,PART,get lost(){return p=>hurt.get(keyOf(p))?.L||0},of:v=>hurt.get(keyOf(v))}
+ return{cut,person,fell,shove,lie,update,paint,hold,limp,see,prey,at,legs,show,remote,all,left,clear,hurt,stains,drops,mass,manMass,spray,cry,place,back,home,dolls,FAINT,DEAD,kidNote,label,PART,get lost(){return p=>hurt.get(keyOf(p))?.L||0},of:v=>hurt.get(keyOf(v))}
 };

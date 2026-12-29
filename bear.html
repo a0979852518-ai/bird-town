@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>棕熊動作檢視</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+:root{--plate:#0b4a9e;--soft:#cfe0f7}*{box-sizing:border-box;min-width:0}
+body{margin:0;overflow:hidden;background:#cfe3ea;color:#fff;font:500 16px/1.45 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.plate{position:fixed;background:var(--plate);border-radius:10px;box-shadow:inset 0 0 0 3px var(--plate),inset 0 0 0 5px #fff,0 3px 10px #0004}
+#list{left:12px;top:12px;bottom:12px;width:252px;padding:18px 18px 14px;overflow:auto}#list h1{margin:0 0 2px;font-size:23px;font-weight:900;letter-spacing:.06em}#list a{color:#fff;font-size:14px}
+#list h2{margin:14px 0 5px;font-size:14px;font-weight:700;color:var(--soft)}
+#list div{display:grid;grid-template-columns:1fr 1fr;gap:6px}button{font:inherit;font-weight:700;font-size:15px;color:#fff;background:none;border:1.5px solid #ffffff80;border-radius:6px;min-height:38px;cursor:pointer}button[aria-pressed=true]{background:#fff;color:var(--plate);border-color:#fff}
+#side{right:12px;top:12px;width:306px;padding:18px 20px}#side label{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin-bottom:9px;font-weight:700;cursor:pointer}#side label.c{grid-template-columns:20px 1fr}#side input[type=range]{width:100%;accent-color:#fff}#side input[type=checkbox]{width:18px;height:18px;accent-color:#fff;margin:0}#side p{margin:10px 0 0;font-size:14px;color:var(--soft)}
+#now{left:50%;bottom:22px;transform:translateX(-50%);padding:11px 24px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-width:900px){#side{top:auto;bottom:12px}#list{width:190px}#list div{grid-template-columns:1fr}#now{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="棕熊 3D 檢視"></canvas>
+<section class="plate" id="list"><h1>棕熊</h1><a href="index.html">回到禾雀鎮</a></section>
+<section class="plate" id="side">
+<label>想走多快<input id="go" type="range" min="0" max="6.4" step="0.01" value="0"></label>
+<label>想往哪邊<input id="dir" type="range" min="-180" max="180" step="1" value="0"></label>
+<label>張嘴<input id="jaw" type="range" min="0" max="1" step="0.01" value="0"></label>
+<label>播放快慢<input id="slow" type="range" min="0.05" max="1" step="0.05" value="1"></label>
+<label class="c"><input id="hard" type="checkbox">急停</label>
+<label class="c"><input id="bones" type="checkbox">顯示骨架</label>
+<label class="c"><input id="hits" type="checkbox">顯示攻擊判定</label>
+<p>也可以用 WASD 走，按住 Shift 跑，左鍵拖曳轉視角。左邊的按鈕是遊戲裡實際用的動作，會和走路混合。</p>
+</section>
+<div class="plate" id="now"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
+<script src="cat/rig.js"></script><script src="cat/tail.js"></script><script src="cat/motion.js"></script><script src="cat/fall.js"></script><script src="bear/events.js"></script><script src="bear/brown.profile.js"></script><script src="bear/motion.js"></script><script src="bear/voice.js"></script><script src="bear/fall.js"></script><script src="bear/bear.js"></script><script src="bear/brown.glb.js"></script>
+<script>
+(function(){'use strict';
+const $=i=>document.getElementById(i),P=BEAR.breeds.brown,model=new PET.Model(PET.decode(PET.glb[P.model]),P);for(const p of model.parts)p.geometry.boundingSphere.set(new THREE.Vector3(0,1,.2),2.6);
+const gl=new THREE.WebGLRenderer({canvas:$('c'),antialias:true}),scene=new THREE.Scene,cam=new THREE.PerspectiveCamera(34,1,.05,200);gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFSoftShadowMap;scene.background=new THREE.Color(0xcfe3ea);scene.fog=new THREE.Fog(0xcfe3ea,24,90);
+const sun=new THREE.DirectionalLight(0xfff6e6,.85);scene.add(sun,sun.target,new THREE.HemisphereLight(0xffffff,0x9a917c,.6));sun.castShadow=true;sun.shadow.mapSize.setScalar(2048);Object.assign(sun.shadow.camera,{left:-3.4,right:3.4,top:3.4,bottom:-3.4,near:.1,far:24});sun.shadow.bias=-.0005;sun.shadow.normalBias=.02;
+const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');x.fillStyle='#e9dfc8';x.fillRect(0,0,256,256);x.fillStyle='#dccfb2';x.fillRect(0,0,128,128);x.fillRect(128,128,128,128);const tx=new THREE.CanvasTexture(cv);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(200,200);tx.anisotropy=8;
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshLambertMaterial({map:tx}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+// 平坦的地面。ground 可以換掉,測試坡道用
+const V={ground:(x,z)=>({y:0,n:[0,1,0],car:null,water:false})},town={live:[],trees:[],wait:0,refresh(x,z,dt){if((this.wait-=dt)<=0)this.wait=.1},floor:(x,z,l)=>V.ground(x,z,l),contact:(...a)=>V.wall?V.wall(...a):null,ray:()=>null,buried:()=>false,around(){return this}};
+const bear=new BEAR.Bear({town,strike:(b,A,e,W,S,h)=>{V.hits.push([e.id,A.t]);V.strike?.(b,A,e,W,S,h)}},{model,profile:P},'b0');bear.place([0,0,0],0);scene.add(bear.group);
+const btn={};for(const[h,L]of[['移動',['Turn_L','Turn_R']],['習性',['Alert','Sniff','RearUp','Threat','Stomp','BluffCharge']],['攻擊',['Swipe_L','Swipe_R','Bite','RushAttack','Maul','Flinch']]]){const a=document.createElement('h2'),d=document.createElement('div');a.textContent=h;for(const n of L){const b=btn[n]=document.createElement('button');b.textContent=BEAR.events[n].zh;b.title=n;b.onclick=()=>bear.start(n);d.append(b)}$('list').append(a,d)}
+const K={};addEventListener('keydown',e=>K[e.code]=1);addEventListener('keyup',e=>delete K[e.code]);addEventListener('blur',()=>{for(const k in K)delete K[k]});
+const G={yaw:-2.2,pit:.2,dist:7},p=new THREE.Vector3(0,.8,0);let drag=null;$('c').onpointerdown=e=>{drag=[e.clientX,e.clientY];$('c').setPointerCapture(e.pointerId)};$('c').onpointerup=()=>drag=null;$('c').onpointermove=e=>{if(!drag)return;G.yaw-=(e.clientX-drag[0])*.007;G.pit=Math.min(1.5,Math.max(-.1,G.pit+(e.clientY-drag[1])*.005));drag=[e.clientX,e.clientY]};$('c').onwheel=e=>{e.preventDefault();G.dist=Math.min(30,Math.max(2,G.dist*Math.exp(e.deltaY*.001)))};
+const lines=new THREE.LineSegments(new THREE.BufferGeometry,new THREE.LineBasicMaterial({color:0x0b4a9e,depthTest:false}));lines.renderOrder=9;lines.frustumCulled=false;bear.group.add(lines);lines.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(model.N*6),3));
+const balls=[0,1,2,3,4,5].map(()=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xe2412e,transparent:true,opacity:.45,depthTest:false}));o.visible=false;scene.add(o);return o});
+const size=()=>{gl.setPixelRatio(Math.min(devicePixelRatio||1,2));gl.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
+function step(dt){const iz=(K.KeyW?1:0)-(K.KeyS?1:0),ix=(K.KeyA?1:0)-(K.KeyD?1:0),D=bear.drive;if(ix||iz){D.dir=G.yaw+Math.PI+Math.atan2(ix,iz);D.go=K.ShiftLeft?6.32:1.331}else if(!V.free){D.go=+$('go').value;D.dir=D.go>0||+$('dir').value?+$('dir').value*Math.PI/180:null}if(!V.free)D.hard=$('hard').checked;bear.voice=+$('jaw').value;bear.update(dt);p.set(bear.mid[0],.85,bear.mid[2])}
+function draw(){const c=Math.cos(G.pit)*G.dist;cam.position.set(p.x+Math.sin(G.yaw)*c,p.y+Math.sin(G.pit)*G.dist,p.z+Math.cos(G.yaw)*c);cam.lookAt(p);sun.target.position.copy(p);sun.position.set(p.x+4,p.y+9,p.z+3);
+ lines.visible=$('bones').checked;if(lines.visible){const a=lines.geometry.attributes.position,b=bear.motion.body.gp;let n=0;for(let i=0;i<model.N;i++){const q=model.parent[i];if(q<0)continue;a.array.set([b[i*3],b[i*3+1],b[i*3+2],b[q*3],b[q*3+1],b[q*3+2]],n);n+=6}a.needsUpdate=true;lines.geometry.setDrawRange(0,n/3)}
+ let n=0;if($('hits').checked&&bear.act)for(const e of bear.act.ev)if(P.hit[e.bone]&&bear.act.t>=e.window[0]&&bear.act.t<=e.window[1])for(const[c,r]of bear.shape(e.bone)){const o=balls[n++];if(o){o.position.set(...c);o.scale.setScalar(r);o.visible=true}}for(;n<balls.length;n++)balls[n].visible=false;gl.render(scene,cam)}
+let last=0;function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.05,(ms-last)/1000||.016)*$('slow').value;last=ms;V.hits.length=0;step(dt);draw();const A=bear.act,g=['行走','快步','三拍跑','全速衝鋒'];$('now').textContent=A?`${BEAR.events[A.clip].zh}　${A.t.toFixed(2)} 秒`:`${bear.v<.05?'站著':g[Math.round(bear.motion.G)]}　${bear.v.toFixed(2)} 公尺／秒`;for(const n in btn)btn[n].ariaPressed=A?.clip===n}
+Object.assign(V,{bear,model,step,draw,G,cam,scene,gl,p,hits:[],$});window.VIEW=V;model.ready.then(()=>{V.ready=1;if(!window.VIEW_MANUAL)requestAnimationFrame(loop);else{step(0);draw()}});
+})();
+</script>
+</body>
+</html>

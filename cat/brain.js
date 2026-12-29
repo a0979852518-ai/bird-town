@@ -87,6 +87,7 @@ class Brain{
   for(const m of c.world.movers(c.x,c.z,16)){const d=hypot(m.x-c.x,(m.y-c.y)*.7,m.z-c.z);if(m.id===c||d>(m.kind==='car'?13:16))continue;const ang=abs(wrap(atan2(m.x-c.x,m.z-c.z)-c.a)),w={bird:1.7,cat:1.1,car:.55,person:.5}[m.kind]||.6,s=w*(.18+clamp(m.speed/(m.kind==='car'?9:3)))*(1.15-smooth(1.2,2.8,ang)*.75)/(1+(d/5)**1.4)*(1-.85*(this.bored.get(m.id)||0))*(this.focus?.id===m.id?1.35:1);
    if(!best||s>best.score)best={...m,score:s,d};
    if(d<1.1&&m.speed>4&&m.kind!=='bird'&&!(this.calm>this.t)&&this.M.group==='stand'&&!this.M.busy){this.calm=this.t+R(20,9);this.focus={...m,score:2,d};this.scared=R(5,2.5);this.start('startle',m);return}
+   if(m.kind==='bear'&&d<(m.speed>2.3?8:3.6)&&!(this.calm>this.t)&&(this.M.group==='stand'&&!this.M.busy||d<2.4)){this.calm=this.t+R(9,5);this.focus={...m,score:2,d};this.scared=R(9,5);this.start('startle',m);return} // 熊:離得遠遠的
    if(m.kind==='person'&&d<.75&&m.speed>.4&&!(this.dodge>this.t)&&this.M.group==='stand'&&!this.M.busy){this.dodge=this.t+4;this.start('aside',m);return}}
   const old=this.focus;this.smell?.();
   if(best&&best.score>(old?.id===best.id?.1:.2+.12*n.lazy))this.focus=best;else if(old)this.focus=null;

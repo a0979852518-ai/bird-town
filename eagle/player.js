@@ -179,7 +179,7 @@ class Player{
  bump(m){const f=this.f,s=this.s,N=[m[0],m[1],m[2]],car=m[4]?.car,cv=car?[sin(car.a)*car.v,0,cos(car.a)*car.v]:[0,0,0],rv=sub(f.v,cv),vn=-dot(rv,N);for(let i=0;i<3;i++)f.x[i]+=N[i]*m[3];if(vn<=0)return true;
   if(N[1]>.75&&this.airT<.5&&vn<3){f.v[1]=max(f.v[1],.3);return true}
   if(N[1]>.75&&vn<s.safe&&!this.under.water){const v=hypot(rv[0],rv[2]);if(v<10){this.settle(v,vn);return false}}
-  if(vn>s.safe){this.crash(N,vn,car?(car.cat?'撞到貓':'撞上車子'):N[1]>.6?'摔到地上':m[4]?'撞上樹或車':'撞上牆');return false}
+  if(vn>s.safe){this.crash(N,vn,car?(car.cat?car.kind==='bear'?'撞到棕熊':'撞到貓':'撞上車子'):N[1]>.6?'摔到地上':m[4]?'撞上樹或車':'撞上牆');return false}
   for(let i=0;i<3;i++)f.v[i]+=N[i]*vn*1.15;this.scrape(vn,N);return true}
  scrape(vn,N,side=null){if(vn>1.2&&this.t-this.hurtAt>.25){this.hurtAt=this.t;this.sound.event('bump',clamp(vn/7,.2,1),0,this.ear);this.fx.burst('feather',this.f.x,2+Math.round(vn),1,this.v,.3);this.K.kick=max(this.K.kick,clamp(vn/10))}if(side!==null)this.flinch[side]=clamp(this.flinch[side]+vn*.12)}
  // 翅膀:從肩膀往翼尖看,伸出去的範圍裡有東西就會勾到

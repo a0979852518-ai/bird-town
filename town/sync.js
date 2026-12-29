@@ -4,7 +4,7 @@
    負責的人離開、關掉網頁、切到別的分頁時,由下一個人接手,從當下的樣子繼續。 */
 window.TownSync=function(E){'use strict';
  const {S,people,flock}=E,Y=S.sync,{hypot,min,max,exp,PI,round,floor}=Math,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),now=()=>performance.now()/1000,
-  VER=4,STEP=.1,LAG=.15,NO=65535,me=(Math.random()*4294967296>>>0).toString(36),segs=S.lanes.concat(S.conns),sigs=S.nodes.filter(v=>v.sig),ST=['in','stay','walk','wait'],cats=()=>E.pets()?.list||[];
+  VER=5,STEP=.1,LAG=.15,NO=65535,me=(Math.random()*4294967296>>>0).toString(36),segs=S.lanes.concat(S.conns),sigs=S.nodes.filter(v=>v.sig),ST=['in','stay','walk','wait'],cats=()=>E.pets()?.list||[];
  segs.forEach((g,i)=>g.si=i);S.places.forEach((p,i)=>p.ix=i);
  let boss=true,term=0,top=0,lead=null,ready=true,acc=0,at=[0,0,0],base=null,heard=0,asked=0,bad='';
  /* ---- 讀寫位元組 ---- */
@@ -35,9 +35,9 @@ window.TownSync=function(E){'use strict';
   const p=need(S.peds[B.u16()],'人'),f=B.u8(),A=need(S.places[B.u16()],'地點'),k=B.u16(),to=k===NO?null:need(S.places[k],'地點'),pi=B.u8(),x=B.u16()/50-400,z=B.u16()/50-400,a=B.u8()/255*2*PI-PI,dwell=B.u8(),rush=B.u8()/8,st=ST[f&3],kind=f>>3&3,mine=people.kindOf(p);
   if(p.r?.g)return; // 我的貓正抓著他:以我這邊為準
   if(!kind&&mine&&(mine===1?p.r.t>1:p.r.miss>.5))people.quit(p);
-  if(p.at!==A||p.to!==to){p.at=A;p.to=to;p.path=to?S.findPath(A.g,to.g):null;p.pi=0;count=true}
+  if(p.at!==A||p.to!==to){p.at=A;p.to=to;p.path=to?S.findPath(A.g,to.g):null;p.pi=0;count=true;if(!p.path&&(p.st==='walk'||p.st==='wait')){cross(p,null);p.st='stay'}} // 正在反應的人先不改狀態,但沒有路就不能留在「走路」
   if((st==='walk'||st==='wait')&&!p.path?.length)return;
-  if(p.r&&!p.walkOn){p.dwell=dwell;return} // 正在反應:位置由反應自己決定(受傷還在走的人照樣校正)
+  if(p.r&&!p.walkOn){p.dwell=dwell;if(p.r.kind==='flee'||p.r.kind==='wary'){const X=x-p.x,Z=z-p.z;if(hypot(X,Z)<9){p.x+=X*.4;p.z+=Z*.4}}return} // 正在反應:位置由反應自己決定(受傷還在走的人照樣校正)
   const was=p.st;p.st=st;p.dwell=dwell;p.rush=rush;if(p.path)p.pi=min(pi,p.path.length-1);cross(p,f&4&&p.path?p.path[p.pi].e.cw||null:null);p.pause=kind&&!p.r?1.4:0;
   const dx=x-p.x,dz=z-p.z;if(full||was==='in'||hypot(dx,dz)>2.5){p.x=x;p.z=z;p.a=p.want=a;p.fix=null}else{p.fix=hypot(dx,dz)>.05?[dx,dz]:null;if(st==='stay')p.want=a}}
  let count=false;const recount=()=>{count=false;for(const q of S.places)q.n=0;for(const p of S.peds)(p.to||p.at).n++};
@@ -48,7 +48,7 @@ window.TownSync=function(E){'use strict';
   const W=new Write,C=full?S.cars:[...new Set([...Y.cars,...slice(S.cars,0,22)])],P=full?S.peds:[...new Set([...Y.peds,...slice(S.peds,1,38)])],N=full?sigs:[...new Set([...Y.nodes,...slice(sigs,2,5)])];
   W.u8(full?2:1);W.u8(VER);W.u32(term);W.f64(S.T.time);W.f32(S.T.hour);if(full){W.u16(S.cars.length);W.u16(S.peds.length);W.u16(segs.length);W.u16(S.places.length)}
   W.u16(C.length);for(const c of C)carOut(W,c,full);W.u16(P.length);for(const p of P)pedOut(W,p);W.u8(N.length);for(const v of N){W.u8(sigs.indexOf(v));W.u8(v.pi);W.u16(v.t*1000)}
-  W.u8(flock?1:0);flock?.write(W,full);const K=cats();W.u8(K.length);for(const c of K){const on=!c.away&&!c.player&&!c.doll;W.u8(on?1:0);if(on)c.write(W)}
+  W.u8(flock?1:0);flock?.write(W,full);const Z=E.bears?.();if(Z)Z.write(W);else W.u8(0);const K=cats();W.u8(K.length);for(const c of K){const on=!c.away&&!c.player&&!c.doll;W.u8(on?1:0);if(on)c.write(W)}
   return W.out}
  function take(u,id){
   const B=new Read(u),type=B.u8(),ver=B.u8(),t=B.u32(),time=B.f64(),hour=B.f32(),full=type===2;if(ver!==VER||type<1||type>2)return;top=max(top,t);
@@ -57,7 +57,7 @@ window.TownSync=function(E){'use strict';
   const b=time-now();base=base===null||full||Math.abs(b-base)>1?b:max(base-.002,b);if(full||Math.abs(S.T.time-time)>2)S.T.time=time;S.T.hour=((hour%24)+24)%24;const late=S.T.time-time;
   for(let i=B.u16();i--;)carIn(B,full,late);for(let i=B.u16();i--;)pedIn(B,full);if(count||full)recount();
   for(let i=B.u8();i--;){const v=need(sigs[B.u8()],'號誌'),k=B.u8(),q=B.u16()/1000;if(!v.ph[k])throw Error('號誌');if(v.pi!==k||Math.abs(v.t-q)>.25)v.t=q;v.pi=k}
-  if(B.u8())flock.read(B,time);const K=cats();if(K.length)for(let i=0,n=B.u8();i<n;i++)if(B.u8()){const c=need(K[i],'貓');c.read(B,time);if(c.player||c.away||c.doll)c.net=null} // 貓的模型還沒載入就先不管
+  if(B.u8())flock.read(B,time);{const Z=E.bears?.();if(Z)Z.read(B);else for(let i=B.u8();i--;)for(let j=B.u8();j--;)B.f32()}const K=cats();if(K.length)for(let i=0,n=B.u8();i<n;i++)if(B.u8()){const c=need(K[i],'貓');c.read(B,time);if(c.player||c.away||c.doll)c.net=null} // 貓的模型還沒載入就先不管
   if(full)ready=true}
 
  /* ---- 誰負責:有在看的人優先,再看誰先接手(term 大),一樣就比代號。每台電腦算出來的結果相同 ---- */
