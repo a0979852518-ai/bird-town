@@ -11,6 +11,7 @@ const M_=p=>p.cat.motion,c_=p=>p.cat,G=9.8,STEP=1/120,R={
  r:.1,step:.24,
  hp:100,heal:7, // 血量、坐著或站著不動時每秒恢復多少
  safe:9,deadly:15.8,tip:12.6,slip:6.5}; // 落地速度(公尺/秒):9 以下(約 4 公尺)沒事,15.8(約 14 公尺)滿血也會死;預計落地會超過 12.6(約 8 公尺)時,掉到每秒 6.5 就失去平衡
+const R_HP=R.hp;
 class Player{
  constructor(E){Object.assign(this,E);this.cat=null;this.key={};this.K={yaw:0,pit:0,dist:1.8,open:9,f:null,fov:60,kick:0};this.fp=false}
  get on(){return!!this.cat}
@@ -18,7 +19,7 @@ class Player{
  take(c,at,yaw){
   if(this.cat!==c){this.hp=min(R.hp,(c.hp??R.hp)+(c.hpAt?(performance.now()-c.hpAt)/1000*R.heal:0));this.flash=0;this.calmT=0}
   this.letGo();this.limp=this.ease=null;this.dead=false;this.deadT=0;this.why='';this.cat=c;c.player=true;c.brain.on=false;c.stop();c.hop=null;c.lookAt=null;c.mood={};c.group.visible=true;c.late=0;if(at){[c.x,c.y,c.z]=at}
-  if(yaw!=null)c.a=yaw;this.p=[c.x,c.y,c.z];this.out=null;this.show=[...this.p];this.v=[0,0,0];this.a=c.a;this.w=0;this.speed=0;this.acc=0;this.q=Q.axis(0,1,0,c.a);this.n=UP;this.mode='ground';this.left=0;this.push=0;this.cool=0;this.clock=0;this.t=0;this.low=false;this.sit=false;this.ride=null;this.path=null;this.safe=[...this.p];this.prep=0;this.dyno=0;this.tired=0;this.gait=0;this.act=null;this.still=0;this.bored=7;this.calm=0;this.watch=null;c.motion.force('Move');this.town.wait=0;this.snap()}
+  if(yaw!=null)c.a=yaw;this.p=[c.x,c.y,c.z];this.out=null;this.show=[...this.p];this.v=[0,0,0];this.a=c.a;this.w=0;this.speed=0;this.acc=0;this.q=Q.axis(0,1,0,c.a);this.n=UP;this.mode='ground';this.hitBy=null;this.flung=null;this.left=0;this.push=0;this.cool=0;this.clock=0;this.t=0;this.low=false;this.sit=false;this.ride=null;this.path=null;this.safe=[...this.p];this.prep=0;this.dyno=0;this.tired=0;this.gait=0;this.act=null;this.still=0;this.bored=7;this.calm=0;this.watch=null;c.motion.force('Move');this.town.wait=0;this.snap()}
  drop(){const c=this.cat;if(!c)return;this.letGo();this.cat=null;this.limp=this.ease=null;c.hp=this.dead?R.hp:this.hp;c.hpAt=performance.now();this.dead=false;c.player=false;c.speed=0;c.v=0;c.w=0;const g=this.floor(c.x,c.z,c.y+.3),w=c.world;c.y=max(g.y,-3);c.motion.force('Move');c.brain.on=true;c.brain.focus=null;c.lost=!w.allowed(c.x,c.z)||g.water||g.y>c.homeY+.6;if(!c.lost)c.home={x:c.x,z:c.z,r:c.home.r};c.brain.start('observe')}
  snap(){const c=this.cat;this.K.yaw=this.bird.aimYaw;this.K.pit=this.bird.aimPitch;this.K.f=null;this.K.open=9}
  /* ---- 腳下的面、面前的牆 ---- */
@@ -55,6 +56,7 @@ class Player{
  update(dt,k){
   const c=this.cat;this.t+=dt;this.cool=max(0,this.cool-dt);const T=this.town;T.refresh(this.p[0],this.p[2],dt);this.flash=max(0,this.flash-dt*1.3);
   this.calmT=this.mode==='ground'&&this.speed<.05&&!this.prep?this.calmT+dt:0;if(this.calmT>1.5&&this.hp<R.hp)this.hp=min(R.hp,this.hp+R.heal*dt);
+  this.struck();
   if(this.limp){this.left=0;this.fallen(dt);this.pose(dt);return}
   if(this.ride){const o=this.ride,r={car:o.car,x:this.p[0],z:this.p[2],pose:o.pose},t=this.bird.carry(r);o.pose=r.pose;this.p[0]=r.x;this.p[2]=r.z;this.a=wrap(this.a+t);if(o.car.cat)this.p[1]=o.car.y+o.car.box[3]}
   if(this.act?.name==='PawTap'&&this.act.on&&!this.act.hit&&M_(this).top.t>.42){this.act.hit=true;const f=this.facing;this.fx.burst('leaf',[this.p[0]+f[0]*.2,this.p[1]+.03,this.p[2]+f[2]*.2],2,.25);if(this.pounce(true))this.bite()}
@@ -68,12 +70,16 @@ class Player{
  /* ---- 血量、失去平衡、摔傷 ---- */
  fallHurt(v){return v<=R.safe?0:100*((v-R.safe)/(R.deadly-R.safe))**1.6}
  hurt(n,why){if(this.dead||n<1)return;this.hp=max(0,this.hp-n);this.flash=clamp(this.flash+.3+n/70);this.calmT=0;this.why=why;if(this.hp<=0){this.dead=true;this.deadT=0;this.sound.event('die',1,0,this.bird);if(!this.limp)this.lose([0,0,0])}}
+ // 被車撞(town/crash.js):掃過頭、身體、屁股三點
+ struck(){const C=this.cars;if(!C||this.mode==='hold'||this.mode==='wall')return;const p=this.p,f=this.facing,L=this.limp,H=this.hitBy=this.hitBy||new Map,h=C.find(L?[L.c]:[0,.15,-.13].map(d=>[p[0]+f[0]*d,p[1]+.16,p[2]+f[2]*d]),L?.13:.1,this.ride?.car,c=>this.t-(H.get(c)??-9)<.35);if(!h)return;
+  const v=L?L.vel:this.mode==='ground'?f.map(x=>x*this.speed):this.v,R=C.solve(h,v,'cat');if(!R)return;H.set(h.car,this.t);const was=this.dead;this.v=[...R.v];if(!L)this.lose(R.spin);this.limp.kick(R,C);this.rest=0;this.flung={t:this.t,why:R.why};
+  this.sound.event('slam',clamp(R.hit/12,.25,1),0,this.bird);this.fx.burst('fur',R.at,Math.round(4+R.hit*1.6),1.2+R.hit*.13,R.v,.12);this.fx.burst('dust',[R.at[0],this.floor(p[0],p[2],p[1]+.2).y+.03,R.at[2]],8,1.6);this.K.kick=1;if(!was){this.note(R.say);this.hurt(R.hurt*R_HP,R.why);C.react(R)}}
  // 骨架放軟。spin 是當下的轉速
  lose(spin){const c=this.cat;this.act=this.path=this.ride=null;this.prep=this.dyno=0;this.sit=this.low=false;this.mode='limp';this.n=UP;this.rest=0;this.hitAt=this.dealtAt=-9;this.dealt=0;this.limp=new PET.Limp(c.motion,this.show,this.q,c.scale,this.town,this.v,spin)}
  fallen(dt){const L=this.limp,c=this.cat;if(this.dead)this.deadT+=dt;
   if(!(this.dead&&this.rest>1.2)){const v0=L.vel;L.step(dt,this.dead?.1:L.touches?.35:1.1,!this.dead&&!L.down);
    // 傷害看整隻貓撞上去的速度;同一次落地分好幾格著地時,只補差額
-   if(L.hitN){const n=this.fallHurt(-dot(v0,L.hitN)+G*dt);if(this.t-this.dealtAt>.6)this.dealt=0;if(n>this.dealt){this.hurt(n-this.dealt,'從太高的地方摔下來');this.dealt=n;this.dealtAt=this.t}}
+   if(L.hitN){const n=this.fallHurt(-dot(v0,L.hitN)+G*dt);if(this.t-this.dealtAt>.6)this.dealt=0;if(n>this.dealt){this.hurt(n-this.dealt,this.flung&&this.t-this.flung.t<4?this.flung.why:'從太高的地方摔下來');this.dealt=n;this.dealtAt=this.t}}
    if(L.hit>2.4&&this.t-this.hitAt>.12){this.hitAt=this.t;const p=L.c;this.sound.event('crash',clamp(L.hit/20,.12,1),0,this.bird);this.fx.burst('dust',[p[0],p[1]-.06,p[2]],Math.round(4+L.hit),.5+L.hit*.06);this.K.kick=max(this.K.kick,clamp(L.hit/18))}
    this.rest=L.touches&&L.speed<.5?this.rest+dt:max(0,this.rest-dt)}
   const p=L.c,g=this.floor(p[0],p[2],p[1]+.1);this.p=[p[0],p[1]-.12,p[2]];this.v=[...L.vel];this.speed=hypot(this.v[0],this.v[2]);

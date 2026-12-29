@@ -48,9 +48,12 @@ class Soft{
   // 長度用站姿量,不管是從哪個姿勢開始放軟
   const m=motion.m,s=m.stand||(m.stand=(()=>{const b=new PET.Body(m);b.fk(m.pose());const o=NAMES.map(n=>spot(m,b,P,n));if(C.rest){b.fk(C.rest(m));m.calm=NAMES.map(n=>spot(m,b,P,n))}b.tex.dispose();return o})()),d=(a,e)=>len(sub(s[I[a]],s[I[e]]))*k,own=(a,e)=>C.own?len(sub(this.x[I[a]],this.x[I[e]])):d(a,e);this.stand=(m.calm||s).map(a=>a.map(v=>v*k));this.S0=this.skin.frames(this.stand);
   this.C=LINK.map(([a,e])=>[I[a],I[e],own(a,e)]);this.R=RANGE.map(([a,e,lo,hi])=>[I[a],I[e],d(a,e)*lo,d(a,e)*hi]);this.touch=new Uint8Array(NAMES.length);this.hit=0;this.t=0;this.touches=0;this.speed=len(v);this.vel=v}
+ // 又被撞了一下
+ kick(R,crash){crash.fold(this.x,this.v,R,this.K.size,this.w);this.c=this.mid();this.vel=[...R.v];this.speed=len(R.v);this.down=0;this.leash=crash.leash(R,this.w)}
  mid(){const L=this.K.mid;return[0,1,2].map(j=>L.reduce((s,n)=>s+this.x[this.K.index[n]][j],0)/L.length)}
  // tone:肌肉還有多少力氣。空中掙扎、落地後想站起來時會把四肢拉回來
  step(dt,tone,flail){
+  if(!(dt>0))return;
   const{x,v,r,w,K}=this,I=K.index,CORE=K.core,Z=K.size,[air0,air1]=K.air||[.002,.006],n0=x.length;let top=0;for(const q of v)top=max(top,len(q));const T=this.town.around(this.c,Z+.13+top*dt*1.2),soon=T.contact(...this.c,Z+.08+top*dt*1.2,false),n=clamp(ceil(soon?max(dt*420,top*dt/.02):dt*240),1,40),h=dt/n;this.hit=0;this.hitN=null;this.touches=0;this.t+=dt;
   for(let s=0;s<n;s++){
    const old=x.map(q=>[...q]),pre=v.map(q=>[...q]),norm=[];this.touch.fill(0);const near=soon&&T.contact(...this.mid(),Z+top*h,false);
@@ -64,8 +67,8 @@ class Soft{
     if(near&&it>1)for(let i=0;i<n0;i++){const m=T.contact(x[i][0],x[i][1],x[i][2],r[i],false);if(!m)continue;for(let j=0;j<3;j++)x[i][j]+=m[j]*m[3];norm[i]=[m[0],m[1],m[2]];this.touch[i]=1}}
    if(tone>0)this.inner(()=>this.pull(tone*h));
    for(let i=0;i<n0;i++){const q=v[i];for(let j=0;j<3;j++)q[j]=clamp((x[i][j]-old[i][j])/h,-40,40);if(!this.touch[i])continue;this.touches++;
-    const N=norm[i],a=dot(pre[i],N),z=dot(q,N),want=max(z>0?min(z,.8):0,a<-1.5?-a*(i<CORE?.1:.04):0),t=add(q,N,-z),l=len(t),grip=min(1,.55*max(0,want-a)/(l||1)+7*h);for(let j=0;j<3;j++)q[j]=t[j]*(1-grip)+N[j]*want;if(i<CORE&&-a>this.hit){this.hit=-a;this.hitN=N}}
-   this.now=null}
+    const N=norm[i],a=dot(pre[i],N),z=dot(q,N),want=max(z>0?min(z,this.leash?max(.8,a):.8):0,a<-1.5?-a*(i<CORE?.1:.04):0),t=add(q,N,-z),l=len(t),grip=min(1,.55*max(0,want-a)/(l||1)+7*h);for(let j=0;j<3;j++)q[j]=t[j]*(1-grip)+N[j]*want;if(i<CORE&&-a>this.hit){this.hit=-a;this.hitN=N}}
+   if(this.leash&&!this.leash(v,h))this.leash=null;this.now=null}
   if(this.touches)this.down=(this.down||0)+dt;this.c=this.mid();this.vel=[0,1,2].map(j=>K.mid.reduce((s,n)=>s+v[I[n]][j],0)/K.mid.length);this.speed=len(this.vel)}
  // 脊椎最多扭 60 度左右,頭和胸口也是
  untwist(){const x=this.x,I=this.K.index;if(!this.K.twist)return;const go=(a,b,c,d,o,e,most)=>{const u=sub(x[I[a]],x[I[b]]),v=sub(x[I[c]],x[I[d]]),z=sub(x[I[e]],x[I[o]]),l=len(z)||1e-6,n=z.map(q=>q/l),t=Math.atan2(dot(cross(u,v),n),dot(u,v)-dot(u,n)*dot(v,n)),k=abs(t)-most;if(k<=0)return;const f=min(.25,k*.3)*(t>0?1:-1);for(const[p,q,s]of[[a,b,1],[c,d,-1]]){const g=cross(n,sub(x[I[p]],x[I[q]]));for(let j=0;j<3;j++){x[I[p]][j]+=g[j]*f*s*.25;x[I[q]][j]-=g[j]*f*s*.25}}};

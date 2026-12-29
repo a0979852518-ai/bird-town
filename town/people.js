@@ -92,7 +92,7 @@ window.TownPeople=function(E){'use strict';
  function end(p,rush=0){p.hy=p.r.h[0];p.hp=p.r.h[1];p.r=null;p.busy=p.walkOn=false;p.gw=0;p.ph=0;p.want=p.a;p.rush=rush;busy.delete(p);heads.add(p)}
  // 旁邊的人:大多轉頭看,有的拿手機拍,有的笑,有的摀嘴。what 是發生了什麼事
  function gather(p,at,R=9,what=''){let cam=0;const L=[];for(const o of folk){if(o===p||o.busy||o.st==='in'||hypot(o.x-p.x,o.z-p.z)>R||Math.random()<.12)continue;const free=!o.rider&&!o.on&&hypot(o.x-p.x,o.z-p.z)>1.3,u=Math.random();
-   if(free&&u<(o.likes==='love'||what==='poo'?.3:.14)&&cam<3){cam++;go(o,'photo',{at,wait:rnd(.2,.8)})}else if(free&&what==='poo'&&u>.78)go(o,'giggle',{at,wait:rnd(.7,1.6)});else if(free&&what==='hunt'&&u>.6)go(o,'gasp',{at,wait:rnd(.1,.5)});
+   if(free&&what==='crash'&&u>.2)go(o,'gasp',{at,wait:rnd(0,.35)});else if(free&&what!=='crash'&&u<(o.likes==='love'||what==='poo'?.3:.14)&&cam<3){cam++;go(o,'photo',{at,wait:rnd(.2,.8)})}else if(free&&what==='poo'&&u>.78)go(o,'giggle',{at,wait:rnd(.7,1.6)});else if(free&&what==='hunt'&&u>.6)go(o,'gasp',{at,wait:rnd(.1,.5)});
    else{const w=rnd(.15,.7),t=rnd(1.8,3.6);o.look={at,wait:w,t};heads.add(o);L.push([o.fi,+w.toFixed(2),+t.toFixed(2)])}}if(L.length)E.tell?.({e:'look',at,L})}
 
  /* ---- 貓抓上來、放開 ---- */
@@ -225,7 +225,7 @@ window.TownPeople=function(E){'use strict';
  function hit(p,head,at){ // 被大便砸到
   if(p.r?.g||p.r?.kind==='held')return;const r=go(p,'poo',{head,at,k:(at?.[0]||rnd(-1,1))>0?0:1,mode:p.r?.kind==='poo'?'angry':p.poo,by:E.me?.()});r.v[0]+=.7;r.v[3]+=.5;gather(p,{p:p.fi,y:1.6},7,'poo')}
  // 看到有趣的事(貓抓到鳥)
- const event=(at,what)=>gather({x:at[0],z:at[2]},at.map(v=>+v.toFixed(2)),8,what);
+ const event=(at,what)=>gather({x:at[0],z:at[2]},at.map(v=>+v.toFixed(2)),what==='crash'?14:8,what);
 
  /* ---- 貓、鳥在附近走動時,路人和騎士自己會注意到 ---- */
  const ahead=(p,c,more=0)=>{const dx=c.x-p.x,dz=c.z-p.z,s=sin(p.a),k=cos(p.a),f=dx*s+dz*k,l=dx*k-dz*s;return f>.3&&f<2.6+more+p.rider.v*1.15&&abs(l)<.75+more*.1&&c.y<1.2};
@@ -284,6 +284,8 @@ window.TownPeople=function(E){'use strict';
  function wear(q){const p=folk[q[0]];if(!p||p.r?.g||p.r?.kind!=='held'&&p.bare>now)return null;if(p.st==='in')p.st='stay';const r=p.r?.kind==='held'?p.r:go(p,'held',{},true),f=q[1];r.miss=0;r.F=null;
   if(p.rider){seat(p);if(!(f&1))p.rider.halt=.3}else{p.x=q[2];p.z=q[3];p.a=q[4];if(p.path){p.pi=clamp(q[25]|0,0,p.path.length-1);const w=f&2&&p.path[p.pi].e.cw||null;if((p.on||null)!==w){if(p.on)p.on.peds--;p.on=w;if(w)w.peds++}}}
   r.o=[p.x,p.z];r.x=q.slice(5,9);r.tw=q[9];r.h=q.slice(10,13);r.face=clamp(f>>2&7,0,5);const W=i=>{const c=cos(p.a),s=sin(p.a),[x,y,z]=q.slice(i,i+3);return[p.x+c*x+s*z,y,p.z-s*x+c*z]};for(const i of[0,1]){r.hands[i].p=W(13+i*3);r.feet[i].p=W(19+i*3)}pose(p,r);return p}
+ // 車撞到動物:按喇叭;機車騎士自己也嚇到
+ const shock=(R,c)=>{const p=c.t==='scooter'&&riders.find(q=>q.rider===c);if(p){seat(p);if(!p.busy)go(p,'gasp',{at:R.at.map(v=>+v.toFixed(2)),wait:.1})}else setTimeout(()=>horn(R.at),260);event(R.at,'crash')};
  const kindOf=p=>p.r?OWN.has(p.r.kind)?2:1:0,quit=p=>{if(p.r&&!p.r.g)end(p)};
 
  /* ---- 大便有沒有打到人:這一小段路 o → d 穿過頭或軀幹 ---- */
@@ -313,5 +315,5 @@ window.TownPeople=function(E){'use strict';
    const x=cx-N[0],y=cy-N[1],z=cz-N[2];if(x*x+y*y+z*z<(r?3600:900)){const d=h?rot(h,[0,0,1]):[sin(p.a),0,cos(p.a)];if(d[0]*x+d[1]*y+d[2]*z>0){const K=r?r.face:0,o=mF[K];if(f[K]<o.instanceMatrix.count){if(h)set(o,f[K]++,N,h,k);else put(o,f[K]++,N[0],N[1],N[2],p.a,k,k,k)}}}
    mB.setColorAt(n,c[0]);mH.setColorAt(n,c[2]);for(const s of[0,1]){mU.setColorAt(j+s,c[0]);mA.setColorAt(j+s,c[2]);mT.setColorAt(j+s,c[1]);mS.setColorAt(j+s,c[1])}n++});
   for(const o of all){o.count=o===mB||o===mH?n:n*2;o.visible=n>0;o.instanceMatrix.needsUpdate=o.instanceColor.needsUpdate=true}for(const[o,q]of[[mC,nc],[mP,nh]]){o.count=q;o.visible=q>0;if(q)o.instanceMatrix.needsUpdate=true}mC.instanceColor.needsUpdate=true;mF.forEach((o,i)=>{o.count=f[i];o.visible=f[i]>0;if(f[i])o.instanceMatrix.needsUpdate=true})}
- return{riders,folk,hosts:folk,remote,wearing,wear,HOLD,kindOf,quit,event,go,update,draw,near,touch,place,foot,release,strike,hit,stick,frame,busy,voice,spin,rot,get now(){return now}}
+ return{riders,folk,hosts:folk,shock,remote,wearing,wear,HOLD,kindOf,quit,event,go,update,draw,near,touch,place,foot,release,strike,hit,stick,frame,busy,voice,spin,rot,get now(){return now}}
 };

@@ -51,13 +51,16 @@ class Player{
   this.t+=dt;this.cool=max(0,this.cool-dt);this.flash=max(0,this.flash-dt*1.4);for(let i=0;i<2;i++)this.flinch[i]=damp(this.flinch[i],0,5,dt);const T=this.town,e=this.bird;T.refresh(this.p[0],this.p[2],dt);this.sky.update(dt,this.S.T?.hour);
   if(k.up||k.down)e.aimPitch=clamp(e.aimPitch+((k.up?1:0)-(k.down?1:0))*1.4*dt,-1.35,1.25);
   const Y=e.aimYaw,F=[-sin(Y),0,cos(Y)],L=[cos(Y),0,sin(Y)],iz=(k.w?1:0)-(k.s?1:0),ix=(k.a?1:0)-(k.d?1:0),n=hypot(ix,iz)||1;this.in={any:!!(ix||iz),wish:[(F[0]*iz+L[0]*ix)/n,0,(F[2]*iz+L[2]*ix)/n],run:!!k.shift,w:!!(k.w||k.fire),s:!!k.s,tuck:[k.a?1:0,k.d?1:0],raise:[k.z?1:0,k.c?1:0]};
+  if(this.struck()&&!this.limp)return this.pose(dt);
   if(this.limp){this.fallen(dt);this.pose(dt);return}
   this.calmT=this.mode==='ground'&&this.speed<.05?this.calmT+dt:0;if(this.calmT>1.5&&this.hp<this.s.hp)this.hp=min(this.s.hp,this.hp+this.s.heal*dt);
-  if(!this.flying){this.f.stamina=min(1,this.f.stamina+dt*(this.speed<.1?.07:.03));if(this.struck())return this.pose(dt)}
+  if(!this.flying){this.f.stamina=min(1,this.f.stamina+dt*(this.speed<.1?.07:.03))}
   this.left=min(this.left+dt,.12);while(this.left>=STEP-1e-9&&!this.limp){this.left-=STEP;this[STEPS[this.mode]](STEP)}
   this.pose(dt)}
- // 站在馬路上被車撞到
- struck(){const p=this.p,m=this.town.contact(p[0],p[1]+.42,p[2],.15,false),c=m?.[4]?.car;if(!c||!(c.v>2.5)||c.cat||m[1]>.8)return false;this.v=[m[0]*c.v*.8,2,m[2]*c.v*.8];this.crash([m[0],m[1],m[2]],c.v,'被車撞到');return true}
+ // 被車撞到(town/crash.js):站著、走路、低空飛過都算
+ struck(){const C=this.cars,L=this.limp,p=this.p;if(!C||this.held&&!L)return false;const H=this.hitBy=this.hitBy||new Map,h=C.find(L?[L.c]:this.flying&&this.mode!=='land'?[this.f.x,add(this.f.x,UP,-.28)]:[[p[0],p[1]+.4,p[2]],[p[0],p[1]+.72,p[2]]],L?.16:.17,this.under?.car,c=>this.t-(H.get(c)??-9)<.35);if(!h)return false;
+  const v=L?L.vel:this.flying&&this.mode!=='land'?this.f.v:this.facing.map(x=>x*this.speed),R=C.solve(h,v,'eagle');if(!R)return false;H.set(h.car,this.t);const was=this.dead;this.v=[...R.v];if(!L)this.lose(R.spin);this.limp.kick(R,C);this.v=[...R.v];this.rest=0;this.why=R.why;
+  this.sound.event('slam',clamp(R.hit/12,.25,1),0,this.ear);this.fx.burst('feather',R.at,Math.round(10+R.hit*2.4),1.6+R.hit*.12,R.v,.12);this.K.kick=1;if(!was){this.dealt=R.hurt*this.s.hp;this.dealtAt=this.t;this.note(R.say);this.hurt(R.hurt*this.s.hp,R.why);C.react(R)}return true}
  /* ---- 地面 ---- */
  push(p){let hit=null;for(const[y,r]of[[.4,.19],[.74,.12]])for(let i=0;i<2;i++){const q=this.town.contact(p[0],p[1]+y,p[2],r,true);if(!q||q[1]>.7)break;p[0]+=q[0]*q[3];p[2]+=q[2]*q[3];if(!hit||q[3]>hit[3])hit=q}return hit}
  ground(h){

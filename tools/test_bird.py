@@ -7,7 +7,7 @@ ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshade
 JS = r'''(minutes)=>{const G=TOWN.bird,b=G.bird,T=G.town,S=SIM,out=[],H=1/120;let tick=0,seed=5;const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const ok=(c,m)=>out.push((c?'PASS  ':'FAIL  ')+m),f1=v=>v.toFixed(1),kmh=v=>(v*3.6).toFixed(0);
 const put=(x,y,z,yaw,pit,v,i=0)=>{b.index=i;b.reset();b.held=null;b.x=x;b.y=y;b.z=z;b.yaw=b.aimYaw=yaw;b.aimPitch=pit;const c=Math.cos(pit);b.v=[-Math.sin(yaw)*v*c,Math.sin(pit)*v,Math.cos(yaw)*v*c];b.speed=v;b.state=v?'Fly':'Idle';b.phase=v?[0,0]:[-1,-1];T.wait=0;b.floorY=y};
-const run=(s,k={},f)=>{for(let i=0;i<Math.round(s*120);i++){if(tick++%5===0){S.step(H*5);S.poseAll()}b.tick(H,typeof k==='function'?k():k);b.events.length=0;if(f?.()===true)return i*H}return s};
+const run=(s,k={},f)=>{for(let i=0;i<Math.round(s*120);i++){if(tick++%5===0){b.cars?.keep();S.step(H*5);S.poseAll()}b.tick(H,typeof k==='function'?k():k);b.events.length=0;if(f?.()===true)return i*H}return s};
 const V2=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const free=(x,z)=>{const f=T.floor(x,z,3);return !f.water&&f.n[1]>.9&&!T.contact(x,f.y+.3,z,.25)};
 // 1 起飛
@@ -27,7 +27,7 @@ b.index=0;b.reset();b.action();let t=run(3,{},()=>b.air),t2=run(4,{w:1,shift:1},
 // 3 轉彎
 {const r=[];for(const k of[{s:1,d:1},{w:1,d:1},{w:1,shift:1,d:1}]){put(60,70,60,0,0,k.shift?26:k.w?10:2);run(.3,{...k,d:0});const y=b.yaw;const q=run(3,k,()=>Math.abs(b.yaw-y)>Math.PI/2);r.push([q,b.speed*q/(Math.PI/2)])}ok(r[0][0]<1.1&&r[1][0]<1.1&&r[2][0]<1.1,'轉 90 度:'+['停在空中','慢飛','加速'].map((n,i)=>`${n} ${r[i][0].toFixed(2)} 秒(半徑約 ${f1(r[i][1])} 公尺)`).join('、'))}
 // 4 每條街來回高速貼地
-{let crash=0,km=0,v=0,n=0,wall=0,low=9;for(let i=0;i<8;i++)for(const d of[1,-1])for(const o of[-2.2,0,2.2]){put(S.VX[i]+o,.7,d>0?-148:270,d>0?0:Math.PI,-.03,25);let c=0;run(16,{w:1,shift:1},()=>{b.hp=100;if(b.crashes>c){c=b.crashes;if(b.z>280||b.z<-155)wall++;else crash++}if(b.air){v+=b.speed;n++;low=Math.min(low,b.alt)}km+=b.speed*H/1000;return b.z>286||b.z<-165})}ok(crash<km*.8&&low>-.01,`貼地直飛 ${f1(km)} 公里,平均 ${kmh(v/n)} km/h,自動跳過或閃過車輛,迎面撞上 ${crash} 次`)}
+{let crash=0,km=0,v=0,n=0,wall=0,low=9,down=0;for(let i=0;i<8;i++)for(const d of[1,-1])for(const o of[-2.2,0,2.2]){put(S.VX[i]+o,.7,d>0?-148:270,d>0?0:Math.PI,-.03,25);let c=0,was=true;run(16,{w:1,shift:1},()=>{b.hp=100;const f=was;was=b.air;if(b.crashes>c){c=b.crashes;if(!f)down++;else if(b.z>280||b.z<-155)wall++;else crash++}if(b.air){v+=b.speed;n++;low=Math.min(low,b.alt)}km+=b.speed*H/1000;return b.z>286||b.z<-165})}ok(crash<km*.8&&low>-.01,`貼地直飛 ${f1(km)} 公里,平均 ${kmh(v/n)} km/h,自動跳過或閃過車輛,迎面撞上 ${crash} 次;掉在路上以後又被車撞 ${down} 次`)}
 // 5 水圳:從橋下穿過
 {put(63,-1.6,-60,0,-.02,25);let under=0,hi=-9;run(13,{w:1,shift:1},()=>{b.aimPitch=-.02;if(S.HZ.some((z,j)=>j!==1&&Math.abs(z-b.z)<2)){under=Math.max(under,b.z);hi=Math.max(hi,b.y)}});ok(b.crashes===0&&hi<-.9,`貼水面穿過橋下,最高 ${hi.toFixed(2)} 公尺,撞擊 ${b.crashes} 次`)}
 // 6 降落
