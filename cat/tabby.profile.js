@@ -7,6 +7,7 @@ const RUN=from=>({clip:'Run',steps:4,stride:1.55,phase:.65,duty:.23,until:4.4,fr
 window.PET.breeds=window.PET.breeds||{};
 window.PET.breeds.tabby={
  name:'橘虎斑',model:'cat/tabby.glb.js',extra:['cat/tabby-climb.glb.js','cat/tabby-run.glb.js','cat/tabby-hunt.glb.js'],scale:.6,height:.68,back:.494,hump:.13,
+ view:{eye:[0,.07,.1],snout:[9,0]}, // 第一人稱:眼睛在頭骨的哪裡;頭要留下哪一段口鼻(往前超過、低於多少;貓的臉很短,留著會擋住畫面,所以不留)
  root:'Root',pelvis:'Pelvis',spine:['Spine','Chest'],neck:'Neck',head:'Head',ears:['Ear.L','Ear.R'],eyes:['Eye.L','Eye.R'],blink:'Idle',
  legs:[...leg('Arm','Forearm','FrontPaw','FrontPaw',true),...leg('Thigh','Shin','Hock','BackPaw',false)],
  tail:Array.from({length:16},(_,i)=>'Tail.'+String(i+1).padStart(2,'0')),

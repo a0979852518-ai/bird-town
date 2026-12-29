@@ -1,9 +1,9 @@
 /* 棕熊咬住人:拖著走、甩頭、扯斷、鬆口。
    咬到的時候還按著(玩家的右鍵,或野生棕熊決定要拖),嘴巴就不放。人的身體掛在牙齒上,由 town/harm.js 的骨架物理算;熊拖著六七十公斤的人走得慢、轉得慢,主要是倒退著拖。
-   甩頭是真的把頭左右擺,對方的身體跟著被甩;重傷的手腳會被扯斷,斷掉的還叼在嘴裡,鬆口才掉。 */
+   甩頭是真的把頭左右擺,對方的身體跟著被甩;重傷的手、腳、頭會被扯斷,斷掉的還叼在嘴裡,鬆口才掉。 */
 (function(){'use strict';
 const BEAR=window.BEAR,PET=window.PET,{math:{clamp,mix,smooth,damp}}=PET,{sin,cos,hypot,abs,max,min,PI}=Math,P=BEAR.Bear.prototype,SHAKE=.95;
-P.seize=function(p,part){const H=this.E.harm?.();if(this.grip||!H)return false;if(!/^(arm|leg)/.test(part)&&Math.random()<.65)part=H.limbNear(p,this.ref)||part;if(!H.grip(p,this.ref,part))return false;this.grip={p,part,t:0,m:H.manMass(p),k:0,s:0,n:0,gone:0,aim:[0,0]};this.kick=max(this.kick,.5);return true};
+P.seize=function(p,part){const H=this.E.harm?.();if(this.grip||!H||!H.grip(p,this.ref,part))return false;this.grip={p,part,t:0,m:H.manMass(p),k:0,s:0,n:0,gone:0,aim:[0,0]};this.kick=max(this.kick,.5);return true};
 // 鬆口
 P.unhand=function(){const g=this.grip,H=this.E.harm?.();if(g){this.grip=null;if(g.p.r?.grip?.by===this.ref)H?.drop(g.p)}if(this.morsel){this.morsel=0;H?.limbs?.drop(this.ref,this.facing.map((q,i)=>i===1?.4:q*.6));this.E.tell?.({e:'loose',by:this.ref})}};
 P.tug=function(){const g=this.grip;if(!g||g.s>0||this.act)return false;if(this.stamina<.05){this.tell('太累了，甩不動');return false}g.s=SHAKE;g.hit=false;this.stamina=max(0,this.stamina-.055);this.cry('growl',.9);return true};

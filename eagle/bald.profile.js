@@ -32,6 +32,7 @@ API.breeds.bald={name:'白頭海鵰',
   body:.2,reach:.92,ceiling:165,margin:130},       // 身體半徑、翅膀碰撞的長度、飛多高和飛出鎮外多遠會自己轉回來
  /* ---- 骨架和動畫 ---- */
  model:'eagle/bald.glb.js',scale:1,center:[0,.478,.098], // 重心:在 Body 那根骨頭
+ view:{eye:[0,.105,.1],snout:[9,0],turn:[.85,1.15]}, // 第一人稱:眼睛在頭骨的哪裡;視線離身體正前方多遠開始淡掉;頭要留下哪一段喙(往前超過、低於多少;從裡面看會變成碎片,所以不留)
  root:'Root',body:'Body',neck:'Neck',head:'Head',eyes:['Eye.L','Eye.R'],tail:'Tail',fan:[1,2,3,4,5,6,7].map(i=>'Rectrix.0'+i),
  wing:['Shoulder','Humerus','Elbow','Wrist','Hand','Primaries','Fingertips'],leg:['Leg','Tarsus','Foot'],toes:['Foot','Talons','Hallux'],
  beats:[['PowerBurst',.32,1.48],['GroundLaunch',1.1,3.23],['PerchLaunch',.52,1.45]], // 哪一段時間是在拍翼

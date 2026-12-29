@@ -11,7 +11,7 @@ BEAR.close=close;
 BEAR.world=function(E){
  const {S,people,fx}=E,H=()=>E.harm();
  // 人的身體:倒在地上的用骨架現在的位置,站著的用姿勢
- function man(p){const F=people.frame(p),J=p.r?.J||(p.r?people.joints(p):null),k=F.k,at=(o,q,y,z=0)=>add(o,Q.rot(q,[0,y*k,z*k])),L=[[at(F.P,F.q,.02),F.N,.2*k],[at(F.N,F.h,.08),at(F.N,F.h,.29),.14*k]];
+ function man(p){const F=people.frame(p),J=p.r?.J||(p.r?people.joints(p):H()?.plain?.(p)),k=F.k,at=(o,q,y,z=0)=>add(o,Q.rot(q,[0,y*k,z*k])),L=[[at(F.P,F.q,.02),F.N,.2*k],[at(F.N,F.h,.08),at(F.N,F.h,.29),.14*k]];
   if(J)for(const i of[0,1])L.push([J.hip[i],J.knee[i],.1],[J.knee[i],J.ank[i],.08],[J.sh[i],J.elb[i],.07],[J.elb[i],J.wr[i],.06]);else L.push([[F.P[0],F.P[1]-.05,F.P[2]],[F.P[0],F.P[1]-.72*k,F.P[2]],.17]);return L}
  const body=(x,y,z,a,l,r)=>[[[x-sin(a)*l,y,z-cos(a)*l],[x+sin(a)*l,y,z+cos(a)*l],r]];
  const beast=b=>{const M=b.motion,W=b.where,B=n=>M.point(W,n);if(!M.body.gp[4])return body(b.x,b.y+.8,b.z,b.a,.6,.42);return[[B('Pelvis'),B('Chest'),.42],[B('Neck'),B('Head'),.26]]};
@@ -44,7 +44,9 @@ BEAR.world=function(E){
   if(t.kind==='man'){const p=t.ref;
    if(t.kid){if(p.r?.kind!=='flee')people.go(p,'flee',{by:bear.ref});if(mine)H().kidNote();return}
    const knock=t.sit||!t.down&&!p.rider&&(kind==='strike'||kind==='bump'||kind==='swipe'&&hypot(dv[0],dv[2])>1.9||kind==='jaw'&&random()<.45);if(p.rider)p.rider.halt=2.5;
-   H().person(p,{w:c,d:B[0]*e*(.85+random()*.3),h:B[1]*e,f:B[2]*e,v:V.map(v=>clamp(v,-14,14)),by:bear.ref,knock,push:dv.map(v=>+clamp(v,-9,9).toFixed(3)),at:c.map(v=>+v.toFixed(3)),tiny:kind==='bump'});if(t.down&&!t.sit)H().shove(p,c,dv.map(v=>v*(kind==='paw'?.8:.6)));
+   // 咬:玩家瞄準哪裡就咬哪裡;野生的熊看運氣,手最常擋在前面
+   let part=null;if(kind==='jaw'&&(mine||E.boss())){const W=bear.want,m=bear.mouth();if(W&&W.p===p&&W.till>bear.t){const q=H().spots(p).filter(q=>q[0]===W.part).map(q=>len(sub(q[1],m)));if(q.length&&min(...q)<.95)part=W.part}else if(!W||W.p!==p)part=H().chew(p,m).part}
+   H().person(p,{...(part?{part}:{w:c}),d:B[0]*e*(.85+random()*.3),h:B[1]*e,f:B[2]*e,v:V.map(v=>clamp(v,-14,14)),by:bear.ref,knock,push:dv.map(v=>+clamp(v,-9,9).toFixed(3)),at:c.map(v=>+v.toFixed(3)),tiny:kind==='bump'});if(t.down&&!t.sit)H().shove(p,c,dv.map(v=>v*(kind==='paw'?.8:.6)));
    if(kind!=='bump'&&!p.rider&&(mine||E.boss())){const h=bear.hold_&&kind==='jaw';if(H().rend(p,kind,V,h?bear.ref:null)){if(h)bear.morsel=1}else if(h)bear.seize(p,p.hitPart)} // 重傷的手腳撐不住;還按著就咬住不放
    if(!mine&&E.seenBy(c,34)&&(kind==='strike'||kind==='swipe'))E.note('棕熊攻擊了'+H().label(p));E.alarm?.(bear,p);return}
   if(t.kind==='cat'){const q=t.ref,h=H();if(q.doll&&!q.doll.mine)return;const D=h.hold(q);D.pin=null;D.down=D.rest=0;for(const v of D.v)for(let i=0;i<3;i++)v[i]+=clamp(dv[i],-9,9)*.8;if(kind!=='bump'){h.cut(-1-q.id,{v:[0,.1,0],n:UP,d:B[0]*e*1.6,f:.05*e},bear.ref);h.spray(c,V.map(v=>clamp(v,-12,12)),.5*e)}h.cry(c,'meow');return}
@@ -54,6 +56,8 @@ BEAR.world=function(E){
  function strike(bear,A,e,W,Z,h){
   const kind=/^swipe/.test(e.id)?'swipe':/^jaw/.test(e.id)?'jaw':/^paw/.test(e.id)?'paw':'strike',V=sub(Z[0][0],W[0][0]).map(v=>v/h),low=A.clip==='Maul';
   for(const t of targets(bear)){const key=e.id+'|'+t.key;if(A.hit.has(key))continue;let b=null;for(let k=0;k<Z.length;k++)for(const[a,q,r]of t.caps){const n=close(W[k][0],Z[k][0],a,q),g=n.d-r-Z[k][1];if(g<0&&(!b||g<b.g))b={...n,g,r}}
+   // 玩家瞄準的部位就在嘴邊:算咬到
+   if(!b&&kind==='jaw'&&t.kind==='man'&&!t.kid&&bear.want?.p===t.ref&&bear.want.till>bear.t){const q=bear.bite_(),m=q&&Z.map(z=>len(sub(z[0],q)));if(q&&min(...m)<.36){const i=m.indexOf(min(...m));b={x:Z[i][0],y:q,d:m[i],r:.06}}}
    if(!b)continue;const c=add(b.y,unit(sub(b.x,b.y)),min(b.r,b.d));if(blocked(bear,c,low))continue;A.hit.set(key,{t:A.t,at:c});impact(bear,A,kind,t,c,V)}
   // 打在牆、樹、車上
   if(!A.hit.has(e.id+'|wall')){const q=Z[0],n=bear.town.contact(q[0][0],q[0][1],q[0][2],q[1],false);if(n&&n[1]<.6&&!n[4]?.o?.cat){A.hit.set(e.id+'|wall',{t:A.t,at:q[0]});const car=n[4]?.car&&!n[4].car.cat?n[4].car:null;BEAR.sound(E,'slam',.7,q[0]);fx.burst(n[4]&&!car?'leaf':'dust',q[0],8,1.3);bear.kick=max(bear.kick||0,.3);if(car)E.cars?.stop(car,2.6)}}}

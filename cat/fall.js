@@ -54,7 +54,7 @@ class Soft{
  // tone:肌肉還有多少力氣。空中掙扎、落地後想站起來時會把四肢拉回來
  step(dt,tone,flail){
   if(!(dt>0))return;
-  const{x,v,r,w,K}=this,I=K.index,CORE=K.core,Z=K.size,[air0,air1]=K.air||[.002,.006],n0=x.length;let top=0;for(const q of v)top=max(top,len(q));const T=this.town.around(this.c,Z+.13+top*dt*1.2),soon=T.contact(...this.c,Z+.08+top*dt*1.2,false),n=clamp(ceil(soon?max(dt*420,top*dt/.02):dt*240),1,40),h=dt/n;this.hit=0;this.hitN=null;this.touches=0;this.t+=dt;
+  const{x,v,r,w,K}=this,I=K.index,CORE=K.core,Z=K.size,[air0,air1]=K.air||[.002,.006],n0=x.length;let top=0;for(const q of v)top=max(top,len(q));const T=(this.tame&&this.town.tame||this.town).around(this.c,Z+.13+top*dt*1.2),soon=T.contact(...this.c,Z+.08+top*dt*1.2,false),n=clamp(ceil(soon?max(dt*420,top*dt/.02):dt*240),1,40),h=dt/n;this.hit=0;this.hitN=null;this.touches=0;this.t+=dt;
   for(let s=0;s<n;s++){
    const old=x.map(q=>[...q]),pre=v.map(q=>[...q]),norm=[];this.touch.fill(0);const near=soon&&T.contact(...this.mid(),Z+top*h,false);
    for(let i=0;i<n0;i++){const q=v[i],sp=len(q),e=Math.exp(-sp*(i<CORE?air0:air1)*h);q[1]-=9.8*h;for(let j=0;j<3;j++){q[j]*=e;x[i][j]+=q[j]*h}

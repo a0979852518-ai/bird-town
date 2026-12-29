@@ -20,16 +20,17 @@ class Player{
  get facing(){return[sin(this.a),0,cos(this.a)]}
  get view(){const e=this.bird;return[-sin(e.aimYaw)*cos(e.aimPitch),sin(e.aimPitch),cos(e.aimYaw)*cos(e.aimPitch)]}
  get heading(){return-this.bird.aimYaw}
+ get sgn(){return this.rev&&this.mode==='ground'?-1:1} // 倒退走
  /* ---- 開始、離開、重生 ---- */
- take(at,yaw,held=null){this.on=true;this.group.visible=true;this.hp??=this.s.hp;if(this.dead)this.hp=this.s.hp;this.dead=false;this.deadT=0;this.why='';this.flash=0;this.limp=this.ease=null;this.f.stamina=1;this.left=0;this.t=0;this.cool=0;this.calmT=0;this.flinch=[0,0];this.hurtAt=-9;this.lifted=0;this.gbank=this.gp=undefined;this.stats={air:0,flap:0};this.showP=null;this.seam=null;this.burst=null;this.motion.mode='';this.stand(at,yaw,held);this.snap()}
- drop(){this.loose?.(true);this.strike=null;this.on=false;this.group.visible=false;this.goal=null;if(this.dead){this.hp=this.s.hp;this.dead=false}this.limp=this.ease=null}
+ take(at,yaw,held=null){(this.me=this.me||new window.FirstPerson.Self(this.motion.body,this.motion.b.head,this.profile.view)).wear(true);this.rev=false;this.on=true;this.group.visible=true;this.hp??=this.s.hp;if(this.dead)this.hp=this.s.hp;this.dead=false;this.deadT=0;this.why='';this.flash=0;this.limp=this.ease=null;this.f.stamina=1;this.left=0;this.t=0;this.cool=0;this.calmT=0;this.flinch=[0,0];this.hurtAt=-9;this.lifted=0;this.gbank=this.gp=undefined;this.stats={air:0,flap:0};this.showP=null;this.seam=null;this.burst=null;this.motion.mode='';this.stand(at,yaw,held);this.snap()}
+ drop(){this.me?.wear(false);this.loose?.(true);this.strike=null;this.on=false;this.group.visible=false;this.goal=null;if(this.dead){this.hp=this.s.hp;this.dead=false}this.limp=this.ease=null}
  stand(at,yaw,held=null){this.strike=null;this.pull=0;this.p=[...at];if(yaw!=null)this.a=yaw;this.held=held;this.v=[0,0,0];this.speed=0;this.w=0;this.n=UP;this.go=null;this.goal=null;this.free=false;this.down=false;this.open=0;this.turnTo=null;this.mode='ground';this.burst=null;this.safe=[...at];this.safeHeld=held}
  revive(){this.hp=this.s.hp;this.dead=false;const S=this.S,q=S.nearPerches(this.p[0],14,this.p[2],90).find(o=>this.roomy(o)&&o.y>5);if(q)this.take([q.x,q.y,q.z],this.best(q),q);else this.take(this.safe,this.a,this.safeHeld)}
  // 從高處要朝哪邊站:前面最空曠的方向
  best(o){let far=-1,a=0;for(let i=0;i<32;i++){const b=(wire(o)?o.a:0)+i/32*PI*2;if(wire(o)&&abs(sin(b-o.a))<.98)continue;const h=this.town.ray([o.x,o.y+.5,o.z],[sin(b),0,cos(b)],90,false),l=(h?h.t:90)*clamp(this.slide(o,b)/9,.05,1);if(l>far){far=l;a=b}}this.room=far;return a}
  // 從這裡蹬出去,往下滑的路上(20 到 40 度)有多長的空間
  slide(o,b,L=9){const y=o.y??o[1],x=o.x??o[0],z=o.z??o[2];let t=L;for(const s of[.12,.4,.75])for(const k of[-.5,.5]){const d=[sin(b)*cos(s),-sin(s),cos(b)*cos(s)],h=this.cast([x+cos(b)*k+sin(b)*.2,y+.45,z-sin(b)*k+cos(b)*.2],d,L,false);if(h)t=min(t,h.t)}return t}
- snap(){this.K.yaw=this.bird.aimYaw;this.K.pit=this.bird.aimPitch;this.K.f=null;this.K.open=99;this.K.eye=null}
+ snap(){this.K.yaw=this.bird.aimYaw;this.K.pit=this.bird.aimPitch;this.K.f=null;this.K.open=99;this.K.eye=null;window.FirstPerson.still(this.K)}
  cast(o,d,L,soft=false,fat=0){return this.town.ray(o,d,L,soft,fat)}
  roomy(q){return q.open!==false&&!this.town.contact(q.x,q.y+.62,q.z,.34,false)}
  // 這個方向在身體高度、左右各半個身體寬的範圍內,空的距離有多長
@@ -51,7 +52,7 @@ class Player{
  update(dt,k){
   this.t+=dt;this.cool=max(0,this.cool-dt);this.flash=max(0,this.flash-dt*1.4);for(let i=0;i<2;i++)this.flinch[i]=damp(this.flinch[i],0,5,dt);const T=this.town,e=this.bird;T.refresh(this.p[0],this.p[2],dt);this.sky.update(dt,this.S.T?.hour);
   if(k.up||k.down)e.aimPitch=clamp(e.aimPitch+((k.up?1:0)-(k.down?1:0))*1.4*dt,-1.35,1.25);
-  const Y=e.aimYaw,F=[-sin(Y),0,cos(Y)],L=[cos(Y),0,sin(Y)],iz=(k.w?1:0)-(k.s?1:0),ix=(k.a?1:0)-(k.d?1:0),n=hypot(ix,iz)||1;this.in={any:!!(ix||iz),wish:[(F[0]*iz+L[0]*ix)/n,0,(F[2]*iz+L[2]*ix)/n],run:!!k.shift,w:!!(k.w||k.fire),s:!!k.s,tuck:[k.a?1:0,k.d?1:0],raise:[k.z?1:0,k.c?1:0]};
+  const Y=e.aimYaw,F=[-sin(Y),0,cos(Y)],L=[cos(Y),0,sin(Y)],iz=(k.w?1:0)-(k.s?1:0),ix=(k.a?1:0)-(k.d?1:0),n=hypot(ix,iz)||1;this.in={back:iz<0,any:!!(ix||iz),wish:[(F[0]*iz+L[0]*ix)/n,0,(F[2]*iz+L[2]*ix)/n],run:!!k.shift,w:!!(k.w||k.fire),s:!!k.s,tuck:[k.a?1:0,k.d?1:0],raise:[k.z?1:0,k.c?1:0]};
   this.key_=!!k.e;this.haul?.(dt);
   if(this.struck()&&!this.limp)return this.pose(dt);
   if(this.limp){this.fallen(dt);this.pose(dt);return}
@@ -69,19 +70,22 @@ class Player{
   const I=this.in,s=this.s,p=this.p,W=this.held;let goal=null,want=0;
   if(this.go){this.go.t+=h;goal=wire(W)?this.across(W):this.heading;want=this.speed>1&&!W?s.run:0;if(abs(wrap(goal-this.a))<.22||this.go.t>2){if(this.begin())return}}
   else if(W){if(I.any)goal=wire(W)?this.across(W):atan2(I.wish[0],I.wish[2])}
-  else if(I.any){goal=atan2(I.wish[0],I.wish[2]);want=(I.run?s.run:s.walk)*(this.grip?1-min(.6,this.grip.m*.14):1)}
+  else if(this.fp&&this.in.back){ // 第一人稱按 S:停下來,再面向視線倒退走
+   if(!this.rev&&this.speed>.25){goal=this.a;want=0}else{this.rev=true;goal=atan2(-I.wish[0],-I.wish[2]);want=s.walk*.7}}
+  else if(this.rev&&this.speed>.12){goal=this.a;want=0}
+  else if(I.any){this.rev=false;goal=atan2(I.wish[0],I.wish[2]);want=(I.run?s.run:s.walk)*(this.grip?1-min(.6,this.grip.m*.14):1)}
   else if(this.fp)goal=abs(wrap(this.heading-this.a))>.8||this.turning?this.heading:null;
   // 很重:轉身要先轉得起來,停也要慢慢停
   const err=goal===null?0:wrap(goal-this.a),top=mix(s.turn,s.turn_run,smooth(.8,2,this.speed)),w=goal===null?0:clamp(err*4.2,-top,top);this.turning=this.fp&&abs(err)>.1;this.w+=clamp(w-this.w,-s.turn_acc*h,s.turn_acc*h);this.a=wrap(this.a+this.w*h);want*=clamp(1.25-abs(err)*.75,0,1);
   if(!I.any&&this.speed>.6){const f=this.facing,r=this.speed*.32+.25;if(p[1]-this.town.floor(p[0]+f[0]*r,p[2]+f[2]*r,p[1]+.32).y>.35)this.speed=max(.3,this.speed-9*h)} // 快到邊緣了,用力煞住
   const fast=this.speed>s.run*1.05,acc=want>this.speed?s.accel:-(fast?max(s.brake,this.speed*.95):s.brake);this.speed=want>this.speed?min(want,this.speed+acc*h):max(want,this.speed+acc*h);
   this.open=damp(this.open,fast?1:smooth(1.2,2.2,this.speed)*.55,fast?14:4,h);if(W){this.speed=0;return}
-  const f=this.facing,q=[p[0]+f[0]*this.speed*h,p[1],p[2]+f[2]*this.speed*h],b=this.push(q);if(b){const d=-(b[0]*f[0]+b[2]*f[2]);if(d>.2)this.speed*=1-min(1,h*14*d)}
+  if(this.speed<=.12&&!(this.fp&&I.back))this.rev=false;const f=this.rev?this.facing.map(v=>-v):this.facing,q=[p[0]+f[0]*this.speed*h,p[1],p[2]+f[2]*this.speed*h],b=this.push(q);if(b){const d=-(b[0]*f[0]+b[2]*f[2]);if(d>.2)this.speed*=1-min(1,h*14*d)}
   const g=this.town.floor(q[0],q[2],p[1]+.32),deep=p[1]-g.y;
   if(g.water){if(this.speed>3.4){this.splash();return}this.speed=0;this.tell('前面是水');return}
   if(g.n[1]<.6&&deep<.3){this.speed=0;return}
   if(deep>.3){ // 走到邊緣:跑得快就直接飛出去,慢的話停在邊上
-   if(deep<.75){this.leave(f,this.speed,0);return}if(I.any&&I.run&&this.speed>s.walk*1.3&&deep>s.edge){this.p=q;this.speed=max(this.speed,2);this.lift('perch',.6);return}
+   if(this.rev){this.speed=0;this.tell('後面是落差');return}if(deep<.75){this.leave(f,this.speed,0);return}if(I.any&&I.run&&this.speed>s.walk*1.3&&deep>s.edge){this.p=q;this.speed=max(this.speed,2);this.lift('perch',.6);return}
    this.speed=0;this.tell(deep>s.edge?'前面是懸空的，按 Space 蹬出去':'前面是落差');return}
   p[0]=q[0];p[2]=q[2];p[1]=damp(p[1],g.y,26,h);this.n=unit(this.n.map((v,i)=>damp(v,g.n[i],8,h)));this.car=g.car;if(!g.car&&!g.water&&this.speed<3){this.safe=[p[0],g.y,p[2]];this.safeHeld=null}
   if(g.car&&g.car.v>.3&&!g.car.cat){p[0]+=sin(g.car.a)*g.car.v*h;p[2]+=cos(g.car.a)*g.car.v*h}}
@@ -270,7 +274,7 @@ class Player{
   if(this.limp){const L=this.limp,p=L.c;L.show(this.dead);this.showP=[p[0],p[1]-.3,p[2]];this.showQ=[0,0,0,1];PET.frame(this.group,p,this.showQ,k);this.mid=[...p];this.world([p[0],p[1]-.3,p[2]]);return}
   let P,q,d;const m=this.mode,fly=this.flying&&m!=='land',view=this.view;
   if(fly){const u=clamp(this.left/STEP);q=f.q;const x=add(f.x,f.v,this.left);P=sub(x,Q.rot(q,this.profile.center.map(v=>v*k)))}
-  else{const up=unit(add(UP,this.n||UP,.6));q=Q.basis(m==='land'&&!this.down?UP:up,this.facing);P=add(this.p,this.mode==='ground'||m==='launch'||m==='land'&&this.down?this.facing.map(v=>v*this.speed):this.v,this.left);if(m==='perch'&&!this.free)P=[...this.p]}
+  else{const up=unit(add(UP,this.n||UP,.6));q=Q.basis(m==='land'&&!this.down?UP:up,this.facing);P=add(this.p,this.mode==='ground'||m==='launch'||m==='land'&&this.down?this.facing.map(v=>v*this.speed*this.sgn):this.v,this.left);if(m==='perch'&&!this.free)P=[...this.p]}
   const S=this.seam;if(S){if(!S.set){S.set=true;S.d=sub(S.p,P);S.r=Q.mul(S.q,Q.inv(q))}S.t+=dt;const w=1-smooth(0,1,S.t/S.T);if(w<=0)this.seam=null;else{P=add(P,S.d,w);q=Q.mul(Q.slerp([0,0,0,1],S.r,w),q)}}
   this.showP=P;this.showQ=q;this.mid=add(P,Q.rot(q,this.profile.center));const lv=Q.rot(Q.inv(q),view),look={yaw:atan2(lv[0],lv[2]),pitch:asin(clamp(lv[1],-1,1))},ground=w=>{const g=this.town.floor(w[0],w[2],this.p[1]+.3);return this.held?null:g.y-this.p[1]},place={p:P,q,k};
   const w=f.wing,wing=[0,1].map(i=>({ext:w[i].ext*(1-.35*this.flinch[i]),lift:w[i].lift,inc:w[i].inc}));
@@ -280,20 +284,25 @@ class Player{
   else if(m==='perch')d={mode:'perch',t:this.clock,v:0,look,lookW:.4};
   else if(m==='latch'){const t=this.flapC||.32,u=Q.mul(yawQ(this.a),Q.axis(1,0,0,-.5));q=u;this.showQ=q;d={mode:'air',wing,bank:0,tail:{spread:.8,pitch:-.2},stall:0,brake:.55,legs:1,load:1,air:4,gust:0,burst:{t,w:1},level:0,look,lookW:.5}}
   else if(m==='hop')d=this.free||this.clock<.56?{mode:'perch',t:this.clock,v:0,look,lookW:.5}:{};
-  else d={mode:'ground',v:this.speed,turn:this.w,open:this.open,look:abs(look.yaw)>2.2?{yaw:0,pitch:0}:look,lookW:1};
-  d.place=place;d.ground=ground;d.tailUp=this.tailUp||0;d.peck=this.pecking?.()||0;this.last_=d;M.update(dt,d);if(this.ease&&this.ease.step(dt,P,q,k))this.ease=null;PET.frame(this.group,P,q,k);this.clutch?.(dt);this.world(this.p)}
+  else d={mode:'ground',v:this.speed*this.sgn,turn:this.w,open:this.open,look:abs(look.yaw)>2.2?{yaw:0,pitch:0}:look,lookW:1};
+  d.place=place;d.ground=ground;d.tailUp=this.tailUp||0;d.peck=this.pecking?.()||0;this.last_=d;M.update(dt,d);if(this.ease&&this.ease.step(dt,P,q,k))this.ease=null;if(this.fp&&this.me)this.talons(dt,P,q,k,d.legs||0);PET.frame(this.group,P,q,k);this.clutch?.(dt);this.world(this.p)}
+ // 第一人稱抓獵物:爪子伸到視線前面(只改自己看到的)
+ talons(dt,P,q,k,legs){const s=this.strike,on=s||this.mode==='latch';this.tal=damp(this.tal||0,on?clamp(legs):0,on?12:9,dt);if(this.tal<.03)return;const v=this.view,eye=this.me.eye(P,q,k),r=unit(cross(v,UP)),u=cross(r,v);this.motion.legs.forEach((l,i)=>this.me.paw(l,add(add(add(eye,v,.42),r,(i?1:-1)*.085),u,-.2),P,q,k,this.tal));this.motion.body.commit()}
  // 給其他系統(連線、聲音、貓)用的位置
- world(p){const e=this.bird;e.x=p[0];e.y=p[1]+(this.flying?.3:0);e.z=p[2];e.v=this.flying||this.limp?[...this.v]:this.facing.map(v=>v*this.speed);e.speed=hypot(...e.v)}
+ world(p){const e=this.bird;e.x=p[0];e.y=p[1]+(this.flying?.3:0);e.z=p[2];e.v=this.flying||this.limp?[...this.v]:this.facing.map(v=>v*this.speed*this.sgn);e.speed=hypot(...e.v)}
  get ear(){return{a:{scale:4.5},x:this.p[0],y:this.p[1],z:this.p[2],flying:this.flying,state:this.limp?'Tumble':'',speed:hypot(...this.v),near:0,v:this.v}}
  /* ---- 鏡頭 ---- */
  camera(dt,cam,zoom,view,calm){
-  const K=this.K,e=this.bird,f=this.f,T=this.town,fly=this.flying,sp=hypot(...this.v),fast=smooth(9,34,sp);K.t+=dt;K.kick=damp(K.kick,0,5,dt);K.yaw+=wrap(e.aimYaw-K.yaw)*(1-exp(-14*dt));K.pit=damp(K.pit,this.limp?clamp(e.aimPitch,-.6,-.2):e.aimPitch,14,dt);
-  const d=[-sin(K.yaw)*cos(K.pit),sin(K.pit),cos(K.yaw)*cos(K.pit)],n=(a,q)=>sin(K.t*a+q)*sin(K.t*a*.37+q*2),shake=calm?0:smooth(20,40,sp)*.016+K.kick*.07+(fly?f.stall*.02:0);let F;
+  const K=this.K,e=this.bird,f=this.f,T=this.town,fly=this.flying,sp=hypot(...this.v),fast=smooth(9,34,sp),FP=window.FirstPerson,fp=this.fp&&!this.limp,quick=this.fp?60:14,at=this.limp?this.mid||this.p:this.showP||this.p;K.t+=dt;K.kick=damp(K.kick,0,5,dt);K.yaw+=wrap(e.aimYaw-K.yaw)*(1-exp(-quick*dt));K.pit=damp(K.pit,this.limp&&!this.fp?clamp(e.aimPitch,-.6,-.2):e.aimPitch,quick,dt);
+  const d=[-sin(K.yaw)*cos(K.pit),sin(K.pit),cos(K.yaw)*cos(K.pit)],n=(a,q)=>sin(K.t*a+q)*sin(K.t*a*.37+q*2),shake=calm?0:smooth(20,40,sp)*.016+K.kick*.07+(fly?f.stall*.02:0);let F,fov,nr=.12,air=false;
   K.lean=damp(K.lean,fly&&!calm&&!this.limp?f.bank*(this.fp?.55:.32):0,4,dt);cam.up.set(0,1,0);
-  if(this.fp&&!this.limp){const B=this.motion.body,h=this.motion.b.head,o=add(B.pos(h),Q.rot(B.rot(h),[0,.09,.05])),eye=add(add(this.showP,Q.rot(this.showQ,o)),d,.13);for(let i=0;i<3;i++){const q=T.contact(...eye,.08,false);if(!q)break;for(let j=0;j<3;j++)eye[j]+=q[j]*q[3]}K.eye=K.eye&&hypot(...sub(eye,K.eye))<1.5?eye.map((v,i)=>damp(K.eye[i]+(fly?this.v[i]:this.facing[i]*this.speed)*dt,v,26,dt)):eye;F=[...K.eye];F[0]+=n(33,1)*shake*.4;F[1]+=n(39,2)*shake*.4;K.fov=damp(K.fov,74+(calm?4:18)*fast,4,dt)}
+  if(fp){ // 眼睛放在真正的兩眼中間,自己的頭只留喙的前端。平滑的是「眼睛相對於身體」的位置,飛再快也不會落後
+   const q=this.showQ,eye=this.me.eye(this.showP,q,this.profile.scale),rel=sub(eye,this.showP);K.eye=K.eye&&hypot(...sub(rel,K.eye))<.6?rel.map((v,i)=>damp(K.eye[i],v,fly?14:26,dt)):rel;F=add(this.showP,K.eye);F[0]+=n(33,1)*shake*.4;F[1]+=n(39,2)*shake*.4;F=FP.clear(T,add(this.showP,Q.rot(q,this.profile.center)),F,.05);fov=[74+(calm?4:18)*fast,4];air=fly&&this.mode!=='latch'&&!this.grip}
   else{K.eye=null;const c=add(this.mid||this.p,UP,fly?.12:.22);if(!K.f||hypot(...sub(c,K.f))>9)K.f=[...c];K.f=K.f.map((v,i)=>damp(v+(fly?this.v[i]*dt:0),c[i],fly?7:10,dt));
-   K.dist=damp(K.dist,this.limp?2.8:fly?4+.055*sp:2.7+.15*this.speed,2.2,dt);const rt=[-cos(K.yaw),0,-sin(K.yaw)],up=cross(rt,d),D=K.dist*zoom,off=add(d.map(v=>-v*D),up,D*.16),L=hypot(...off),u=off.map(v=>v/L),q=this.cast(K.f,u,L+.2,false),seen=q?max(.7,q.t-.18):L;K.open=seen<K.open?damp(K.open,seen,24,dt):damp(K.open,seen,3,dt);if(!q&&K.open>L*.97)K.open=L;F=add(K.f,u,min(L,K.open));F[0]+=n(31,1)*shake*D*.3;F[1]+=n(37,2)*shake*D*.3;const g=T.floor(F[0],F[2],F[1]+.1);F[1]=max(F[1],g.y+.18);K.fov=damp(K.fov,57+(calm?5:22)*fast,3.5,dt)}
-  cam.position.set(...F);cam.lookAt(F[0]+d[0],F[1]+d[1],F[2]+d[2]);cam.rotateZ(-K.lean);const nr=this.fp?.05:.12;if(abs(cam.fov-K.fov)>.02||abs(cam.near-nr)>.01){cam.fov=K.fov;cam.near=nr;cam.updateProjectionMatrix()}
+   K.dist=damp(K.dist,this.limp?2.8:fly?4+.055*sp:2.7+.15*this.speed,2.2,dt);const rt=[-cos(K.yaw),0,-sin(K.yaw)],up=cross(rt,d),D=K.dist*zoom,off=add(d.map(v=>-v*D),up,D*.16),L=hypot(...off),u=off.map(v=>v/L),q=this.cast(K.f,u,L+.2,false),seen=q?max(.7,q.t-.18):L;K.open=seen<K.open?damp(K.open,seen,24,dt):damp(K.open,seen,3,dt);if(!q&&K.open>L*.97)K.open=L;F=add(K.f,u,min(L,K.open));F[0]+=n(31,1)*shake*D*.3;F[1]+=n(37,2)*shake*D*.3;const g=T.floor(F[0],F[2],F[1]+.1);F[1]=max(F[1],g.y+.18);fov=[57+(calm?5:22)*fast,3.5]}
+  F=FP.glide(K,fp?this.mode==='latch'?'eyeL':'eye':'back',F,at,dt,this.limp?.5:fp&&K.key?.startsWith('eye')?.22:.35,!!this.limp||fp&&(this.mode==='latch')!==(K.key==='eyeL')&&K.key!=='back');const inside=FP.inside(K,fp,this.fp);if(K.slide)F=FP.clear(T,add(at,UP,.3),F,.08);
+  {const w=max(FP.veil(K,fp),fp?this.me.fade(this.showQ,d):0);this.me.set(inside&&air?2:inside||w>0?1:0,w)}if(fp)nr=FP.near(T,F,air?null:this.people,air?.13:.03); // 在空中時自己另外畫,主畫面的裁切距離就能放大,遠處才不會閃爍
+  cam.position.set(...F);cam.lookAt(F[0]+d[0],F[1]+d[1],F[2]+d[2]);cam.rotateZ(-K.lean);K.fov=damp(K.fov,fov[0],fov[1],dt);if(abs(cam.fov-K.fov)>.02||abs(cam.near-nr)>.002){cam.fov=K.fov;cam.near=nr;cam.updateProjectionMatrix()}
   view.x=this.p[0]+d[0]*(fly?40:26);view.z=this.p[2]+d[2]*(fly?40:26);view.dist=fly?55:40;return fly?90:66}
  tip(){const m=this.mode,f=this.f;if(this.dead||this.limp)return'';const T=this.huntTip?.();if(T)return T;if(this.go)return'轉向中…';if(m==='launch'&&!this.free)return'助跑…';if(m==='land')return this.down?'':'W 重飛';if(this.goal)return'降落中　W 取消';
   if(m==='air'){if(f.stall>.4)return'失速：把視線往下看，或按 W 拍翼';if(f.air<f_ref(f)*1.04)return'空速太低：往下看，或按 W 拍翼';return this.stats.air<30?'滑鼠 轉彎　W 拍翼　Shift 衝刺　A＋D 俯衝　S 煞車　E 抓獵物　Space 降落':''}
@@ -304,7 +313,7 @@ const STEPS={ground:'ground',hop:'hopStep',launch:'launch',perch:'perch',air:'so
 /* 連線:把動畫需要的狀態壓成一小包,朋友那邊用同一套 Motion 重新播。前 21 格和第 26 格的意義跟貓一樣 */
 const MODES=['ground','hop','launch','perch','air','land','limp','latch'],N=43;
 Player.prototype.pack=function(time,idle){const d=this.last_||{},w=d.wing||[{ext:1,lift:0,inc:0},{ext:1,lift:0,inc:0}],T=d.tail||{},b=d.burst||{},p=this.limp?this.p:this.showP||this.p,q=this.limp?[0,0,0,1]:this.showQ||yawQ(this.a),l=d.look||{};
- return[time,200+MODES.indexOf(this.mode),this.clock||0,...p,...(this.flying||this.limp?this.v:this.facing.map(v=>v*this.speed)),this.a,d.v||0,d.turn||0,d.open||0,d.touch?1:0,d.stretch||1,...q,this.profile.scale,(this.dead?1:0)|(idle?2:0),w[0].ext,w[0].lift,w[0].inc,w[1].ext,w[1].lift,this.hp/this.s.hp,w[1].inc,d.bank||0,T.spread??.3,T.pitch||0,d.stall||0,d.brake||0,d.legs||0,d.load||1,d.air||0,b.t||0,b.w||0,d.level||0,l.yaw||0,l.pitch||0,d.lookW??1,this.held?1:0,d.gust||0,...(this.limp?this.limp.x.flatMap(a=>sub(a,p)):[]),...(this.freight?.(p)||[])]};
+ return[time,200+MODES.indexOf(this.mode),this.clock||0,...p,...(this.flying||this.limp?this.v:this.facing.map(v=>v*this.speed*this.sgn)),this.a,d.v||0,d.turn||0,d.open||0,d.touch?1:0,d.stretch||1,...q,this.profile.scale,(this.dead?1:0)|(idle?2:0),w[0].ext,w[0].lift,w[0].inc,w[1].ext,w[1].lift,this.hp/this.s.hp,w[1].inc,d.bank||0,T.spread??.3,T.pitch||0,d.stall||0,d.brake||0,d.legs||0,d.load||1,d.air||0,b.t||0,b.w||0,d.level||0,l.yaw||0,l.pitch||0,d.lookW??1,this.held?1:0,d.gust||0,...(this.limp?this.limp.x.flatMap(a=>sub(a,p)):[]),...(this.freight?.(p)||[])]};
 R.isEagle=f=>(f.length===N+1||f.length===N+1+R.LIMP*3)&&Number.isInteger(f[1])&&f[1]>=200&&f[1]<200+MODES.length&&f[19]>.2&&f[19]<3&&abs(hypot(f[15],f[16],f[17],f[18])-1)<.05;
 // 朋友的老鷹
 R.Puppet=class{

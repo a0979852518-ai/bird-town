@@ -19,6 +19,8 @@ class Bear{
  tell(t){if((this.toldAt||-9)<this.t-2.5){this.toldAt=this.t;this.say(t)}}
  cry(k,p=1,at){BEAR.sound?.(this.E,k,p,at||this.mouth())}
  mouth(){return this.motion.point(this.where,'Jaw',[0,0,.12])}
+ // 兩眼中間:咬著的人和手腳不會穿進熊的臉(也不會擋進第一人稱的眼睛)
+ skull(){return this.motion.point(this.where,'Head',this.profile.view.eye)}
  get where(){return{p:this.show,q:this.q,k:this.profile.scale}}
 
  /* ---- 動作 ---- */
@@ -37,6 +39,8 @@ class Bear{
   const A=this.act={id:this.actId=(this.actId||0)%4000+1,clip,c,t,t0:t,T:r.T,ev:BEAR.events[clip].events||[],was:{},hit:new Map,turned:0,scale:o.scale??1,half:!!o.half,ex,keep:!!o.keep,dir:1,target:o.target||null,from:[...this.p],aim:[0,0],cries:(BEAR.cries[clip]||[]).filter(q=>q[0]>=t),slid:0,slide:clamp(o.slide||0,-.3,.34)+(o.target&&/Swipe|Bite/.test(clip)?(clip==='Bite'?.38:.22)*smooth(.7,.2,o.target[1]-this.p[1]):0)};this.next=null;
   if(clip.startsWith('Turn'))A.quiet=true;return A}
  stop(){if(this.act)this.act.keep=false}
+ // 瞄準的那個部位現在在哪裡(離嘴巴最近的一點)
+ bite_(){const W=this.want,H=this.E.harm?.();if(!W||!H?.spots||W.p.st==='in')return null;const m=this.mouth();let b=1e9,n=null;for(const[k,x]of H.spots(W.p))if(k===W.part){const d=hypot(x[0]-m[0],x[1]-m[1],x[2]-m[2]);if(d<b){b=d;n=x}}return n}
  // 這個動作往前、轉身各走一小步
  acting(h){
   const A=this.act,c=A.c,M=this.motion,moves=M.k.root[A.clip].moves,D=this.drive;let t0=A.t,t1=min(A.T,t0+h);
@@ -50,7 +54,9 @@ class Bear{
    if(moves){dz=M.travel(A.clip,t0,t1);if(A.ex>0){dz+=A.ex*h;A.ex*=exp(-2.6*h)}this.v=dz/h}
    else{this.v=max(0,this.v-this.profile.move.brake*1.15*h);dz=this.v*h}
    if(A.slide&&t1<.46&&t1>.08){const s=A.slide*(smooth(.08,.46,t1)-smooth(.08,.46,t0));dz+=s}
-   if(c.phase){const w=smooth(.08,c.phase[1]-.06,t1)*(1-smooth(c.phase[2],c.phase[3],t1));if(A.target&&t1<c.phase[1]-.1){const T=A.target,e=wrap(atan2(T[0]-this.p[0],T[2]-this.p[2])-this.a),D=hypot(T[0]-this.p[0],T[2]-this.p[2]),y=T[1]-this.p[1];A.goal=[clamp(e,-.34,.34),A.clip==='Bite'?clamp(atan2(y-1.02,max(.7,D-.6))*(y<1?1.18:1),-1.08,.28):A.clip.startsWith('Swipe')?clamp((min(y,.97)-.97)*.95,-.75,0):0]}const g=A.goal||[0,0];A.aim=[g[0]*w,g[1]*w]}}
+   // 咬的時候嘴巴跟著瞄準的部位走(對方會躲、會往後爬),嘴巴合起來之前還會多撲一點
+   const W=A.clip==='Bite'&&t1<.5&&this.want;if(W&&W.till>this.t){const q=this.bite_();if(q){A.target=q;const D=hypot(q[0]-this.p[0],q[2]-this.p[2]);if(t1>.16&&D>1.42&&!(q[1]-this.p[1]>1.2&&D<1.6))dz+=min(D-1.42,1.5*h)}}
+   if(c.phase){const w=smooth(.08,c.phase[1]-.06,t1)*(1-smooth(c.phase[2],c.phase[3],t1));if(A.target&&t1<c.phase[1]-.1){const T=A.target,e=wrap(atan2(T[0]-this.p[0],T[2]-this.p[2])-this.a),D=hypot(T[0]-this.p[0],T[2]-this.p[2]),y=T[1]-this.p[1];A.goal=[clamp(e,-.34,.34),A.clip==='Bite'?clamp(atan2(y-1.02,max(.7,D-.6))*(y<1?1.18:1),-1.08,.42):A.clip.startsWith('Swipe')?clamp((min(y,.97)-.97)*.95,-.75,0):0]}const g=A.goal||[0,0];A.aim=[g[0]*w,g[1]*w]}}
   while(A.cries.length&&A.cries[0][0]<=t1){const q=A.cries.shift();this.cry(q[1],q[2])}
   const wants=D.go>0||D.dir!=null&&abs(wrap(D.dir-this.a))>.9||this.next;
   if(t1>=A.T-1e-6||A.half&&t1>=c.half||t1>=c.exit&&wants&&!(c.hold&&A.keep)){this.act=null;if(moves)this.v=max(0,this.v);if(A.clip.startsWith('Turn'))this.w*=.4}
@@ -67,7 +73,7 @@ class Bear{
   // 體力
   const run=BEAR.events.Run.speed,W=P.wind,v=this.v;this.stamina=clamp(this.stamina+h*(this.act&&this.act.c.cost?0:v>run+.25?-W.charge*smooth(run,BEAR.events.Charge.speed,v)-W.run:v>3?-W.run:v>.2?W.walk:W.rest));if(this.stamina<=.015&&!this.blown){this.blown=true;this.tell('沒力氣了，要喘一下')}else if(this.blown&&this.stamina>W.back)this.blown=false}
  walk(h){
-  const P=this.profile,M=P.move,D=this.drive,e=BEAR.events,fast=e.FastWalk.speed;let want=this.rising?0:max(0,D.go);if(this.blown)want=min(want,fast);
+  if(this.drive.back||this.v<0)return this.reverse(h);const P=this.profile,M=P.move,D=this.drive,e=BEAR.events,fast=e.FastWalk.speed;let want=this.rising?0:max(0,D.go);if(this.blown)want=min(want,fast);
   const goal=this.rising?null:D.dir,err=goal==null?0:wrap(goal-this.a),E=abs(err),v=this.v;
   // 站著要轉很多:原地踏步轉身
   if(goal!=null&&v<.32&&E>.92&&!this.act){const half=E<1.12,s=half?clamp(E/.77,.8,1.4):clamp(E/1.571,.75,1.12);if(this.start(err>0?'Turn_L':'Turn_R',{scale:s,half}))return this.acting(h)}
@@ -78,6 +84,9 @@ class Bear{
   const g=this.grade;if(g>.03)want*=1-.6*clamp(g/.55);else if(g<-.12)want=min(want,mix(e.Charge.speed,fast,smooth(.12,.5,-g)));
   const push=(want<=e.Walk.speed*1.05?1.9:M.accel*max(.12,1-v/M.top))-G*.55*g,hard=D.hard||goal!=null&&E>1.7&&v>1.6,pull=(hard?M.brake:M.ease)*(want>0&&v<want+.6?.6:1)+G*.5*g,go=want>v?max(.2,push)*clamp((want-v)*3.2):-max(1.2,pull)*clamp((v-want)*3);
   this.acc=damp(this.acc,go,go<0?13:8,h);this.v=max(0,this.v+this.acc*h);if(want<=0&&this.v<.05){this.v=0;if(this.acc<0)this.acc*=1-min(1,h*20)}this.braking=hard&&v>1.6&&want<v-1;return this.v*h}
+ // 倒退走(第一人稱按 S)。後面是水、落差就停
+ reverse(h){const M=this.profile.move,D=this.drive,want=D.back&&!this.rising?-D.go*(this.blown?.6:1):0,err=D.back&&D.dir!=null?wrap(D.dir-this.a):0,w=clamp(err*2.4,-.9,.9);this.w+=clamp(w-this.w,-3*h,3*h);this.a=wrap(this.a+this.w*h);this.v=want<this.v?max(want,this.v-1.7*h):min(want,this.v+2.6*h);this.acc=0;this.braking=false;
+  if(this.v<-.02){const f=this.facing,q=this.town.floor(this.p[0]-f[0]*1.3,this.p[2]-f[2]*1.3,this.p[1]+.5);if(q.water||this.p[1]-q.y>M.edge||q.y-this.p[1]>.45){this.v=0;this.tell(q.water?'後面是水':'後面過不去')}}return this.v*h}
  // 身體三顆球碰到牆、樹、車。位置用骨頭現在的位置,所以前撲、站起來時也算得準
  measure(){const B=this.motion.body,k=this.profile.scale;for(const H of this.hulls){const a=B.gp,i=H.b*3;H.x=(a[i]||0)*k;H.z=(a[i+2]||0)*k+H.f*(this.up?.2:1);H.Y=H.head||this.up?max(H.y*.45,(a[i+1]||H.y)*k):H.y}}
  block(p){let best=null;const T=this.town,s=sin(this.a),c=cos(this.a);for(const H of this.hulls)for(let i=0;i<2;i++){const q=T.contact(p[0]+H.x*c+H.z*s,p[1]+(H.Y||H.y),p[2]-H.x*s+H.z*c,H.r,false);if(!q||q[1]>.72||q[1]<-.85)break;const D=min(q[3],.045);p[0]+=q[0]*D;p[2]+=q[2]*D;if(!best||q[3]>best[3])best=[...q,H.head]}return best} // 一小步最多推開 4.5 公分,卡得深也是慢慢擠出來,不會瞬間跳開
@@ -155,7 +164,7 @@ BEAR.PACK=N;
 BEAR.Puppet=class{
  constructor(kit,ref){this.ref=ref;this.kind='bear';this.cat=true;this.t_='bear';this.puppet=true;this.profile=kit.profile;this.motion=new BEAR.Motion(kit.model,kit.profile);this.group=this.motion.body.group;this.group.matrixAutoUpdate=false;this.box=kit.profile.box;this.p=[0,-50,0];this.a=0;this.v=0;this.mode='ground';this.seen=2}
  get x(){return this.p[0]} get y(){return this.p[1]} get z(){return this.p[2]} get facing(){return[sin(this.a),0,cos(this.a)]} get speed(){return abs(this.v)} get up(){return this.act?.clip==='RearUp'&&this.act.t>.7&&this.act.t<3.4}
- get where(){return{p:this.show||this.p,q:this.q||[0,0,0,1],k:this.profile.scale}} mouth(){return this.motion.point(this.where,'Jaw',[0,0,.12])}
+ get where(){return{p:this.show||this.p,q:this.q||[0,0,0,1],k:this.profile.scale}} mouth(){return this.motion.point(this.where,'Jaw',[0,0,.12])} skull(){return this.motion.point(this.where,'Head',this.profile.view.eye)}
  display(a,b,u,late,dt,floor){
   const n=i=>mix(a[i],b[i],u),c=u>=.5?b:a,M=this.motion,k=c[19],go=c[20]&2?0:late,p=[n(3)+n(6)*go,n(4)+n(7)*go*.5,n(5)+n(8)*go],q=Q.slerp(a.slice(15,19),b.slice(15,19),u),yaw=a[9]+wrap(b[9]-a[9])*u+n(11)*go,H=N;this.a=wrap(yaw);this.v=n(10);this.mood=c[30];this.dead=!!(c[20]&1);this.life=clamp(c[26]);
   if(c.length>H){if(!this.skin){this.skin=new BEAR.Skin(M,this.show||p,this.q||q,k);this.ease=null}const e=a.length===b.length,x=[];for(let i=0;i<BEAR.LIMP;i++)x.push([0,1,2].map(j=>p[j]+(e?n(H+i*3+j):c[H+i*3+j])));this.skin.apply(x,p,this.dead);frame(this.group,p,[0,0,0,1],k);this.show=p;this.q=[0,0,0,1];this.p=[p[0],p[1]-.5,p[2]];this.mode='limp';this.act=null;return p}
