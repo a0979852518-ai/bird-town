@@ -135,7 +135,8 @@ class Bear{
 
  /* ---- 受傷 ---- */
  pain(v){const s=this.profile.play;return v<=s.safe?0:s.hp*((v-s.safe)/(s.deadly-s.safe))**1.6}
- hurt(n,why,by){if(this.dead||n<1)return;this.hp=max(0,this.hp-n);this.flash=clamp(this.flash+.3+n/110);this.calmT=0;this.why=why;this.by=by||null;this.hurtAt=this.t;this.pained=(this.pained||0)+n;if(this.hp<=0){this.dead=true;this.deadT=0;this.cry('die',1);if(!this.limp)this.lose([0,0,0])}else if(n>5&&!this.limp){this.cry('yelp',clamp(n/40,.4,1));const A=this.act;if(this.mode==='ground'&&!(A?.clip==='RushAttack'&&A.t>.84&&A.t<1.2)&&this.t-(this.flinchAt||-9)>1.1){this.flinchAt=this.t;this.start('Flinch',{force:true})}}}
+ // light:路人用棍子打。會痛、會縮一下,但熊正在揮掌、咬、撲的時候打不斷
+ hurt(n,why,by,light){if(this.dead||n<1)return;this.hp=max(0,this.hp-n);this.flash=clamp(this.flash+.3+n/110);this.calmT=0;this.why=why;this.by=by||null;this.hurtAt=this.t;this.pained=(this.pained||0)+n;if(this.hp<=0){this.dead=true;this.deadT=0;this.cry('die',1);if(!this.limp)this.lose([0,0,0])}else if(n>5&&!this.limp){this.cry('yelp',clamp(n/40,.4,1));const A=this.act;if(this.mode==='ground'&&!(A?.clip==='RushAttack'&&A.t>.84&&A.t<1.2)&&!(light&&A)&&this.t-(this.flinchAt||-9)>(light?n>13?2.2:4:1.1)){this.flinchAt=this.t;this.start('Flinch',{force:true})}}}
  // 被東西推了一把:dv 是速度的改變
  pushed(dv){const l=hypot(dv[0],dv[2]);if(l>5.5){this.v=0;this.lose([dv[2]*.3,0,-dv[0]*.3],dv)}else{this.shove[0]+=dv[0];this.shove[1]+=dv[2]}}
  struck(){const C=this.E.cars,L=this.limp;if(!C)return false;const H=this.hitBy,s=this.show,pts=L?[L.c]:this.hulls.map(q=>{const w=Q.rot(this.q,[q.x,q.Y||q.y,q.z]);return add(s,w)}),h=C.find(pts,L?.45:.36,this.car,c=>this.t-(H.get(c)??-9)<.5);if(!h)return false;

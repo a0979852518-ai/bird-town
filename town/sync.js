@@ -4,7 +4,7 @@
    負責的人離開、關掉網頁、切到別的分頁時,由下一個人接手,從當下的樣子繼續。 */
 window.TownSync=function(E){'use strict';
  const {S,people,flock}=E,Y=S.sync,{hypot,min,max,exp,PI,round,floor}=Math,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),now=()=>performance.now()/1000,
-  VER=7,STEP=.1,LAG=.15,NO=65535,me=(Math.random()*4294967296>>>0).toString(36),segs=S.lanes.concat(S.conns),sigs=S.nodes.filter(v=>v.sig),ST=['in','stay','walk','wait'],cats=()=>E.pets()?.list||[];
+  VER=8,STEP=.1,LAG=.15,NO=65535,me=(Math.random()*4294967296>>>0).toString(36),segs=S.lanes.concat(S.conns),sigs=S.nodes.filter(v=>v.sig),ST=['in','stay','walk','wait'],cats=()=>E.pets()?.list||[];
  segs.forEach((g,i)=>g.si=i);S.places.forEach((p,i)=>p.ix=i);
  let boss=true,term=0,top=0,lead=null,ready=true,acc=0,at=[0,0,0],base=null,heard=0,asked=0,bad='';
  /* ---- 讀寫位元組 ---- */
@@ -15,6 +15,7 @@ window.TownSync=function(E){'use strict';
  class Read{constructor(u){this.d=new DataView(u.buffer,u.byteOffset,u.byteLength);this.i=0}
   u8(){return this.d.getUint8(this.i++)} i8(){return this.d.getInt8(this.i++)} u16(){this.i+=2;return this.d.getUint16(this.i-2)} i16(){this.i+=2;return this.d.getInt16(this.i-2)} u32(){this.i+=4;return this.d.getUint32(this.i-4)}
   f32(){this.i+=4;const v=this.d.getFloat32(this.i-4);if(!Number.isFinite(v))throw Error('數字');return v} f64(){this.i+=8;const v=this.d.getFloat64(this.i-8);if(!Number.isFinite(v))throw Error('數字');return v}}
+ const MOVE=new Set(['flee','wary','fight','throw','help','sos','cheer']); // 會自己跑來跑去的反應:位置要跟著校正
  const need=(v,t)=>{if(v===undefined)throw Error(t);return v};
 
  /* ---- 車 ---- */
@@ -39,7 +40,7 @@ window.TownSync=function(E){'use strict';
   if(!kind&&mine&&(mine===1?p.r.t>1:p.r.miss>.5))people.quit(p);
   if(p.at!==A||p.to!==to){p.at=A;p.to=to;p.path=to?S.findPath(A.g,to.g):null;p.pi=0;count=true;if(!p.path&&(p.st==='walk'||p.st==='wait')){cross(p,null);p.st='stay'}} // 正在反應的人先不改狀態,但沒有路就不能留在「走路」
   if((st==='walk'||st==='wait')&&!p.path?.length)return;
-  if(p.r&&!p.walkOn){p.dwell=dwell;if(p.r.kind==='flee'||p.r.kind==='wary'){const X=x-p.x,Z=z-p.z;if(hypot(X,Z)<9){p.x+=X*.4;p.z+=Z*.4}}return} // 正在反應:位置由反應自己決定(受傷還在走的人照樣校正)
+  if(p.r&&!p.walkOn){p.dwell=dwell;if(MOVE.has(p.r.kind)&&!p.rider){const X=x-p.x,Z=z-p.z;if(hypot(X,Z)<9){p.x+=X*.4;p.z+=Z*.4}}return} // 正在反應:位置由反應自己決定(受傷還在走的人照樣校正)
   const was=p.st;p.st=st;p.dwell=dwell;p.rush=rush;if(p.path)p.pi=min(pi,p.path.length-1);cross(p,f&4&&p.path?p.path[p.pi].e.cw||null:null);p.pause=kind&&!p.r?1.4:0;
   const dx=x-p.x,dz=z-p.z;if(full||was==='in'||hypot(dx,dz)>2.5){p.x=x;p.z=z;p.a=p.want=a;p.fix=null}else{p.fix=hypot(dx,dz)>.05?[dx,dz]:null;if(st==='stay')p.want=a}}
  let count=false;const recount=()=>{count=false;for(const q of S.places)q.n=0;for(const p of S.peds)(p.to||p.at).n++};
@@ -48,15 +49,15 @@ window.TownSync=function(E){'use strict';
  const slice=(L,i,n)=>{const o=[];for(let k=0;k<n;k++)o.push(L[(at[i]+k)%L.length]);at[i]=(at[i]+n)%L.length;return o};
  function pack(full){
   const W=new Write,C=full?S.cars:[...new Set([...Y.cars,...slice(S.cars,0,22)])],P=full?S.peds:[...new Set([...Y.peds,...slice(S.peds,1,38)])],N=full?sigs:[...new Set([...Y.nodes,...slice(sigs,2,5)])];
-  W.u8(full?2:1);W.u8(VER);W.u32(term);W.f64(S.T.time);W.f32(S.T.hour);if(full){W.u16(S.cars.length);W.u16(S.peds.length);W.u16(segs.length);W.u16(S.places.length)}
+  W.u8(full?2:1);W.u8(VER);W.u32(term);W.f64(S.T.time);W.f32(S.T.hour);W.u32(S.T.day);W.u32(S.T.seed);W.u8(S.T.wx);if(full){W.u16(S.cars.length);W.u16(S.peds.length);W.u16(segs.length);W.u16(S.places.length)}
   W.u16(C.length);for(const c of C)carOut(W,c,full);W.u16(P.length);for(const p of P)pedOut(W,p);W.u8(N.length);for(const v of N){W.u8(sigs.indexOf(v));W.u8(v.pi);W.u16(v.t*1000)}
   W.u8(flock?1:0);flock?.write(W,full);const Z=E.bears?.();if(Z)Z.write(W);else W.u8(0);const K=cats();W.u8(K.length);for(const c of K){const on=!c.away&&!c.player&&!c.doll;W.u8(on?1:0);if(on)c.write(W)}
   return W.out}
  function take(u,id){
-  const B=new Read(u),type=B.u8(),ver=B.u8(),t=B.u32(),time=B.f64(),hour=B.f32(),full=type===2;if(ver!==VER||type<1||type>2)return;top=max(top,t);
+  const B=new Read(u),type=B.u8(),ver=B.u8(),t=B.u32(),time=B.f64(),hour=B.f32(),day=B.u32(),seed=B.u32(),wx=B.u8(),full=type===2;if(ver!==VER||type<1||type>2)return;top=max(top,t);
   if(boss||id!==lead||t<1)return;if(!full&&!ready)return;heard=now();
   if(full&&(B.u16()!==S.cars.length||B.u16()!==S.peds.length||B.u16()!==segs.length||B.u16()!==S.places.length)){bad=id;return}
-  const b=time-now();base=base===null||full||Math.abs(b-base)>1?b:max(base-.002,b);if(full||Math.abs(S.T.time-time)>2)S.T.time=time;S.T.hour=((hour%24)+24)%24;const late=S.T.time-time;
+  const b=time-now();base=base===null||full||Math.abs(b-base)>1?b:max(base-.002,b);if(full||Math.abs(S.T.time-time)>2)S.T.time=time;S.T.hour=((hour%24)+24)%24;S.T.day=min(day,4e4);S.T.seed=seed;S.T.wx=wx<7?wx:0;const late=S.T.time-time;
   for(let i=B.u16();i--;)carIn(B,full,late);for(let i=B.u16();i--;)pedIn(B,full);if(count||full)recount();
   for(let i=B.u8();i--;){const v=need(sigs[B.u8()],'號誌'),k=B.u8(),q=B.u16()/1000;if(!v.ph[k])throw Error('號誌');if(v.pi!==k||Math.abs(v.t-q)>.25)v.t=q;v.pi=k}
   if(B.u8())flock.read(B,time);{const Z=E.bears?.();if(Z)Z.read(B);else for(let i=B.u8();i--;)for(let j=B.u8();j--;)B.f32()}const K=cats();if(K.length)for(let i=0,n=B.u8();i<n;i++)if(B.u8()){const c=need(K[i],'貓');c.read(B,time);if(c.player||c.away||c.doll)c.net=null} // 貓的模型還沒載入就先不管

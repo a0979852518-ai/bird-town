@@ -5,7 +5,7 @@ _s = (pathlib.Path(__file__).resolve().parent / 'test_town.py').read_text(encodi
 BODY = r'''
 until(lambda: a.evaluate(SY)['n'] and b.evaluate(SY)['n'], 40); until(lambda: a.evaluate(SY)['ready'] and b.evaluate(SY)['ready'], 20); time.sleep(3)
 F, H = (b, a) if a.evaluate(SY)['boss'] else (a, b)
-INIT = "async()=>{window.G=TOWN.bird;window.HM=G.harm;window.S=SIM;window.CP=TOWN.people;SIM.T.hour=10;await G.bears.ready;await G.ursa.load();window.U=G.ursa;window.W=G.bears.wild[0]}"
+INIT = "async()=>{window.G=TOWN.bird;window.HM=G.harm;TOWN.people.brave.on=false;window.S=SIM;window.CP=TOWN.people;SIM.T.hour=10;await G.bears.ready;await G.ursa.load();window.U=G.ursa;window.W=G.bears.wild[0]}"
 for q in (F, H): q.evaluate(INIT)
 F.evaluate("()=>G.net.tell({e:'hour',h:10},G.sync.lead)"); time.sleep(2)
 dist = lambda x, y: ((x[0] - y[0]) ** 2 + (x[2] - y[2]) ** 2) ** .5

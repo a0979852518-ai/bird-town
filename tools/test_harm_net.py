@@ -5,7 +5,7 @@ _s = (pathlib.Path(__file__).resolve().parent / 'test_town.py').read_text(encodi
 BODY = r'''
 until(lambda: a.evaluate(SY)['n'] and b.evaluate(SY)['n'], 40); until(lambda: a.evaluate(SY)['ready'] and b.evaluate(SY)['ready'], 20); time.sleep(3)
 F, H = (b, a) if a.evaluate(SY)['boss'] else (a, b)
-for q in (F, H): q.evaluate("()=>{window.G=TOWN.bird;window.HM=G.harm;window.S=SIM;SIM.T.hour=10}"); q.evaluate("async()=>{await G.eagle.load()}")
+for q in (F, H): q.evaluate("()=>{window.G=TOWN.bird;window.HM=G.harm;TOWN.people.brave.on=false;window.S=SIM;SIM.T.hour=10}"); q.evaluate("async()=>{await G.eagle.load()}")
 F.evaluate("()=>G.net.tell({e:'hour',h:10},G.sync.lead)"); time.sleep(4)
 ST = "i=>{const p=CP.folk[i],V=HM.of(p);return{k:p.r&&p.r.kind,L:+(p.lost||0).toFixed(3),j:p.inj?Object.fromEntries(Object.entries(p.inj).map(([k,v])=>[k,+v.toFixed(2)])):null,w:V?V.W.length:0,dead:!!(V&&V.dead),x:p.x,z:p.z,st:p.st,cw:p.r&&p.r.cw||0,P:p.r&&p.r.J?p.r.J.P:null,A:p.r&&p.r.J?p.r.J.ank[0]:null,done:!!(p.r&&p.r.doll&&p.r.doll.done)}}"
 PICKP = "()=>{const L=S.peds.filter(p=>!p.kid&&p.st==='walk'&&!p.busy&&!p.on&&p.path&&p.path.length-p.pi>2);return L[Math.random()*L.length|0].fi}"

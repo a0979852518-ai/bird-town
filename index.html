@@ -27,6 +27,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #top h1{margin:0;font-size:24px;line-height:1.1;font-weight:900;letter-spacing:.12em}
 #clock{display:flex;justify-content:space-between;align-items:baseline;margin-top:5px;font-weight:700;font-variant-numeric:tabular-nums}
 #clock small{font-size:14px;color:var(--soft);font-weight:500}
+#sky1{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:3px;font-size:14px;color:var(--soft);white-space:nowrap}#bWx{min-height:32px;padding:0 8px;font-size:14px;border-radius:6px;box-shadow:inset 0 0 0 1.5px #fff8}
 #hour{width:100%;height:30px;margin:0;accent-color:#fff;cursor:pointer}
 #bPer{width:100%;min-height:36px;margin-top:2px;font-size:14px;border-radius:6px;box-shadow:inset 0 0 0 1.5px #fff8}#bPer[aria-pressed=true]{background:#fff;color:var(--plate)}
 #who{left:12px;right:12px;bottom:78px;max-width:420px;margin:auto;padding:12px 8px 12px 18px;display:flex;gap:8px;align-items:center}
@@ -59,19 +60,21 @@ body.gone #c{filter:grayscale(.85) brightness(.72);transition:filter .8s}body.go
 #goN input{min-width:0;width:100%;height:40px;padding:0 11px;border:1.5px solid #ffffff70;border-radius:6px;background:#ffffff14;color:#fff;font:inherit;font-weight:500}#goN input::placeholder{color:#ffffff80}#goN input:focus-visible{outline:2px solid #fff;outline-offset:1px}#nLink{font-size:14px!important}
 #goN button{min-height:44px;border:1.5px solid #fff;border-radius:6px;font-weight:900;font-size:16px}#goN button:disabled{opacity:.45}#nRoom{display:grid;grid-template-columns:1fr 1fr;gap:10px}#nRoom[hidden]{display:none}#nRoom p,#nRoom input,#nVoice p{grid-column:1/-1}#nVoice{display:grid;grid-template-columns:1fr 1fr;gap:10px}#nVoice[hidden]{display:none}#goN #nMic.on{background:#7be08a;border-color:#7be08a;color:#06224a}#goN #vMsg{color:#fff;font-weight:700}#goN #nLeave{border-color:#ffffff70;font-weight:700}
 #tags{position:fixed;inset:0;overflow:hidden}.tag{position:absolute;left:0;top:0;white-space:nowrap;font-size:15px;text-align:center;line-height:1.25;text-shadow:0 1px 4px #000c,0 0 2px #000a}.tag[hidden]{display:none}.tag b{display:block;font-weight:900}.tag span{font-size:13px;font-weight:700}.tag.out{opacity:.8}.talk b{color:#a5f2ae}.talk b::after{content:" ♪"}
-#mates{left:20px;top:20px;padding:11px 15px 12px;min-width:168px;font-size:14px}#mates[hidden],#fps[hidden]{display:none}#mates strong{font-weight:900}#mates p{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:8px 0 0}#mates b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mates i{grid-column:1/-1;grid-row:2;height:5px;border-radius:3px;background:#ffffff38;overflow:hidden}#mates u{display:block;height:100%;background:#7be08a;transform-origin:left}#mates .off span::after{content:"，沒開麥"}#mine{display:block;margin-top:10px;font-size:13px;color:var(--soft)}#mine.on{color:#a5f2ae;font-weight:700}#mates span{color:var(--soft);font-weight:500;font-variant-numeric:tabular-nums}
+#mini{left:20px;top:20px;width:204px;padding:11px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 5px;align-items:center;font-variant-numeric:tabular-nums}#mm{position:static;grid-column:1/-1;display:block;width:182px;height:150px;border-radius:4px;margin-bottom:7px;background:#c9cfb6}#mT{font-size:26px;font-weight:900;line-height:1.05;padding-left:4px}#mI{display:grid;place-items:center}#mW{font-size:15px;font-weight:700;padding-right:4px;white-space:nowrap}#mD{grid-column:1/-1;font-size:14px;font-weight:500;color:var(--soft);padding:3px 4px 0}@media (max-height:640px){#mm{height:104px}}
+#mates{left:20px;top:268px;padding:11px 15px 12px;min-width:168px;font-size:14px}#mates[hidden],#fps[hidden]{display:none}#mates strong{font-weight:900}#mates p{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:8px 0 0}#mates b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mates i{grid-column:1/-1;grid-row:2;height:5px;border-radius:3px;background:#ffffff38;overflow:hidden}#mates u{display:block;height:100%;background:#7be08a;transform-origin:left}#mates .off span::after{content:"，沒開麥"}#mine{display:block;margin-top:10px;font-size:13px;color:var(--soft)}#mine.on{color:#a5f2ae;font-weight:700}#mates span{color:var(--soft);font-weight:500;font-variant-numeric:tabular-nums}
 #fps{position:fixed;right:20px;top:18px;margin:0;font-size:15px;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000c}
+@media (max-height:640px){#mates{top:222px}}
 @media (max-width:760px){#go .plate{grid-template-columns:1fr}}#go h2{margin:0;font-size:32px;font-weight:900;letter-spacing:.1em;line-height:1.2}
 #go dl{display:grid;grid-template-columns:auto 1fr;gap:7px 18px;margin:16px 0 18px;font-size:16px}#go dt{font-weight:900}#go dd{margin:0;color:var(--soft)}
 #goB{width:100%;min-height:52px;background:#fff;color:var(--plate);border-radius:7px;font-size:19px;font-weight:900}#goM,#goP{width:100%;margin-top:6px;font-size:15px}#goP{color:var(--soft)}#goP[hidden]{display:none}
 #load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0b4a9e;font-weight:700;font-size:20px;transition:opacity .5s}
 </style>
 <canvas id="c" aria-label="3D 城鎮地圖"></canvas>
-<section class="plate" id="top"><h1>禾雀鎮</h1><div id="clock"><span id="hhmm">07:30</span><small id="count"></small></div><input id="hour" type="range" min="0" max="24" step="0.05" value="7.5" aria-label="調整時間"><button id="bPer" aria-pressed="false">顯示停棲點</button></section>
+<section class="plate" id="top"><h1>禾雀鎮</h1><div id="clock"><span id="hhmm">07:30</span><small id="count"></small></div><div id="sky1"><span id="dDay"></span><button id="bWx" aria-label="換天氣">天氣：自動</button></div><input id="hour" type="range" min="0" max="24" step="0.05" value="7.5" aria-label="調整時間"><button id="bPer" aria-pressed="false">顯示停棲點</button></section>
 <p id="msg"></p>
 <section class="plate" id="who" hidden><div><b id="wn"></b><span id="wd"></span></div><button id="wx">放開</button></section>
 <nav class="plate" id="bar"><button id="bBird" aria-pressed="false">當鳥</button><button id="bMap" aria-pressed="true">俯瞰</button><button id="bFol" aria-pressed="false">跟隨</button><button id="bFly" aria-pressed="false">巡覽</button><i></i><button id="bPause" aria-pressed="false">暫停</button><button id="bSpd" aria-label="模擬速度">1×</button></nav>
-<div id="fly" hidden><p id="say" hidden></p><p id="tip"></p><div id="mark" hidden><span id="markT"></span></div><div id="red"></div><div id="tags"></div><div class="plate" id="mates" hidden><strong id="mateT"></strong><small id="mine"></small></div><p id="fps" hidden></p><div id="dead" hidden><h2 id="deadH">麻雀死了</h2><p id="deadT"></p><p>按 Space 重生</p></div><div class="plate" id="meter"><div class="hp"><span>血量</span><b id="hp">100</b></div><div class="bar"><i id="hbar"></i></div><b id="kmh" class="v">0</b><small>公里／時</small><div class="bar"><i id="kbar"></i></div><span><span id="altW">離地 <span id="alt">0.0</span> 公尺　</span><span id="mic"></span></span><div id="bM"><span>體力</span><span id="bSay"></span><div class="bar"><i id="bbar"></i></div></div><div id="eM"><span>升降 <span id="vs">0.0</span> 公尺／秒</span><span id="eSay"></span><div style="height:8px"></div><span>體力</span><div class="bar"><i id="ebar"></i></div><div class="two"><span>左翼</span><span>右翼</span><div class="bar"><i id="wL"></i></div><div class="bar"><i id="wR"></i></div></div></div></div></div>
+<div id="fly" hidden><p id="say" hidden></p><p id="tip"></p><div id="mark" hidden><span id="markT"></span></div><div id="red"></div><div id="tags"></div><div class="plate" id="mini"><canvas id="mm" aria-label="小地圖"></canvas><b id="mT">07:30</b><span id="mI"></span><span id="mW"></span><small id="mD"></small></div><div class="plate" id="mates" hidden><strong id="mateT"></strong><small id="mine"></small></div><p id="fps" hidden></p><div id="dead" hidden><h2 id="deadH">麻雀死了</h2><p id="deadT"></p><p>按 Space 重生</p></div><div class="plate" id="meter"><div class="hp"><span>血量</span><b id="hp">100</b></div><div class="bar"><i id="hbar"></i></div><b id="kmh" class="v">0</b><small>公里／時</small><div class="bar"><i id="kbar"></i></div><span><span id="altW">離地 <span id="alt">0.0</span> 公尺　</span><span id="mic"></span></span><div id="bM"><span>體力</span><span id="bSay"></span><div class="bar"><i id="bbar"></i></div></div><div id="eM"><span>升降 <span id="vs">0.0</span> 公尺／秒</span><span id="eSay"></span><div style="height:8px"></div><span>體力</span><div class="bar"><i id="ebar"></i></div><div class="two"><span>左翼</span><span>右翼</span><div class="bar"><i id="wL"></i></div><div class="bar"><i id="wR"></i></div></div></div></div></div>
 <section id="go" hidden><div class="plate"><h2 id="goT">禾雀鎮</h2><div id="goL"><div id="goR0" role="group" aria-label="選角色"><button id="rBird" aria-pressed="true">麻雀</button><button id="rCat" aria-pressed="false">橘貓</button><button id="rEagle" aria-pressed="false">老鷹</button><button id="rBear" aria-pressed="false">棕熊</button></div><dl id="dBird"><dt>滑鼠</dt><dd>控制方向</dd><dt>W</dt><dd>拍翅往前飛，放開就滑翔，太慢會掉下去</dd><dt>S</dt><dd>煞車，按住就拍翅停在空中</dd><dt>A　D</dt><dd>大角度轉彎</dd><dt>Shift</dt><dd>按住加速，往下衝時會收翅</dd><dt>Space</dt><dd>起飛，飛行時降落在圓圈標示處</dd><dt>滑鼠中鍵</dt><dd>大便，會永久留在小鎮裡</dd><dt>小心</dt><dd>停在地上時貓會來抓你，看到提示就快飛；停在馬路上會被車撞</dd><dt>V</dt><dd>切換第一人稱、第三人稱</dd><dt>Q</dt><dd>換角色：麻雀、橘貓、老鷹、棕熊</dd><dt>其他</dt><dd>滾輪調鏡頭遠近、T 回起點、N 聲音、F 顯示 FPS、1 2 3 換體型、R 開麥說話、C 去找貓</dd></dl><dl id="dCat"><dt>滑鼠</dt><dd>看四周，移動方向跟著視線</dd><dt>WASD</dt><dd>散步，按住 Shift 先小跑再奔跑</dd><dt>Space</dt><dd>跳，按久一點跳得比較高</dd><dt>爬牆</dt><dd>往牆、柱子、電線桿或樹幹走就會爬上去。W 上、S 下、A D 橫移，爬到頂會自己翻上去</dd><dt>牆上</dt><dd>Space 往外蹬，按著 W 是往上竄，C 放手</dd><dt>小心車</dt><dd>過馬路會被車撞飛，車速快會直接撞死</dd><dt>抓小鳥</dt><dd>C 潛行靠近，右鍵飛撲，抓到後按 E 吃掉（會回血）</dd><dt>路人</dt><dd>往人或機車騎士身上跳（W＋Space）會抓住他。有人會抱你、摸你，有人會把你甩掉</dd><dt>抓傷人</dt><dd>抓在身上時左鍵抓、右鍵咬，用 W A S D 換位置，抓到腿會跛腳、抓到臉會摀臉；在地上按 E 抓腳</dd><dt>動作</dt><dd>C 潛行、X 坐下、E 或左鍵伸爪、右鍵飛撲、Z 伸懶腰。放著不動，貓會自己張望、嗅聞</dd><dt>小心</dt><dd>從兩層樓半以上掉下來會失去平衡，太高會摔死</dd><dt>其他</dt><dd>V 第一人稱（這時 S 是倒退走）、Q 換角色、滾輪調遠近、T 回地盤、N 聲音、F 顯示 FPS、R 開麥說話</dd></dl><dl id="dEagle"><dt>滑鼠</dt><dd>決定要飛的方向，老鷹很重，會慢慢轉過去</dd><dt>Space</dt><dd>起飛：平地要助跑，站在高處會直接蹬出去。飛行時降落在圓圈標示處</dd><dt>W</dt><dd>強力拍翼，拍完就回到滑翔。按住會維持一般飛行速度</dd><dt>Shift</dt><dd>衝刺，很耗體力</dd><dt>A　D</dt><dd>收左翼、收右翼，會往那一側傾斜轉彎。一起按就收翅俯衝</dd><dt>Z　C</dt><dd>抬高左翼、抬高右翼</dd><dt>S</dt><dd>抬高身體煞車</dd><dt>滑鼠中鍵</dt><dd>大便，會永久留在小鎮裡</dd><dt>爬升</dt><dd>俯衝後拉起來，或在有細塵往上飄的地方盤旋</dd><dt>失速</dt><dd>太慢又抬頭就會往下掉，把視線往下看就能恢復</dd><dt>抓獵物</dt><dd>準星對著小鳥、貓或大人按 E 俯衝抓取。抓到後按住 E 抓緊、X 放開，落地後按 E 吃。越重掙扎越厲害，大人提不起來：點 E 抓傷，按住 E 抓著不放</dd><dt>地面</dt><dd>WASD 走路，Shift 快走，E 跳一下。走在馬路上會被車撞</dd><dt>其他</dt><dd>V 第一人稱（在地上按 S 是倒退走）、Q 換角色、滾輪調遠近、T 到雕像頭頂、N 聲音、F 顯示 FPS、R 開麥說話</dd></dl><dl id="dBear"><dt>滑鼠</dt><dd>看四周，移動方向跟著視線</dd><dt>WASD</dt><dd>走路。棕熊 210 公斤，起步、轉彎、停下都需要時間</dd><dt>Shift</dt><dd>按住跑起來，並持續加速到衝鋒。很耗體力，沒力氣時只能快步走</dd><dt>S</dt><dd>快跑時先用力煞車，慢下來才轉身</dd><dt>左鍵</dt><dd>揮掌，依目標在哪邊決定用左掌或右掌。跑步中是衝鋒撲擊，對倒在地上的人是低位壓制</dd><dt>右鍵</dt><dd>往前撲咬，準星對著頭、手、腳哪裡就咬哪裡。按住不放就會咬著：S 往後拖、W 往前、A D 轉、左鍵甩頭，多甩幾下會斷，放開鬆口</dd><dt>攻擊</dt><dd>預備動作開始後就不太能轉向，揮空也要收完力才能動。佯攻不會傷人</dd><dt>E</dt><dd>嗅聞，會告訴你附近誰在哪個方向</dd><dt>Space</dt><dd>按住站起來觀察，看得比較遠</dd><dt>X　C　Z</dt><dd>張口威嚇、雙掌跺地、佯攻急停</dd><dt>小心</dt><dd>高速撞牆、被車撞會受傷，跑進水裡會被沖回岸上。森林公園住著另一隻野生棕熊</dd><dt>其他</dt><dd>V 第一人稱（這時 S 是倒退走）、Q 換角色、滾輪調遠近、T 回起點、N 聲音、F 顯示 FPS、R 開麥說話（說話時嘴巴會動）</dd></dl></div><div id="goR"><div id="goN"><h3>和朋友一起玩</h3><label>你的名字<input id="nName" maxlength="10" placeholder="麻雀" autocomplete="off"></label><button id="nOpen">開房間</button><div id="nRoom" hidden><p>把連結傳給朋友，打開就會出現在同一個小鎮。最多 4 個人。</p><input id="nLink" readonly aria-label="房間連結"><button id="nCopy">複製連結</button><button id="nLeave">離開房間</button></div><p id="nMsg" role="status" hidden></p><div id="nVoice"><button id="nMic">開麥（R）</button><button id="nTry">試聽我的鳥聲</button><p>朋友聽到的你會像小鳥一樣尖，飛得越遠越小聲。戴耳機效果最好。</p><p id="vMsg" role="status" hidden></p></div></div><label id="goS">飛行速度<input id="pace" type="range" min="0.5" max="1" step="0.05" value="1"><span id="paceT"></span></label><button id="goB">點一下開始</button><button id="goM">看小鎮地圖（Tab）</button><button id="goP" hidden></button></div></div></section>
 <div id="load">正在蓋城鎮…</div>
 
@@ -470,7 +473,7 @@ function pose(c){
 /* ---- 居民:有家、有作息,會找路、等小綠人 ---- */
 const ROLE={student:{n:62,name:'學生',v:1.5},worker:{n:124,name:'上班族',v:1.55},elder:{n:72,name:'長輩',v:1.05},parent:{n:78,name:'居民',v:1.35},clerk:{n:44,name:'店員',v:1.45}};
 const peds=[];
-const T={hour:7.5,time:0,DAY:1200}; // 一天 1200 秒(20 分鐘)
+const T={hour:7.5,time:0,DAY:1200,day:Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),seed:Math.random()*4294967296>>>0,wx:0}; // 一天 1200 秒(20 分鐘)。day:1970 年起第幾天,從今天開始;seed、wx:天氣,見 town/weather.js
 const dist=new Float64Array(8192),from=new Array(8192);
 function findPath(a,b){
   dist.fill(1e9);const heap=[[0,a.id]];dist[a.id]=0;from[a.id]=null;
@@ -515,7 +518,7 @@ const turn=(p,dt)=>{let d=(p.want??p.a)-p.a;d=Math.atan2(Math.sin(d),Math.cos(d)
 // 感應式號誌:這個相位有沒有車要走、有沒有人要過
 const demand=(v,p,d)=>v.ins.some(L=>L.k%2===p.ax&&L.cars.some(c=>L.len-c.s<d&&p.mv.includes(c.next.turn)))||!!p.walk&&v.cw.some(w=>w&&w.k%2!==p.ax&&(w.want||w.peds));
 function step(dt){
-  T.time+=dt;T.hour=(T.hour+dt*24/T.DAY)%24;
+  T.time+=dt;T.hour+=dt*24/T.DAY;if(T.hour>=24){T.hour-=24;T.day++}
   for(const v of nodes)if(v.sig){v.t+=dt;const p=v.ph[v.pi];for(const w of v.cw)if(w){w.want=w.q;w.q=0}
     if(sync.follow){v.t=Math.min(v.t,p.g+YEL+RED);continue} // 等對方說換燈才換
     if(v.t<p.g&&v.t>5&&(v.chk=(v.chk||0)+dt)>.5){v.chk=0;if(!demand(v,p,24)&&v.ph.some(o=>o!==p&&demand(v,o,45))){v.t=p.g;told('nodes',v)}} // 沒車沒人就提早換燈
@@ -530,6 +533,9 @@ if(typeof module!=='undefined')module.exports=SIM;
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
 <script src="town/statue.js"></script>
+<script src="town/weather.js"></script>
+<script src="town/map.js"></script>
+<script src="town/brave.js"></script>
 <script src="town/fight.js"></script>
 <script src="town/people.js"></script>
 <script src="town/birds.js"></script>
@@ -877,7 +883,7 @@ function signals(t){bulbs.forEach((b,i)=>{let on;if(i<heads.length){const f=S.li
 /* ---- 居民 ---- */
 // 身體、走路、被貓抓到或被大便砸到的反應都在 town/people.js
 const people=window.TownPeople({S,THREE,Geo,C,inst,put,leg,sound:()=>bird?.sound,ear:()=>view.mode==='bird'&&bird?[bird.bird.x,bird.bird.y,bird.bird.z]:null,say:t=>bird?.bird.say(t,2.2),
-  me:()=>bird?.seen.me(),mine:()=>bird?.seen.mine(),cats:()=>bird?bird.seen.cats():pets?.list,boss:()=>!bird||bird.seen.boss(),tell:d=>bird?.seen.tell(d),before:()=>bird?.seen.before(),thing:k=>bird?.seen.thing(k),where:k=>bird?.seen.where(k),birds:()=>bird?bird.seen.birds():[],bears:()=>bird?bird.seen.bears():[],foe:k=>bird?.seen.foe(k),struck:(k,o)=>bird?.seen.struck(k,o)});
+  me:()=>bird?.seen.me(),mine:()=>bird?.seen.mine(),cats:()=>bird?bird.seen.cats():pets?.list,boss:()=>!bird||bird.seen.boss(),tell:d=>bird?.seen.tell(d),before:()=>bird?.seen.before(),thing:k=>bird?.seen.thing(k),where:k=>bird?.seen.where(k),birds:()=>bird?bird.seen.birds():[],bears:()=>bird?bird.seen.bears():[],foe:k=>bird?.seen.foe(k),struck:(k,o)=>bird?.seen.struck(k,o),slain:k=>!!bird?.seen.slain(k),rain:()=>wx?wx.goal.rain:0});if(people)people.whack=(...a)=>bird?.seen.whack(...a);
 for(const o of[tail,blink,beam])o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 const RD=C(0xff2a1a),RD0=C(0x7a1c16),RN=C(0xc4231a);let nf=0;
 // 倒在地上的機車:側躺,剛倒下時會轉一點
@@ -898,10 +904,14 @@ function agents(t){
 const sun=new THREE.DirectionalLight(0xffffff,1),hemi=new THREE.HemisphereLight(0xffffff,0x9a917c,.6);scene.add(sun,sun.target,hemi);sun.castShadow=true;sun.shadow.mapSize.setScalar(phone?1536:2048);sun.shadow.bias=-.0006;sun.shadow.normalBias=.25;
 const sky=new THREE.Mesh(new THREE.SphereGeometry(1900,24,14),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{a:{value:C(0)},b:{value:C(0)},s:{value:new THREE.Vector3},c:{value:C(0)}},vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 d;uniform vec3 a,b,s,c;void main(){vec3 n=normalize(d);float t=pow(clamp(n.y*1.5,0.,1.),.6);float k=max(dot(n,s),0.);gl_FragColor=vec4(mix(b,a,t)+c*(pow(k,350.)*1.2+pow(k,9.)*.18),1.);}'}));sky.renderOrder=-1;scene.add(sky);
 const KEY=[[0,0x0c1534,0x1d2850,0x9db8ff,.30,.40,1],[4.8,0x18284f,0x3f4a72,0x9db8ff,.28,.42,1],[6,0x5e86c2,0xf3bd96,0xffc08a,.62,.52,.45],[7.6,0x3c8bdc,0xd5e8f1,0xfff0d6,.76,.52,0],[12,0x2f82d8,0xcfe6f2,0xfffaf0,.78,.54,0],[16.2,0x3f8ad4,0xe6e3cf,0xffeccb,.78,.52,0],[17.8,0x4a66ad,0xf6a06c,0xffa764,.7,.52,.4],[19,0x18214a,0x5a4668,0x9db8ff,.28,.42,1],[24,0x0c1534,0x1d2850,0x9db8ff,.30,.40,1]];
+// 天氣:town/weather.js
+if(window.TOWN_MANUAL)S.T.wx=1; // 自動測試時固定晴天,要測天氣再自己改
+const wx=window.TownWeather?window.TownWeather({S,THREE,scene,cam,sky,sun,hemi,phone,MID,road:MAT.road,pave:MAT.pave,cloud:scene.userData.cloud,sound:()=>bird?.sound,floor:()=>view.mode==='bird'&&bird?bird.town.floor.bind(bird.town):null,detail:()=>[1,.85,.7,.55,.4,.3][level]}):null;
 function daylight(h){let i=0;while(KEY[i+1][0]<h)i++;const A=KEY[i],B=KEY[i+1],t=(h-A[0])/(B[0]-A[0]),n=k=>A[k]+(B[k]-A[k])*t;
   const top=mix(A[1],B[1],t),hor=mix(A[2],B[2],t);nf=n(6);sky.material.uniforms.a.value=top;sky.material.uniforms.b.value=hor;scene.fog.color=hor;sun.color=mix(A[3],B[3],t);sun.intensity=n(4);hemi.intensity=n(5);hemi.color=mix(0xffffff,0x8fa6e0,nf);hemi.groundColor=mix(0x9a917c,0x2e3350,nf);
   const day=h>5.4&&h<18.5,a=day?(h-5.4)/13.1*Math.PI:1.9,v=new THREE.Vector3(Math.cos(a),Math.max(.26,Math.sin(a)),.5).normalize();sun.userData.d=v;sky.material.uniforms.s.value=v;sky.material.uniforms.c.value=C(day?0xffe2b0:0x334466);
-  for(const[m,k]of night)m.emissiveIntensity=k*Math.max(0,(nf-.12)/.88);beam.material.opacity=nf*.5;pool.material.opacity=nf*.62;pool.visible=beam.visible=nf>.03;scene.userData.cloud.material.color=mix(0xffffff,0x3a4468,nf);scene.userData.cloud.material.emissive=mix(0x8a949c,0x10162c,nf)}
+  scene.userData.cloud.material.color=mix(0xffffff,0x3a4468,nf);scene.userData.cloud.material.emissive=mix(0x8a949c,0x10162c,nf);if(wx)nf=wx.tint(nf,day);
+  for(const[m,k]of night)m.emissiveIntensity=k*Math.max(0,(nf-.12)/.88);beam.material.opacity=nf*.5;pool.material.opacity=nf*.62;pool.visible=beam.visible=nf>.03}
 
 /* ---- 鏡頭:俯瞰 / 跟隨 / 巡覽 ---- */
 const V=THREE.Vector3,v3=new V,view={mode:'map',x:-30,z:6,y:0,yaw:.62,pit:.62,dist:175,G:{x:-30,z:6,y:0,yaw:.62,pit:.62,dist:175},who:null,t:0};
@@ -946,8 +956,9 @@ $('bBird').onclick=()=>setMode('bird');addEventListener('keydown',e=>{if(e.code=
 let speed=1,paused=false;$('bPause').onclick=()=>{paused=!paused;$('bPause').ariaPressed=paused;$('bPause').textContent=paused?'繼續':'暫停'};
 $('bSpd').onclick=()=>{speed=speed===1?3:speed===3?8:1;$('bSpd').textContent=speed+'×'};
 $('hour').oninput=e=>{S.T.hour=+e.target.value%24;if(bird?.sync?.follow)bird.net.tell({e:'hour',h:S.T.hour},bird.sync.lead);hud()};
+const wxSet=k=>{S.T.wx=k;if(bird?.sync?.follow)bird.net.tell({e:'wx',k},bird.sync.lead);hud()};$('bWx').onclick=()=>wxSet((S.T.wx+1)%7);
 const part=h=>h<5?'深夜':h<8?'清晨':h<11?'上午':h<13?'中午':h<17?'下午':h<19?'傍晚':h<23?'晚上':'深夜';
-function hud(){const h=S.T.hour,m=Math.floor(h%1*60);$('hhmm').textContent=`${part(h)} ${String(h|0).padStart(2,'0')}:${String(m).padStart(2,'0')}`;$('count').textContent=`${S.cars.length} 車 ${S.peds.filter(p=>p.st!=='in').length} 人`;$('hour').value=h;info()}
+function hud(){const h=S.T.hour,m=Math.floor(h%1*60);$('hhmm').textContent=`${part(h)} ${String(h|0).padStart(2,'0')}:${String(m).padStart(2,'0')}`;$('count').textContent=`${S.cars.length} 車 ${S.peds.filter(p=>p.st!=='in').length} 人`;$('hour').value=h;if(wx){const d=wx.Sky.date(S.T.day);$('dDay').textContent=`${d.m}月${d.d}日 週${d.w}`;$('bWx').textContent=S.T.wx?'指定：'+wx.Sky.NAME[S.T.wx]:'天氣：'+wx.name}info()}
 
 /* ---- 主迴圈 ---- */
 const full=()=>Math.min(devicePixelRatio||1,phone?1.75:2,Math.max(1,Math.sqrt((phone?3.7e6:3.2e6)/(innerWidth*innerHeight))));
@@ -966,10 +977,10 @@ function pace(dt){
 const size=()=>{gl.setPixelRatio(ratio);gl.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;if(view.mode!=='bird')cam.fov=cam.aspect<.8?58:46;cam.updateProjectionMatrix()};addEventListener('resize',()=>{ratio=full()*QL[level][0];size()});size();
 gl.shadowMap.autoUpdate=false;
 function render(dt){
-  const t=performance.now()/1000,fb=view.mode==='bird';if(!paused)people.update(dt*speed,fb&&!bird.running);agents(t);if(pets&&!paused)pets.update(dt*speed);if(fb)bird.update(dt);bird?.birds(paused?0:dt*speed);if(++sig%4===0||dt===0)signals(t);if(sig%6===1||dt===0)daylight(S.T.hour);
+  const t=performance.now()/1000,fb=view.mode==='bird';if(!paused)people.update(dt*speed,fb&&!bird.running);agents(t);if(pets&&!paused)pets.update(dt*speed);if(fb)bird.update(dt);bird?.birds(paused?0:dt*speed);if(++sig%4===0||dt===0)signals(t);if(sig%6===1||dt===0)daylight(S.T.hour);wx?.update(dt,!paused&&(!fb||bird.running));
   if(!fb){if(keys.w||keys.arrowup)pan(0,9);if(keys.s||keys.arrowdown)pan(0,-9);if(keys.a||keys.arrowleft)pan(9,0);if(keys.d||keys.arrowright)pan(-9,0);if(keys.q)view.G.yaw+=.03;if(keys.e)view.G.yaw-=.03}
   const r=Math.round(camera(dt)/6)*6,sc=sun.shadow.camera,g=r*2/sun.shadow.mapSize.x*8;if(sc.right!==r){sc.left=sc.bottom=-r;sc.right=sc.top=r;sc.near=10;sc.far=900;sc.updateProjectionMatrix()}
-  const fg=view.mode==='fly'?0:Math.max(0,view.dist-200)*.95;scene.fog.near=340+fg;scene.fog.far=1450+fg;
+  const fg=view.mode==='fly'?0:Math.max(0,view.dist-200)*.95;const hz=wx?wx.haze(!fb):[1,1];scene.fog.near=(340+fg)*hz[0]+(fb?0:view.dist*(1-hz[0]));scene.fog.far=(1450+fg)*hz[1]+(fb?0:view.dist*(1-hz[1]));
   const x=Math.round(view.x/g)*g,z=Math.round(view.z/g)*g;sun.target.position.set(x,0,z);sun.position.set(x,0,z).addScaledVector(sun.userData.d,400);
   if(sig%6===2||dt===0)lod();swayT.value=t%1000;
   if(sig%every===0||dt===0)gl.shadowMap.needsUpdate=true;sky.position.copy(cam.position);wt.offset.y=S.T.time*.02%1;if(fb){cam.updateMatrixWorld();bird.wind(dt)}bird?.poo?.draw(cam,dt);gl.render(scene,cam);if(fb){bird.post();bird.hud(dt)}}
@@ -980,9 +991,9 @@ function advance(dt){const y=bird?.sync,live=y?.live;if(live&&(paused||speed!==1
 function loop(ms){requestAnimationFrame(loop);const raw=(ms-last)/1000||.016,dt=Math.min(.1,raw);last=ms;
   advance(dt);if((hudT+=dt)>.25){hudT=0;hud()}
   pace(raw)}
-const bird=!phone&&window.BIRD_DATA&&window.BirdGame?window.BirdGame({scene,cam,gl,S,people,soup:SOUP,view,el,setMode,pets:()=>pets,level:()=>level,fps:()=>[Math.round(fps),QL.length-level,QL.length]}):null;SOUP.length=0;if(!bird)$('bBird').remove();
+const bird=!phone&&window.BIRD_DATA&&window.BirdGame?window.BirdGame({scene,cam,gl,S,people,soup:SOUP,view,el,setMode,pets:()=>pets,level:()=>level,fps:()=>[Math.round(fps),QL.length-level,QL.length],weather:()=>wx,night:()=>nf}):null;SOUP.length=0;if(!bird)$('bBird').remove();
 const pets=bird&&window.PET?.town?PET.town({S,game:bird,scene,cam,gl,view}):null;
-window.TOWN={bird,pets,people,advance,quality,pace,get level(){return level},sim:S,scene,cam,view,gl,render,setMode,hud,lod,near,cables,fly,info:()=>gl.info.render};
+window.TOWN={weather:wx,bird,pets,people,advance,quality,pace,get level(){return level},sim:S,scene,cam,view,gl,render,setMode,hud,lod,near,cables,fly,info:()=>gl.info.render};
 const old=window.claude?.hot?.data;if(old?.hour!=null)S.T.hour=old.hour;window.claude?.hot?.snapshot?.(()=>({hour:S.T.hour}));
 hud();const manual=window.TOWN_MANUAL;if(bird&&!window.TOWN_MAP)setMode('bird');if(!manual)requestAnimationFrame(loop);
 $('msg').textContent=phone?'單指移動，雙指縮放與旋轉；點車或人可以跟隨':'左鍵拖曳移動，右鍵旋轉，滾輪縮放；點車、人或貓可以跟隨';setTimeout(()=>$('msg').style.opacity=0,9000);

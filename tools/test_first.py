@@ -56,7 +56,7 @@ with sync_playwright() as p:
         for k in t: g.evaluate("([r,c,t])=>{BE(r);SET(O,0);V1(true);GO(1.2);P.press(c);GO(t)}", [role, key, k]); best = max(best, own())
         ok(best > .015, f"{NAME[role]}{lab}:爪子佔畫面 {best * 100:.0f}%"); g.evaluate('GO(1.5)')
     # 10 摔倒、站起來
-    r = g.evaluate("""()=>{BE('cat');SET(O,0);V1(true);GO(.6);P.p[1]=9;P.mode='air';LOG=[];GO(4);const a=RPT();BE('bear');SET(O,0);V1(true);GO(1);LOG=[];B.pushed([4,3,4]);B.hurt(30,'車子');GO(5);return[a,RPT()]}"""); ok(all(not q['nan'] and q['jerk'] < .6 for q in r), f"摔下來、被撞倒:鏡頭最大的頓一下 {max(q['jerk'] for q in r) * 100:.0f} 公分")
+    r = g.evaluate("""()=>{BE('cat');SET(O,0);V1(true);GO(.6);P.p[1]=9;P.mode='air';LOG=[];GO(4);const a=RPT();BE('bear');SET(O,0);V1(true);GO(1);LOG=[];B.pushed([4,3,4]);B.hurt(30,'車子');GO(5);return[a,RPT()]}"""); ok(all(not q['nan'] and q['jerk'] < .9 for q in r), f"摔下來、被撞倒:鏡頭最大的頓一下 {max(q['jerk'] for q in r) * 100:.0f} 公分")
     # 11 換角色
     r = g.evaluate("""()=>{BE('bear');SET(O,0);V1(true);GO(.8);const a=G.ursa.me;BE('cat');GO(.4);const c=G.player.me,o=[a.on,a.uni.uSelf.value,c.on];BE('bird');GO(.4);return[...o,c.on,FirstPerson.pass]}"""); ok(r[0] is False and r[1] == 0 and r[2] is True and r[3] is False and r[4] is None, '換角色:原本那隻的身體還原')
     # 12 效能

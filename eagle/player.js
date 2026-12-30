@@ -50,7 +50,7 @@ class Player{
  hop(){const s=this.s;if(this.held||this.go)return;if(this.hopAt>this.t){this.note('老鷹很重，沒辦法一直跳');return}if(this.f.stamina<s.hop_cost){this.note('先休息一下');return}this.hopAt=this.t+s.hop_wait;this.f.stamina-=s.hop_cost;this.mode='hop';this.clock=.26;this.free=false;this.vy=0}
  /* ---- 每一格 ---- */
  update(dt,k){
-  this.t+=dt;this.cool=max(0,this.cool-dt);this.flash=max(0,this.flash-dt*1.4);for(let i=0;i<2;i++)this.flinch[i]=damp(this.flinch[i],0,5,dt);const T=this.town,e=this.bird;T.refresh(this.p[0],this.p[2],dt);this.sky.update(dt,this.S.T?.hour);
+  this.t+=dt;this.cool=max(0,this.cool-dt);this.flash=max(0,this.flash-dt*1.4);for(let i=0;i<2;i++)this.flinch[i]=damp(this.flinch[i],0,5,dt);const T=this.town,e=this.bird;T.refresh(this.p[0],this.p[2],dt);this.sky.update(dt,this.S.T?.hour);this.sky.sun*=this.sunny?.()??1;
   if(k.up||k.down)e.aimPitch=clamp(e.aimPitch+((k.up?1:0)-(k.down?1:0))*1.4*dt,-1.35,1.25);
   const Y=e.aimYaw,F=[-sin(Y),0,cos(Y)],L=[cos(Y),0,sin(Y)],iz=(k.w?1:0)-(k.s?1:0),ix=(k.a?1:0)-(k.d?1:0),n=hypot(ix,iz)||1;this.in={back:iz<0,any:!!(ix||iz),wish:[(F[0]*iz+L[0]*ix)/n,0,(F[2]*iz+L[2]*ix)/n],run:!!k.shift,w:!!(k.w||k.fire),s:!!k.s,tuck:[k.a?1:0,k.d?1:0],raise:[k.z?1:0,k.c?1:0]};
   this.key_=!!k.e;this.haul?.(dt);

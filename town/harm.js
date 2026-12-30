@@ -119,7 +119,8 @@ window.TownHarm=function(E){'use strict';
   const m=[0,0,0];let M=0;for(const n in aim){const i=TI[n];if(g&&g.n===n)continue;const[b,K]=aim[n],C=2*sqrt(K)*.62;let a=b.map((x,j)=>((x-D.x[i][j])*K*2.4-D.v[i][j]*C)*str);const l=hypot(...a),c=l>75?75/l:1;for(let j=0;j<3;j++){const u=a[j]*c*dt;D.v[i][j]+=u;m[j]+=u*TW[i]}}
   for(let i=0;i<10;i++)M+=TW[i];for(let i=0;i<10;i++)for(let j=0;j<3;j++)D.v[i][j]-=m[j]/M;
   if((r.cry=(r.cry??.3)-dt)<0){r.cry=rnd(2,.9);if(mode!=='play')people.voice(p,g||d<1.8?Math.random()<.55?'pain':'yell':'wah')}
-  if(g&&p.likes==='angry'&&(r.jab=(r.jab??1.2)-dt)<0){r.jab=rnd(2.1,1.1);E.struck?.(g.by,{v:[0,0,0],n:2.5,why:'被抓著的人打了一拳',by:'m'+p.fi,let:.12})}
+  // 被咬著的人會戳眼睛、打鼻子:會痛,也可能因此鬆口。愈有膽、熊愈虛弱,愈容易掙脫
+  if(g&&p.likes!=='scared'&&people.brave?.on!==false&&(r.jab=(r.jab??1)-dt)<0){const a=p.likes==='angry';r.jab=a?rnd(1.6,.9):rnd(2.6,1.6);if(!(off.armL&&off.armR))E.struck?.(g.by,{v:[0,0,0],n:a?7:4.5,why:`被${label(p)}戳了眼睛`,by:'m'+p.fi,npc:1,let:(a?.2:.12)*(1+(1-(f?.hp??1))*.9)*str})}
   return mode==='play'?0:1}
  const lerp3=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
 
@@ -234,7 +235,7 @@ window.TownHarm=function(E){'use strict';
   if(d.e==='drag'||d.e==='drop'){const p=folk[d.i],D=p?.r?.doll;if(D&&Array.isArray(d.x)&&d.x.length===D.x.length&&d.x.every(q=>num(q,3)))if(d.e==='drag'&&p.r.grip&&hypot(...sub(d.x[0],D.x[0]))<2.5)p.r.net={x:d.x,t:0};else{const far=hypot(...sub(d.x[0],D.x[0]))>2.5,s=far?1:d.e==='drop'?.7:.5;D.x.forEach((q,i)=>{for(let j=0;j<3;j++)q[j]=mix(q[j],d.x[i][j],s)})}if(p&&d.e==='drop')drop(p,true);return true}
   if(d.e==='sever'){const p=folk[d.i];if(p&&!p.kid&&LIMB.test(d.part)&&(d.lv===1||d.lv===2)&&num(d.v,3)&&Array.isArray(d.X)&&d.X.length===3&&d.X.every(q=>num(q,3)))sever(p,d.part,d.lv,d.v,typeof d.by==='string'?d.by:null,true,d.X);return true}
   if(d.e==='bits'){limbs?.take(d.L);return true}if(d.e==='laid'){limbs?.laid(d.q);return true}if(d.e==='loose'){if(typeof d.by==='string')limbs?.drop(d.by);return true}if(d.e==='play'){const r=folk[d.i]?.r;if(r?.kind==='down')r.play=1;return true}
-  if(d.e==='off'||d.e==='on'){people.remote2?.(d);return true}
+  if(d.e==='off'||d.e==='on'){people.remote2?.(d);return true}if(d.e==='swing'){people.swung?.(d);return true}
   if(d.e==='lie'){const r=folk[d.i]?.r;if(r?.kind==='down'&&r.doll&&Array.isArray(d.x)&&d.x.length===r.doll.x.length&&d.x.every(q=>num(q,3))){r.from=r.doll.x.map(q=>[...q]);r.fix=d.x;r.ft=0}return true}
   if(d.e==='lost'){if(!E.boss()&&Array.isArray(d.L)){const on=new Set;for(const[k,L,x]of d.L.slice(0,80)){if(!good(k)||!Number.isFinite(L))continue;on.add(k);const V=get(k);V.L+=(clamp(L,0,.62)-V.L)*.5;if(x&&!V.dead)V.dead=true;V.miss=0}for(const V of[...hurt.values()])if(!on.has(V.k)&&(V.miss=(V.miss||0)+1)>2)heal(V.k)}return true}
   if(d.e==='take'){const c=cats()[d.c];if(c&&!c.doll?.mine){c.brain.on=false;c.freeAt=0;c.doll={by:id,t:0,vel:[0,0,0],pin:true}}return true}
