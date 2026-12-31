@@ -1,6 +1,7 @@
 /* 南邊的沙灘和海。地形的公式在 index.html 的 SIM(sand、surf),這裡照著畫出來;沙灘的三角形也拿去做碰撞。 */
 window.TownBeach=(function(){'use strict';
 const {sin,cos,PI,floor,min,max,abs,hypot,round}=Math;
+const api={facet:()=>null};
 function build(E){
  const {THREE,S,LOOK,Geo,C,TG,mix,at,flat,scene,WH,phone}=E,{sand,WATER:W,CANAL,BOX,beach:B,MID}=S,Z=W.z0,SAND=C(0xdcc79c),DAMP=C(0xb79c70),WOOD=C(0x9b7650),GREY=C(0xc4bba9),CON=C(0xa9a69c),STEEL=TG(0xd4dadd,.3,.95);
  /* 沙灘:一格一格的地形。鎮外遠的地方格子大一點,而且不做碰撞(走不到那裡) */
@@ -10,6 +11,9 @@ function build(E){
  const patch=(g,X,R,skip)=>{const k=g.p.length/3,w=X.length;for(const r of R)for(const x of X){const z=Z+r;g.v([x,sand(x,z),z],n(x,z),tint(x,z),x/4,z/4)}for(let j=0;j<R.length-1;j++)for(let i=0;i<w-1;i++){if(skip&&skip((X[i]+X[i+1])/2,Z+(R[j]+R[j+1])/2))continue;const a=k+j*w+i;g.i.push(a,a+w,a+1,a+1,a+w,a+w+1)}};
  // 水圳那一段沙灘是空的(下面是水圳的底)
  const hole=(x,z)=>x>CANAL[0]&&x<CANAL[1]&&z<W.mouth;row.splice(row.indexOf(90),0,84);
+ /* 沙灘上一點的高度和傾斜:和畫出來的三角形完全一樣(腳印要貼在上面) */
+ {const w=xs.length,H=new Float32Array(w*row.length);row.forEach((r,j)=>xs.forEach((x,i)=>{H[j*w+i]=sand(x,Z+r)}));const find=(A,v)=>{let a=0,b=A.length-1;if(!(v>=A[0]&&v<A[b]))return-1;while(b-a>1){const m=a+b>>1;if(A[m]<=v)a=m;else b=m}return a};
+  api.facet=(x,z)=>{const i=find(xs,x),j=find(row,z-Z);if(i<0||j<0||hole((xs[i]+xs[i+1])/2,Z+(row[j]+row[j+1])/2))return null;const k=j*w+i,dx=xs[i+1]-xs[i],dz=row[j+1]-row[j],u=x-xs[i],v=z-Z-row[j],near=u/dx+v/dz<=1,gx=(near?H[k+1]-H[k]:H[k+w+1]-H[k+w])/dx,gz=(near?H[k+w]-H[k]:H[k+w+1]-H[k+1])/dz,l=1/hypot(gx,1,gz);return{y:near?H[k]+gx*u+gz*v:H[k+w+1]-gx*(dx-u)-gz*(dz-v),n:[-gx*l,l,-gz*l]}}}
  for(let i=0;i<xs.length-1;i+=17){const X=xs.slice(i,i+18);patch(at('sand',X[0]+30,Z+60),X,row,hole)}
  {const g=new Geo,L=[],r=[0,8,20,35,55,75,100,140,200];for(let x=MID.x-1250;x<xs[0];x+=60)L.push(x);L.push(xs[0]);patch(g,L,r);const R=[xs.at(-1)];for(let x=xs.at(-1)+60;x<MID.x+1290;x+=60)R.push(x);patch(g,R,r);const m=new THREE.Mesh(g.build(),LOOK.lit({vertexColors:true,roughness:.94},{GROUND:1,SOIL:1,SAND:1}));m.matrixAutoUpdate=false;m.receiveShadow=true;scene.add(m)}
  /* 海:岸邊的格子細(浪要彎),往外越來越粗,一直到天邊 */
@@ -39,4 +43,4 @@ function build(E){
  for(const q of B.logs){const g=at('plain',q.x,q.z),N=6,d=[cos(q.a),0,sin(q.a)],e=[-sin(q.a),0,cos(q.a)],P=(t,k,r)=>{const x=q.x+d[0]*t+e[0]*cos(k)*r,z=q.z+d[2]*t+e[2]*cos(k)*r;return[x,sand(q.x+d[0]*t,q.z+d[2]*t)+q.r*.55+sin(k)*r+.06*sin(t*3),z]};for(let j=0;j<3;j++)for(let i=0;i<N;i++){const a=(j/3-.5)*q.l,b=((j+1)/3-.5)*q.l,u=i/N*2*PI,v=(i+1)/N*2*PI,r0=q.r*(1-.12*j),r1=q.r*(1-.12*(j+1));g.quad(P(a,u,r0),P(a,v,r0),P(b,v,r1),P(b,u,r1),GREY)}for(const[t,r]of[[-.5,q.r],[.5,q.r*.64]])for(let i=0;i<N;i++){const u=i/N*2*PI,v=(i+1)/N*2*PI,c=P(t*q.l,0,0);t<0?g.quad(c,P(t*q.l,v,r),P(t*q.l,u,r),c,WOOD):g.quad(c,P(t*q.l,u,r),P(t*q.l,v,r),c,WOOD)}}
  for(const q of B.rafts){const g=at('plain',q.x,q.z),c=cos(q.a),s=sin(q.a),T=(u,v,h)=>{const x=q.x+u*c+v*s,z=q.z-u*s+v*c;return[x,sand(q.x,q.z)+.12+h+.012*v*v-(v*s*0)-.052*(z-q.z),z]},col=[0x9fb0a4,0x8ba094,0xaebcb0].map(k=>TG(k,.45));for(let i=0;i<9;i++){const u=(i-4)*.21,k=col[i%3];for(let j=0;j<6;j++){const a=(j/6-.5)*5.4,b=((j+1)/6-.5)*5.4,r=.1;g.quad(T(u-r,b,r),T(u+r,b,r),T(u+r,a,r),T(u-r,a,r),k);if(!i)g.quad(T(u-r,a,-r),T(u-r,b,-r),T(u-r,b,r),T(u-r,a,r),k);if(i===8)g.quad(T(u+r,b,-r),T(u+r,a,-r),T(u+r,a,r),T(u+r,b,r),k)}}for(const v of[-1.6,0,1.6])g.quad(T(-.95,v+.08,.15),T(.95,v+.08,.15),T(.95,v-.08,.15),T(-.95,v-.08,.15),WOOD)}
 }
-return{build}})();
+return Object.assign(api,{build})})();

@@ -17,7 +17,7 @@ const col=()=>({value:new THREE.Color(0)}),num=(v=0)=>({value:v});
 /* 全部材質共用的數值:只有這一份,改了大家一起變 */
 const U={uSun:col(),uUp:col(),uHor:col(),uDn:col(),uSkyA:col(),uSkyB:col(),uGnd:col(),uNight:num(),uWet:num(),uRain:num(),uTime:num(),uWind:num(.05),uNearK:num(),
  uEnv:{value:noCube},uEnvK:num(),uMirA:{value:noMir},uMirB:{value:noMir},uMirAK:num(),uMirBK:num(),uMirMA:{value:new THREE.Matrix4()},uMirMB:{value:new THREE.Matrix4()},uWave:{value:noWave},uSoil:{value:noMir},uSoilN:{value:noWave},uSea:{value:new THREE.Vector4()},uShore:{value:new THREE.Vector3(293,.16,368)},uRip:{value:noWave},uRipB:{value:new THREE.Vector4(0,0,1,0)},
- uLampP:{value:Array.from({length:4},()=>new THREE.Vector4(0,-99,0,0))},uLampC:col(),uMe:{value:new THREE.Vector4(0,-99,0,1)}};
+ uLampP:{value:Array.from({length:4},()=>new THREE.Vector4(0,-99,0,0))},uLampC:col(),uMe:{value:new THREE.Vector4(0,-99,0,1)},uPrint:{value:noWave},uFogD:{value:new THREE.Vector2(300,900)}};
 // r128 的 MeshStandardMaterial 用的是 physical 這一份著色器
 const SL=THREE.ShaderLib.physical,UU=THREE.UniformsUtils,copy=UU.clone;
 UU.clone=s=>s===SL.uniforms?Object.assign(copy(s),U):copy(s); // three.js 會替每個材質複製一份數值;共用的這幾個不能複製
@@ -29,7 +29,7 @@ float sandH(vec2 p){float e=p.y-uShore.x,d=e+(5.*sin(p.x*.013)+3.*sin(p.x*.031+1
 float surfH(vec2 p){float k=clamp((-2.3-sandH(p))/2.4,0.,1.),m=clamp((abs(p.x-67.)-9.)/14.+max(0.,p.y-uShore.z)/14.,0.,1.);return -2.3+m*(uShore.y*k*(.55*sin(p.y*.21+p.x*.03+uSea.x)+.3*sin(p.y*.13-p.x*.07+uSea.y+1.7)+.15*sin(p.y*.45+p.x*.19+uSea.z))*2.2+.11*(1.-k)*sin(uSea.w+p.x*.021)+.05*(1.-k)*sin(uSea.y+p.x*.06));}
 `;
 const swap=(s,a,b)=>{if(!s.includes(a))throw Error('three.js 的著色器和預期不同:'+a);return s.replace(a,b)};
-SL.vertexShader=[['#include <common>','#include <common>\nattribute vec4 surf;varying vec4 vSurf;varying vec3 vWP;\n#if defined(GROUND)||defined(WATER)\nuniform mat4 uMirMA,uMirMB;varying vec4 vMir;\n#endif\n#ifdef POND\nvarying vec2 vPd;\n#endif\n#ifdef SEA\n'+COAST+'#endif\n#ifdef GRASS\nuniform vec4 uMe;uniform float uTime,uWind;\n#endif'],
+SL.vertexShader=[['#include <common>','#include <common>\nattribute vec4 surf;varying vec4 vSurf;varying vec3 vWP;\n#if defined(GROUND)||defined(WATER)\nuniform mat4 uMirMA,uMirMB;varying vec4 vMir;\n#endif\n#ifdef POND\nvarying vec2 vPd;\n#endif\n#ifdef SEA\n'+COAST+'#endif\n#ifdef PRINT\nattribute vec4 iP;varying vec2 vPq;varying vec4 vPr;varying vec3 vPT,vPB;\n#endif\n#ifdef GRASS\nuniform vec4 uMe;uniform float uTime,uWind;\n#endif'],
  ['#include <begin_vertex>',`#include <begin_vertex>
 #ifdef SEA
  transformed.y=surfH(position.xz);
@@ -44,6 +44,9 @@ SL.vertexShader=[['#include <common>','#include <common>\nattribute vec4 surf;va
  worldPosition=instanceMatrix*worldPosition;
 #endif
  worldPosition=modelMatrix*worldPosition; vWP=worldPosition.xyz; vSurf=surf;
+#ifdef PRINT
+ vPq=position.xz;vPr=iP;vPT=(viewMatrix*vec4(instanceMatrix[0].xyz,0.)).xyz;vPB=(viewMatrix*vec4(instanceMatrix[2].xyz,0.)).xyz;
+#endif
 #ifdef POND
  vPd=uv;
 #endif
@@ -56,6 +59,9 @@ SL.vertexShader=[['#include <common>','#include <common>\nattribute vec4 surf;va
 /* ---- 像素 ---- */
 const PARS=`#include <clipping_planes_pars_fragment>
 varying vec4 vSurf;varying vec3 vWP;
+#ifdef PRINT
+uniform sampler2D uPrint;uniform vec2 uFogD;varying vec2 vPq;varying vec4 vPr;varying vec3 vPT,vPB;
+#endif
 uniform vec3 uSun,uUp,uHor,uDn,uSkyA,uSkyB,uGnd,uLampC;uniform float uNight,uWet,uRain,uTime,uWind,uNearK,uEnvK;uniform samplerCube uEnv;uniform vec4 uLampP[4];
 #if defined(GROUND)||defined(WATER)
 varying vec4 vMir;uniform sampler2D uWave;
@@ -103,6 +109,16 @@ float shade(){if(!receiveShadow)return 1.;vec3 c=vDirectionalShadowCoord[1].xyz,
 #else
 float shade(){return 1.;}
 #endif`;
+/* 沙灘上的腳印(town/prints.js):不畫顏色,只算「有凹下去」和「沒有凹下去」的亮度差幾倍,乘在原本的沙子上。
+   輸出 0.5 是不變;混合的時候是 2 × 這個 × 沙子,所以邊緣翻起來的地方可以比沙子亮 */
+const PRINT=`
+ { vec3 N0=normalize(vNormal),L=directionalLights[0].direction,T=normalize(vPT),Q=normalize(vPB);float side=sign(vPr.w),R=abs(vPr.w),dist=length(vViewPosition),k=floor(vPr.x+.5);vec2 c=vec2(mod(k,4.),floor(k/4.)),q=clamp(vec2(vPq.x*side,vPq.y)+.5,.01,.99),cell=vec2(.25,.5);
+  vec4 t=texture2D(uPrint,(c+q)*cell,vPr.z);float str=vPr.y*smoothstep(R,R*.6,dist)*(1.-smoothstep(uFogD.x,uFogD.y,dist)),dp=clamp((.5-t.z)*2.,0.,1.);vec2 s=(t.xy*2.-1.)*2.*str;s.x*=side;
+  vec3 N1=normalize(N0+T*s.x+Q*s.y);float nl=max(dot(N0,L),0.),sh=nl>0.?shade():0.;
+  vec2 o=clamp(vec2(dot(L,T)*side,dot(L,Q))/max(nl,.2),-1.8,1.8)*.05;float wall=texture2D(uPrint,(c+clamp(q+o,.01,.99))*cell,vPr.z).z,own=1.-clamp((wall-t.z)*2.6-.2,0.,1.)*.75*min(str,1.); /* 坑的邊緣擋住太陽 */
+  vec3 a=uSun*(nl*sh)+amb(inverseTransformDirection(N0,viewMatrix).y),b=uSun*(max(dot(N1,L),0.)*sh*own)+amb(inverseTransformDirection(N1,viewMatrix).y)*(1.-.5*dp*min(str,1.));
+  gl_FragColor=vec4(pow(clamp(b/max(a,vec3(1e-4))*(1.-.12*dp*str),0.,4.),vec3(.4545))*.5,1.); }
+`;
 const BODY=`
  vec3 wUp=viewMatrix[1].xyz,V=normalize(vViewPosition),N=normal,alb=toLin(diffuseColor.rgb);float ro=clamp(roughnessFactor+vSurf.x,.045,1.),me=clamp(metalnessFactor+vSurf.y,0.,1.),dist=length(vViewPosition),mirK=0.,rip=0.;vec2 mirO=vec2(0.);
 #ifdef LEAF
@@ -209,7 +225,7 @@ const BODY=`
  #include <alphatest_fragment>
 #endif`);
  const a=f.indexOf('#include <lights_physical_fragment>'),e='gl_FragColor = vec4( outgoingLight, diffuseColor.a );',b=f.indexOf(e);if(a<0||b<0)throw Error('three.js 的著色器和預期不同');
- f=f.slice(0,a)+BODY+f.slice(b+e.length);if(!GL2)f=f.replace('textureCubeLodEXT(uEnv,r,ro*5.5)','textureCube(uEnv,r)');SL.fragmentShader=f}
+ f=f.slice(0,a)+'#ifdef PRINT\n'+PRINT+'#else\n'+BODY+'\n#endif\n'+f.slice(b+e.length);if(!GL2)f=f.replace('textureCubeLodEXT(uEnv,r,ro*5.5)','textureCube(uEnv,r)');SL.fragmentShader=f}
 Object.assign(SL.uniforms,U);
 
 /* ---- 做材質 ----
