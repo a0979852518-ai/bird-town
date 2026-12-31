@@ -10,9 +10,9 @@ window.BirdPoo=function(E){'use strict';
  const splat=seed=>{let q=seed;const r=()=>(q=q*16807%2147483647)/2147483647,P=[],C=[],tri=(a,b,c,x,y,z)=>{P.push(...a,...b,...c);C.push(...x,...y,...z)},blot=(cx,cz,R,n,h,edge,core,hc)=>{const e=[];for(let i=0;i<n;i++){const a=i/n*PI*2,k=R*(.8+.32*r());e.push([cx+sin(a)*k,.0,cz+cos(a)*k])}const top=e.map(([x,,z])=>[cx+(x-cx)*.55,h,cz+(z-cz)*.55]);for(let i=0;i<n;i++){const j=(i+1)%n;tri(e[i],e[j],top[j],edge,edge,core);tri(e[i],top[j],top[i],edge,core,core);tri([cx,h*1.15,cz],top[i],top[j],hc,core,core)}};
   blot(0,0,.82,14,.09,rim,white,white);blot(.08*(r()-.5),.1*(r()-.5),.3,6,.17,mid,dark,dark);for(let i=0;i<4;i++){const a=r()*6.28,d=.86+r()*.5;blot(sin(a)*d,cos(a)*d,.07+r()*.11,5,.04,rim,white,white)}
   const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.computeVertexNormals();return g};
- const mat=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),make=(g,n,m=mat)=>{const o=new THREE.InstancedMesh(g,m,n);o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.count=0;o.visible=false;scene.add(o);return o};
+ const lit=(window.TownLook?window.TownLook.lit:o=>new THREE.MeshLambertMaterial(o)),mat=lit({vertexColors:true,roughness:.34,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),make=(g,n,m=mat)=>{const o=new THREE.InstancedMesh(g,m,n);o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.count=0;o.visible=false;scene.add(o);return o};
  const shapes=[splat(11),splat(523),splat(9001)],still=shapes.map(g=>make(g,NEAR)),ride=make(shapes[0],RIDE);
- const blob=(()=>{const g=new THREE.SphereGeometry(1,7,5);g.scale(.62,.62,1.5);const p=g.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)c.set(p.getZ(i)>.75?dark:white,i*3);g.setAttribute('color',new THREE.BufferAttribute(c,3));return g})(),fall=make(blob,FALL,new THREE.MeshLambertMaterial({vertexColors:true}));fall.castShadow=true;
+ const blob=(()=>{const g=new THREE.SphereGeometry(1,7,5);g.scale(.62,.62,1.5);const p=g.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)c.set(p.getZ(i)>.75?dark:white,i*3);g.setAttribute('color',new THREE.BufferAttribute(c,3));return g})(),fall=make(blob,FALL,lit({vertexColors:true,roughness:.3}));fall.castShadow=true;
  /* ---- 擺放 ---- */
  const m4=new THREE.Matrix4(),turn=new THREE.Matrix4(),tq=new THREE.Quaternion(),X=new THREE.Vector3,Y=new THREE.Vector3,Z=new THREE.Vector3;
  // 平面上的基準方向。牆面朝下,地面朝 +z
@@ -26,7 +26,9 @@ window.BirdPoo=function(E){'use strict';
  /* ---- 存檔 ---- */
  const pack=v=>v.map((q,i)=>i<3?Math.round(q*200):i<6?Math.round(q*100):i<9?Math.round(q*1000):q),open=a=>a.map((q,i)=>i<3?q/200:i<6?q/100:i<9?q/1000:q);
  const good=v=>Array.isArray(v)&&v.length===11&&v.every(Number.isFinite)&&abs(v[0])<2e3&&abs(v[2])<2e3&&v[1]>-5&&v[1]<400&&abs(hypot(v[3],v[4],v[5])-1)<.1&&v[6]>.004&&v[6]<.4&&v[8]>=1&&v[8]<4&&[0,1,2].includes(v[9])&&Number.isInteger(v[10]);
- try{for(const a of JSON.parse(save(KEY)||'[]').slice(-MAX)){const v=open(a);if(good(v)&&add(v)){v.mine=true;mine++}}}catch{}
+ // 南邊以前是房子,現在是沙灘:那一帶懸空的就不留
+ const held=v=>v[10]||v[2]<S.WATER.z0-3||(v[4]>.6?abs(town.floor(v[0],v[2],v[1]+.08).y-v[1])<.25:!!town.contact(v[0],v[1],v[2],.12,false));
+ try{for(const a of JSON.parse(save(KEY)||'[]').slice(-MAX)){const v=open(a);if(good(v)&&held(v)&&add(v)){v.mine=true;mine++}}}catch{}
  function store(){if(!dirty)return;dirty=0;save(KEY,JSON.stringify(list.filter(v=>v.mine).map(pack)))}
  addEventListener('pagehide',store);document.addEventListener('visibilitychange',()=>document.hidden&&store());
  /* ---- 掉下來 ---- */

@@ -34,8 +34,8 @@ window.TownHarm=function(E){'use strict';
  /* ============ 血滴和血跡 ============ */
  const FRESH=[.5,.018,.016],OLD=[.17,.035,.026],MAXS=460,MAXD=70,MAXW=72,LIFE=240,stains=[],drops=[];let dirty=true,turn=0;
  const flat=seed=>{let q=seed;const r=()=>(q=q*16807%2147483647)/2147483647,P=[],n=13,R=[];for(let i=0;i<n;i++)R.push(.74+.34*r());for(let i=0;i<n;i++){const j=(i+1)%n,a=i/n*2*PI,b=j/n*2*PI;P.push(0,0,0,sin(a)*R[i],0,cos(a)*R[i],sin(b)*R[j],0,cos(b)*R[j])}for(let k=0;k<4;k++){const a=r()*6.28,d=1.05+r()*.35,s=.07+r()*.1,x=sin(a)*d,z=cos(a)*d;for(let i=0;i<5;i++){const u=i/5*2*PI,v=(i+1)/5*2*PI;P.push(x,0,z,x+sin(u)*s,0,z+cos(u)*s,x+sin(v)*s,0,z+cos(v)*s)}}const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();return g};
- const mat=()=>new THREE.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-5}),make=(g,n,m)=>{const o=new THREE.InstancedMesh(g,m,n);o.frustumCulled=false;o.receiveShadow=true;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.setColorAt(0,new THREE.Color(1,1,1));o.instanceColor.setUsage(THREE.DynamicDrawUsage);o.count=0;o.visible=false;scene.add(o);return o};
- const G=[flat(77),flat(4021)],still=G.map(g=>make(g,MAXS,mat())),body=make(G[0],MAXW,mat()),fall=make(new THREE.SphereGeometry(1,6,4),MAXD,new THREE.MeshLambertMaterial({color:0xffffff}));
+ const lit=window.TownLook.lit,mat=()=>lit({color:0xffffff,roughness:.2,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-5}),make=(g,n,m)=>{const o=new THREE.InstancedMesh(g,m,n);o.frustumCulled=false;o.receiveShadow=true;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.setColorAt(0,new THREE.Color(1,1,1));o.instanceColor.setUsage(THREE.DynamicDrawUsage);o.count=0;o.visible=false;scene.add(o);return o};
+ const G=[flat(77),flat(4021)],still=G.map(g=>make(g,MAXS,mat())),body=make(G[0],MAXW,mat()),fall=make(new THREE.SphereGeometry(1,6,4),MAXD,lit({color:0xffffff,roughness:.2}));
  const m4=new THREE.Matrix4(),X=new THREE.Vector3,Y=new THREE.Vector3,Z=new THREE.Vector3,col=new THREE.Color,tq=new THREE.Quaternion;
  const pose=(p,n,rot,r)=>{Y.set(...n);Z.set(...(abs(n[1])>.9?[0,0,1]:[0,1,0]));Z.addScaledVector(Y,-Z.dot(Y)).normalize().applyAxisAngle(Y,rot);X.crossVectors(Y,Z);m4.makeBasis(X.multiplyScalar(r),Y.multiplyScalar(r),Z.multiplyScalar(r));m4.setPosition(...p);return m4};
  // 落在地上:旁邊已經有就讓那一塊變大
@@ -84,7 +84,11 @@ window.TownHarm=function(E){'use strict';
  // 已經倒在地上的人又被推、被壓
  function shove(p,at,v,quiet){const r=p.r,D=r?.doll;if(!D)return;if(!quiet)E.tell({e:'shove',i:p.fi,p:r3(at),v:r3(v)});r.fix=r.from=null;D.done=false;r.rest=0;r.t=min(r.t,6);D.x.forEach((q,i)=>{const d=hypot(q[0]-at[0],q[1]-at[1],q[2]-at[2]),w=exp(-d*d/.09);for(let j=0;j<3;j++)D.v[i][j]+=v[j]*(.25+1.1*w)})}
  // 地板是薄薄一層,腳不可以穿到下面去。剛倒下時(沒有 y0):腳陷在地板裡就整個人抬起來;之後:這一格從上面穿下去的點拉回來
- function sunk(D,y0){let up=0;for(let i=0;i<D.x.length;i++){const q=D.x[i],r=D.r[i];if(!y0){if(q[1]<D.c[1]-.2){const f=town.floor(q[0],q[2],q[1]+.16);if(!f.car)up=max(up,f.y+r-q[1])}continue}if(q[1]>=y0[i]-1e-4)continue;const f=town.floor(q[0],q[2],y0[i]+.01);if(!f.car&&q[1]<f.y){q[1]=f.y+.02;if(D.v[i][1]<0)D.v[i][1]=0}}if(up>0){for(const q of D.x)q[1]+=up;D.c[1]+=up}}
+ // 水裡:地板是水底,不是水面
+ const dry=town.wade?town.wade({draft:99}):town;
+ // 掉進水裡往哪裡游:原本站的地方;那裡也是深水(被拖下去的)就找最近的岸邊
+ const bank=(o,c)=>town.deep?.(o[0],o[1],town.level(o[0],o[1]))>.45?town.bank(c[0],c[2])||o:o;
+ function sunk(D,y0){let up=0;for(let i=0;i<D.x.length;i++){const q=D.x[i],r=D.r[i];if(!y0){if(q[1]<D.c[1]-.2){const f=dry.floor(q[0],q[2],q[1]+.16);if(!f.car)up=max(up,f.y+r-q[1])}continue}if(q[1]>=y0[i]-1e-4)continue;const f=dry.floor(q[0],q[2],y0[i]+.01);if(!f.car&&q[1]<f.y){q[1]=f.y+.02;if(D.v[i][1]<0)D.v[i][1]=0}}if(up>0){for(const q of D.x)q[1]+=up;D.c[1]+=up}}
  // 每一格由 town/people.js 呼叫:倒下的人的身體
  function lie(p,r,dt){
   r.t+=dt;if(p.on){p.on.peds--;p.on=null}p.walkOn=false;p.mv=0;const k=people.tall(p),V=hurt.get(p.fi),weak=!!(V?.dead||r.out||V&&V.L>FAINT);
@@ -96,6 +100,9 @@ window.TownHarm=function(E){'use strict';
   const D=r.doll;D.pin=null;const act=dt>0?limbsMove(p,r,D,k,dt,V,weak):0;if(act||r.grip){r.fix=r.from=null;D.done=false;r.rest=0;r.idle=0}else r.idle=(r.idle||0)+dt;
   if(r.fix){r.ft=min(1,(r.ft||0)+dt*1.6);const s=smooth(0,1,r.ft);D.x=r.from.map((q,i)=>q.map((x,j)=>mix(x,r.fix[i][j],s)));D.done=true}
   else if(!D.done&&dt>0){const was=D.vel[1];const y0=D.x.map(q=>q[1]);D.step(min(dt,.06),r.t<.35?.5:.02,false);sunk(D,y0);bodyHit(D,g_(r),dt);if(r.grip&&!r.net)face(D,g_(r),E.skull?.(r.grip.by));if(r.net){const o=r.net,i=g_(r);o.t+=dt;if(i<0||o.t>1)r.net=null;else{const k=1-exp(-12*exp(-o.t*1.6)*dt),a=o.x[i],b=D.x[i];D.x.forEach((q,n)=>{if(n!==i)for(let j=0;j<3;j++){q[j]+=(b[j]+o.x[n][j]-a[j]-q[j])*k;D.v[n][j]*=1-k}})}}if(D.hit>1.6&&!r.boom){r.boom=true;cry([p.x,.5,p.z],'fall',.9);fx.burst('dust',[D.c[0],D.c[1]-.1,D.c[2]],7,.9)}r.rest=D.touches&&D.speed<.32?r.rest+dt:max(0,r.rest-dt);if(r.rest>1||r.idle>8&&r.t>9){D.done=true;if(E.boss())E.tell({e:'lie',i:p.fi,x:D.x.map(r3)})}}
+  // 掉進水裡:浮著。還醒著的人會往岸上游;水圳的岸太高,游一陣子就當作有人拉他上來
+  const wade=D.afloat&&!D.done&&(town.level?.(D.c[0],D.c[2])??-1e9)-dry.floor(D.c[0],D.c[2],D.c[1]+.3).y;if(wade!==false&&wade<=.5&&!weak&&dt>0)r.rest+=dt*1.6; // 水淺到站得住:不用再游,直接站起來
+  if(D.afloat&&!D.done&&wade>.5&&!r.grip&&dt>0){r.idle=0;if(!weak){r.swim=(r.swim||0)+dt;r.t=min(r.t,2.2);const o=r.bank||(r.bank=bank(r.org||[p.x,p.z],D.c)),d=[o[0]-D.c[0],0,o[1]-D.c[2]],l=hypot(d[0],d[2])||1,k=l>.6?2.1*dt:0;D.v.forEach((q,i)=>{q[0]+=d[0]/l*k;q[2]+=d[2]/l*k;if(i>2&&i<6)q[1]+=3.2*dt});if(r.swim>9+l*1.1){const y=dry.floor(o[0],o[1],3).y+.35-D.c[1];for(const q of D.x){q[0]+=d[0];q[1]+=y;q[2]+=d[2]}for(const q of D.v)q.fill(0);D.c=[o[0],D.c[1]+y,o[1]];r.swim=0;r.t=max(r.t,2)}}}else if(dt>0){r.swim=0;r.bank=null}
   if(!D.done||!r.J||r.fix&&r.ft<1){r.J=D.joints;const c=r.J.P;p.x=c[0];p.z=c[2];r.F={P:r.J.P,q:r.J.q,N:r.J.N,h:r.J.h,k,pel:r.J.q}}
   r.face=weak||r.play&&!r.grip?6:act?r.t%1.7<.9?1:2:2}
  const g_=r=>r.grip?window.TownDoll.I[r.grip.n]:-1;
@@ -187,8 +194,8 @@ window.TownHarm=function(E){'use strict';
   D.rest=D.touches&&D.speed<.5?D.rest+dt:max(0,D.rest-dt)}
  function settle(c,D){ // 落地以後
   const V=hurt.get(-1-c.id);if(V&&!V.dead&&V.L>DEAD){V.dead=true;if(V.by===E.me())E.note(c.name+'死了')}const f=town.floor(D.c[0],D.c[2],D.c[1]+.1);
-  if(f.water&&D.c[1]<f.y+.1){fx.burst('water',[D.c[0],f.y,D.c[2]],20,2.2);sound.event('splash',.8,0,E.bird);D.c=[c.start.x,c.start.y,c.start.z];back(c,D.c,c.a,V?.L||0);return true}
-  if(V?.dead){if(D.rest>1.1||D.ht>9){const X=D.x.map(a=>r3(sub(a,D.c))),m={e:'dead',c:c.id,p:r3(D.c),x:X};E.tell(m);D.still=true;D.mine=false;V.gone=0;return true}return false}
+  if(f.water&&!V?.dead&&D.c[1]<f.y+.25&&(D.wetT=(D.wetT||0)+.016)>1.2){D.c=[D.c[0],f.y-.185,D.c[2]];back(c,D.c,c.a,V?.L||0);return true} // 掉進水裡:浮起來,自己游回岸上(cat/cats.js 的 paddle)
+  if(V?.dead){if(D.rest>1.1||D.ht>9||D.afloat&&D.ht>2.4&&D.speed<1.2){const X=D.x.map(a=>r3(sub(a,D.c))),m={e:'dead',c:c.id,p:r3(D.c),x:X};E.tell(m);D.still=true;D.mine=false;V.gone=0;return true}return false}
   if(V&&V.L>FAINT){if(D.rest>1&&V.q<8e-4&&(D.nap=(D.nap||0)+.016)>10)V.L=.3;return false}
   if(D.rest>.7||D.down>3.5){const y=town.floor(D.c[0],D.c[2],D.c[1]+.1).y;D.show(false);back(c,[D.c[0],y,D.c[2]],D.heading(c.a),V?.L||0,D);return true}return false}
  // 貓站起來,交還給小鎮

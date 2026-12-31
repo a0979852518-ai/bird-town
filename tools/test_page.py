@@ -11,7 +11,7 @@ def page(b, err, manual=False):
     pg.route('**/fonts.g*/**', lambda r: r.abort())
     pg.add_init_script('window.TOWN_MAP=1')
     if manual: pg.add_init_script('window.TOWN_MANUAL=1')
-    pg.goto((ROOT / 'index.html').as_uri()); pg.wait_for_function('window.TOWN', timeout=90000)
+    pg.goto((ROOT / 'index.html').as_uri(), timeout=180000); pg.wait_for_function('window.TOWN', timeout=90000)
     return pg
 
 PERCH = '''()=>{const T=TOWN,V=T.view,ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),out={};

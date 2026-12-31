@@ -39,6 +39,13 @@ PET.town=function({S,game,scene,cam,gl,view}){
  const load=file=>new Promise((ok,no)=>{if(PET.glb?.[file])return ok();const s=document.createElement('script');s.src=file;s.onload=ok;s.onerror=()=>no(Error('讀不到 '+file));document.head.append(s)});
  const models={},get=async b=>models[b]||(models[b]=(async()=>{const p=PET.breeds[b],E=p.extra||[];await Promise.all([p.model,...E].map(load));const m=new Model(PET.decode(PET.glb[p.model]),p);for(const e of E)m.extend(PET.decode(PET.glb[e]),p.root);for(const e of[p.model,...E])delete PET.glb[e];await m.ready;return[m,p]})());
  const ready=(async()=>{for(const q of PLACES){const[m,p]=await get(q.breed||'tabby');spawn(m,p,q);models.tabbyKit={model:m,profile:p}}T.pets=cats;if(cats[0]){cats[0].group.updateMatrixWorld(true);gl.compile(scene,cam)}return cats})().catch(e=>{console.error('貓沒有載入',e);return cats});
+ /* 被丟在水裡的貓(玩家換角色、被人甩進水裡):游到最近的岸邊再繼續過日子 */
+ function paddle(c,h,D){
+  const L=T.level?.(c.x,c.z)??-1e9;if(!c.raft){if(L<-1e6||c.y>L+.12||T.deep(c.x,c.z,c.y)<.1)return false;c.raft=T.bank(c.x,c.z)||[c.start.x,c.start.z];c.motion.force('Move');c.hop=c.to=null}
+  const[x,z]=c.raft,dx=x-c.x,dz=z-c.z,l=hypot(dx,dz)||1,dry=()=>{c.raft=null;c.y=world.floor(c.x,c.z,1).y;c.speed=0;c.home={x:c.x,z:c.z,r:3};c.lost=true;c.brain.start('observe')};
+  const w=Math.atan2(dx,dz)-c.a,t=Math.atan2(sin(w),cos(w));c.w=clamp(t*2.4,-1.8,1.8);c.a+=c.w*h;c.speed=.62*max(.25,cos(t));const X=c.x+sin(c.a)*c.speed*h,Z=c.z+cos(c.a)*c.speed*h,d=T.deep(X,Z,min(c.y,L));
+  if(L<-1e6||d<.05||l<.15||still(()=>T.contact(X,L+.3,Z,.14,false))){if(d<.05&&L>-1e6&&T.level(X,Z)>-1e6||L<-1e6){c.x=X;c.z=Z}else{c.x=x;c.z=z}dry();return true} // 踩得到底了;或是碰到水圳的牆,爬上去
+  c.x=X;c.z=Z;c.y+=(max(L-d,L-.185)-c.y)*min(1,h*8);c.motion.want('Move');c.show(h,0,D);return true}
  const DO={stroll:'散步',observe:'東張西望',watch:'盯著東西看',sniff:'聞味道',sit:'坐著休息',stretch:'伸懶腰',tap:'伸爪拍東西',play:'玩落葉',ledge:'找高的地方',dash:'突然想跑',startle:'嚇了一跳',aside:'讓路',hunt:'抓小鳥',feast:'吃小鳥',enjoy:'給人摸'};
  return{list:cats,world,ready,kit:()=>models.tabbyKit,doing:c=>DO[c.brain.name]||'',
   nearest(x,z,skip){let b=null,d=1e9;for(const c of cats){if(c.away||c.doll)continue;const l=hypot(c.x-x,c.z-z);if(l<d&&c!==skip){d=l;b=c}}return b},
@@ -46,11 +53,11 @@ PET.town=function({S,game,scene,cam,gl,view}){
    const e=cam.matrixWorld.elements,fx=-e[8],fy=-e[9],fz=-e[10];
    const far=!!game.sync?.follow,when=far?game.sync.time():0;
    for(const c of cats){if(c.doll){if(c.blob)c.blob.visible=false;c.group.visible=true;continue}if(c.away&&!c.player){c.group.visible=c.blob.visible=false;continue}if(c.player){c.blob.visible=c.group.visible;if(!game.active)game.idle?.(dt);const p=game.player,g=p.mode==='wall'?null:world.floor(c.x,c.z,c.y+.05);if(!g)c.blob.visible=false;else{const k=c.scale/(1+max(0,c.y-g.y)*1.6);c.blob.position.set(c.x,g.y+.01,c.z);c.blob.rotation.y=c.a;c.blob.scale.set(k*.5,1,k*.92);c.blob.material.opacity=.85/(1+max(0,c.y-g.y)*2.5)}for(const m of c.motion.body.meshes)m.castShadow=true;continue}
-    if(c.lost&&!far){const far=hypot(c.x-e[12],c.z-e[14])>28;if(far){const h=c.start;c.x=h.x;c.y=h.y;c.z=h.z;c.home={x:h.x,z:h.z,r:h.r};c.lost=false;c.motion.force('Move');c.brain.start('observe')}} // 被玩家留在屋頂或馬路上的貓,等你走遠了就回自己的地盤
+    if(c.lost&&!far&&!c.raft&&!(T.deep?.(c.x,c.z,c.y)>.1)){const far=hypot(c.x-e[12],c.z-e[14])>28;if(far){const h=c.start;c.x=h.x;c.y=h.y;c.z=h.z;c.home={x:h.x,z:h.z,r:h.r};c.lost=false;c.motion.force('Move');c.brain.start('observe')}} // 被玩家留在屋頂或馬路上的貓,等你走遠了就回自己的地盤
     const dx=c.x-e[12],dy=c.y-e[13],dz=c.z-e[14],d=hypot(dx,dy,dz)*(cam.fov>50?1:.7),seen=d<95&&(d<5||(dx*fx+dy*fy+dz*fz)>-1.5);
     c.late+=dt;const every=!seen?.1:d>38?.03:0;if(c.late<every)continue;const t=min(c.late,.4);c.late=0;c.group.visible=seen;
     if(seen){const far=d>30;for(const m of c.motion.body.meshes)m.castShadow=!far}
-    for(let q=t;q>1e-6;q-=.05){const h=min(q,.05),D=!seen?0:d>38?1:2;if(far)c.mirror(h,D,when-max(0,q-h));else c.update(h,D)}
-    const b=c.blob;b.visible=seen&&d<45;if(b.visible){const B=c.motion.body.gp,m=c.motion.b,up=max(0,(B[m.pelvis*3+1]-.4)*c.scale),g=c.hop?world.floor(c.x,c.z,c.y+.05).y:c.y,k=c.scale/(1+up*2.4);b.position.set(c.x+sin(c.a)*.02,g+.008,c.z+cos(c.a)*.02);b.rotation.y=c.a;b.scale.set(k*.5,1,k*.92);b.material.opacity=.85/(1+up*6)}}}}
+    for(let q=t;q>1e-6;q-=.05){const h=min(q,.05),D=!seen?0:d>38?1:2;if(far)c.mirror(h,D,when-max(0,q-h));else if(!paddle(c,h,D))c.update(h,D)}
+    const b=c.blob;b.visible=seen&&d<45&&c.y>(T.level?.(c.x,c.z)??-1e9)-.05;if(b.visible){const B=c.motion.body.gp,m=c.motion.b,up=max(0,(B[m.pelvis*3+1]-.4)*c.scale),g=c.hop?world.floor(c.x,c.z,c.y+.05).y:c.y,k=c.scale/(1+up*2.4);b.position.set(c.x+sin(c.a)*.02,g+.008,c.z+cos(c.a)*.02);b.rotation.y=c.a;b.scale.set(k*.5,1,k*.92);b.material.opacity=.85/(1+up*6)}}}}
 };
 })();

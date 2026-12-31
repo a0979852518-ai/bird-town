@@ -7,7 +7,7 @@ window.TownLimbs=function(E){'use strict';
  const {S,THREE,scene,people,town,fx}=E,{hypot,min,max,abs,exp,sqrt,PI}=Math,add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],r3=v=>v.map(q=>+q.toFixed(3)),MAX=24,LIFE=240;
  const LIMB=['armL','armR','legL','legR','head'],HEAD=[[0,.07,-.04],[0,.15,.07],[0,.25,-.04]],bits=[],G=people.GEO,rnd=(a=1,b=-1)=>b+(a-b)*Math.random();
  const mesh=(g,n)=>{const o=people.inst(g,n);o.setColorAt(0,new THREE.Color(1,1,1));o.instanceColor.setUsage(THREE.DynamicDrawUsage);o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.count=0;o.visible=false;return o},M={up:mesh(G.up,MAX),fore:mesh(G.fore,MAX),thigh:mesh(G.thigh,MAX),shin:mesh(G.shin,MAX),cut:mesh(G.cut,MAX),head:mesh(G.head,MAX),face:mesh(G.face,MAX),helm:mesh(G.helm,MAX)},WHITE=new THREE.Color(1,1,1);
- const Q=()=>window.PET.Q,len=(a,b)=>hypot(...sub(a,b));
+ const sea=town.wade?town.wade({draft:0}):town,Q=()=>window.PET.Q,len=(a,b)=>hypot(...sub(a,b));
  // 骨長、半徑
  const fit=b=>{b.arm=b.part[0]==='a';b.head=b.part==='head';b.r=b.head?.1:b.arm?.05:.07;b.L=b.X.slice(1).map((q,i)=>max(b.head?.03:.1,len(q,b.X[i])));b.D=b.head?len(b.X[0],b.X[2]):0;return b};
  // 現在這隻手(腳)的關節在哪裡
@@ -20,12 +20,12 @@ window.TownLimbs=function(E){'use strict';
  function step(b,h){
   const n=b.X.length,old=b.X.map(q=>[...q]),hold=b.by&&E.mouth?.(b.by);if(b.by&&!hold){b.miss=(b.miss||0)+h;if(b.miss>1)b.by=null}
   for(let i=0;i<n;i++){b.V[i][1]-=9.8*h;for(let j=0;j<3;j++)b.X[i][j]+=b.V[i][j]*h}
-  const T=town.tame||town,N=[];for(let k=0;k<5;k++){if(hold)b.X[0]=[...hold];for(let i=1;i<n;i++){const d=sub(b.X[i],b.X[i-1]),l=hypot(...d)||1e-6,g=(l-b.L[i-1])/l,a=hold&&i===1?0:.5;for(let j=0;j<3;j++){b.X[i-1][j]+=d[j]*g*a;b.X[i][j]-=d[j]*g*(1-a)}}
+  const T=sea.tame||sea,N=[];let wet=false;for(let i=0;i<n;i++)if(sea.soak&&!hold){const L=sea.soak(b.X[i],b.V[i],h,1.06,b.r+.02);if(L!==null){wet=true;for(let j=0;j<3;j++)b.X[i][j]=old[i][j]+b.V[i][j]*h}}for(let k=0;k<5;k++){if(hold)b.X[0]=[...hold];for(let i=1;i<n;i++){const d=sub(b.X[i],b.X[i-1]),l=hypot(...d)||1e-6,g=(l-b.L[i-1])/l,a=hold&&i===1?0:.5;for(let j=0;j<3;j++){b.X[i-1][j]+=d[j]*g*a;b.X[i][j]-=d[j]*g*(1-a)}}
    if(b.head){const d=sub(b.X[2],b.X[0]),l=hypot(...d)||1e-6,g=(l-b.D)/l*(hold?1:.5);for(let j=0;j<3;j++){if(!hold)b.X[0][j]+=d[j]*g;b.X[2][j]-=d[j]*g}}else if(n===3){const d=sub(b.X[2],b.X[0]),l=hypot(...d)||1e-6,lo=(b.L[0]+b.L[1])*.45;if(l<lo)for(let j=0;j<3;j++){const g=(l-lo)/l*.25*d[j];b.X[0][j]+=hold?0:g;b.X[2][j]-=g}}
    const f=hold&&E.skull?.(b.by);if(f)for(let i=1;i<n;i++){const d=sub(b.X[i],f),l=hypot(...d)||1e-4,o=.17+(b.head?.2:b.r+.04)-l;if(o>0)for(let j=0;j<3;j++)b.X[i][j]+=d[j]/l*o}
    if(k>1)for(let i=0;i<n;i++){const c=T.contact(...b.X[i],b.r,false);if(c){for(let j=0;j<3;j++)b.X[i][j]+=c[j]*c[3];N[i]=c}}}
   let top=0;for(let i=0;i<n;i++){const V=b.V[i],pre=V.slice();for(let j=0;j<3;j++)V[j]=(b.X[i][j]-old[i][j])/h;const c=N[i];if(c){const m=[c[0],c[1],c[2]],a=dot(pre,m),z=dot(V,m),out=a<-1.4?-a*.22:max(0,min(z,.3)),t=add(V,m,-z),k=exp(-(b.head?2.6:9)*h);for(let j=0;j<3;j++)V[j]=t[j]*k+m[j]*out;if(a<-1.6&&!b.thud){b.thud=true;E.cry?.(b.X[i],'fall',.35);if(b.t<8)E.drip?.(b.X[0],.05)}}top=max(top,hypot(...V))}
-  b.calm=!hold&&N.length&&top<.22?b.calm+h:0}
+  if(wet)b.floats=(b.floats||0)+h;b.calm=!hold&&(N.length||b.floats>5)&&top<.22?b.calm+h:0}
  function update(dt){if(!(dt>0))return;for(let i=bits.length;i--;){const b=bits[i];b.t+=dt;if(b.t>LIFE+3){bits.splice(i,1);continue}if(b.to){const k=1-exp(-9*dt);let m=0;b.X.forEach((q,n)=>{for(let j=0;j<3;j++){const d=b.to[n][j]-q[j];q[j]+=d*k;m=max(m,abs(d))}});if(m<.004)b.to=null;b.calm=9;continue}if(b.by)b.calm=0;if(b.calm>.6){if(b.own){b.own=false;E.tell?.({e:'laid',q:[b.p,b.part,b.from,b.X.map(r3)]})}continue}const n=min(12,max(1,Math.ceil(dt*120)));for(let k=0;k<n;k++)step(b,dt/n);if(b.X.some(q=>!Number.isFinite(q[0])||q[1]<-6)){bits.splice(i,1);continue}if(b.t<7&&(b.d=(b.d||0)-dt)<0){b.d=.25+b.t*.12;E.drip?.(b.X[0],.02)}}}
  const RED=new THREE.Color(.36,.02,.018);
  function paint(cam){const n={up:0,fore:0,thigh:0,shin:0,cut:0,head:0,face:0,helm:0},e=cam.position;

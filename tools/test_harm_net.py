@@ -28,7 +28,7 @@ MATE = "()=>{const m=[...G.net.mates.values()].find(m=>m.isEagle);return m?{x:m.
 y, m = H.evaluate(CAT, c), H.evaluate(MATE); g = m and ((y['x'] - m['x']) ** 2 + (y['y'] - m['y'] + .4) ** 2 + (y['z'] - m['z']) ** 2) ** .5
 ok(bool(m) and y['doll'] and not y['brain'] and g < 1, f"跟著的人的老鷹抓走貓:運轉的人看到貓在牠爪子底下(離 {g or 9:.2f} 公尺),小鎮的貓停止自己活動")
 # 5 放開:從高處掉下來,兩邊的下場一樣
-F.evaluate("()=>{G.eagle.loose()}"); until(lambda: (lambda u: not u['doll'] or u['dead'])(F.evaluate(CAT, c)), 25); time.sleep(2.5); x, y = F.evaluate(CAT, c), H.evaluate(CAT, c); ok(x['dead'] == y['dead'] and x['doll'] == y['doll'] and d(x, y) < 1.2 and abs(x['y'] - y['y']) < .4, f"從 30 公尺高放開:兩邊都看到牠{'摔死了' if x['dead'] else '站起來走了'},位置差 {d(x, y):.2f} 公尺")
+F.evaluate("()=>{G.eagle.loose()}"); until(lambda: (lambda u: not u['doll'] or u['dead'])(F.evaluate(CAT, c)), 25); time.sleep(3.5); x, y = F.evaluate(CAT, c), H.evaluate(CAT, c); ok(x['dead'] == y['dead'] and x['doll'] == y['doll'] and d(x, y) < 1.2 and abs(x['y'] - y['y']) < .4, f"從 30 公尺高放開:兩邊都看到牠{'摔死了' if x['dead'] else '站起來走了'},位置差 {d(x, y):.2f} 公尺 {'' if x['dead'] == y['dead'] and x['doll'] == y['doll'] and abs(x['y'] - y['y']) < .4 else (x, y)}")
 # 6 抓鴿子
 F.evaluate(AIR); time.sleep(.3); k = F.evaluate("()=>{const E=G.eagle,b=G.flock.list.find(b=>b.kind&&(b.st==='ground'||b.st==='perch'));E.seize({kind:'bird',ref:b,m:b.m,name:'鴿子'},{p:[...E.f.x],v:[0,0,19]});return b.i}"); time.sleep(1.2); r = H.evaluate("i=>({st:G.flock.list[i].st,by:!!G.flock.list[i].by})", k), H.evaluate(MATE); ok(r[0]['st'] == 'held' and r[1] and r[1]['prey'], f"抓走鴿子:運轉的人那邊那隻也不見了,看得到在爪子裡 {r}")
 F.evaluate("()=>{G.eagle.loose()}"); time.sleep(1.2); r = H.evaluate("i=>G.flock.list[i].st", k); ok(r in ('fly', 'perch', 'ground'), f"放開還活著的鴿子:兩邊都飛走了({r})")

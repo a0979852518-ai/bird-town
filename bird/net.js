@@ -1,6 +1,6 @@
 // 和朋友一起飛:瀏覽器之間直接連線(WebRTC,用 Trystero 配對)。每個人算自己的鳥,把姿勢和說話聲送給大家;沒開房間時這個檔案不做任何事。
 window.BirdNet=function(X){'use strict';
- const {D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit,eagle,harm,poo,jaws,eaten,sync,people,flock,cats,warn,easy:onGround,crash,ursa,bears,hitMe}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null;
+ const {D,S,bird,town,fx,sound,cam,group,figure,place,HP,Bird,Rig,RAG,Q,V,fromBase64,clamp,mix,wrap,$,save,put,state,mouth,mic,damp,envelope,player,role,kit,eagle,harm,poo,jaws,eaten,sync,people,flock,cats,warn,easy:onGround,crash,ursa,bears,hitMe}=X,voice=window.BirdVoice?window.BirdVoice({sound,cam,bird,town,clamp,damp,envelope,state}):null,bed={cat:town.wade({draft:.185}),eagle:town.wade({draft:.4}),bear:town.wade({draft:.8})};
  const APP='bird-town.a0979852518-ai.github.io',SITE='https://a0979852518-ai.github.io/bird-town/',MAX=4,DELAY=.11,HEAD=38,
   STATES=['Idle','Hop','Peck','LaunchReady','Liftoff','Glide','Fly','Dive','Air_Brake','Landing','Tumble','GetUp'],JOINTS=Object.keys(RAG),ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   able=/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname),mates=new Map,v3=new THREE.Vector3,now=()=>performance.now()/1000;
@@ -47,18 +47,18 @@ window.BirdNet=function(X){'use strict';
  function followBeast(m,t,dt){
   const L=m.snaps,kind=Math.floor((L[0][1]>=100?L[0][1]:L[1][1])/100),same=f=>f&&Math.floor(f[1]/100)===kind;if(kind===2)return followEagle(m,t,dt,L,same);if(kind===3)return followBear(m,t,dt,L,same);
   const k=kit?.();if(!k){m.seen=false;return}stow(m,'cat');if(!m.cat){m.cat=new window.PET.Puppet(k);group.add(m.cat.group);(town.guests||(town.guests=new Set)).add(m.cat.body)}
-  let a=same(L[0])?L[0]:L[1],b=same(L[1])?L[1]:a;const far=Math.hypot(a[3]-b[3],a[4]-b[4],a[5]-b[5])>6;if(far)a=b;const u=a===b?0:clamp((t-a[0])/(b[0]-a[0]||1)),late=clamp(t-(a===b?a[0]:Math.max(a[0],b[0])),0,.2),q=m.cat.show(a,b,u,late,dt,(x,z,l)=>town.floor(x,z,l),S.cars),c=u>=1?b:a,p=m.p;
+  let a=same(L[0])?L[0]:L[1],b=same(L[1])?L[1]:a;const far=Math.hypot(a[3]-b[3],a[4]-b[4],a[5]-b[5])>6;if(far)a=b;const u=a===b?0:clamp((t-a[0])/(b[0]-a[0]||1)),late=clamp(t-(a===b?a[0]:Math.max(a[0],b[0])),0,.2),q=m.cat.show(a,b,u,late,dt,(x,z,l)=>bed.cat.floor(x,z,l),S.cars),c=u>=1?b:a,p=m.p;
   m.isCat=true;m.catId=(c[20]>>3&7)-1;m.air=!!(c[13]&2);m.held=c.length===57;m.seen=true;m.fig.body.visible=m.fig.blob.visible=false;p.state='Idle';p.rag=null;p.x=q[0];p.y=q[1]+.12;p.z=q[2];p.v=[mixv(a,b,6,u),mixv(a,b,7,u),mixv(a,b,8,u)];p.speed=Math.hypot(...p.v);p.life=clamp(c[26]);p.dead=!!(c[20]&1);p.idle=!!(c[20]&2);const D2=(q[0]-cam.position.x)**2+(q[2]-cam.position.z)**2;m.cat.group.visible=D2<22500;for(const o of m.cat.motion.body.meshes)o.castShadow=D2<900
  }
  function followEagle(m,t,dt,L,same){
   const k=eagle?.kit();if(!k){eagle?.load().catch(()=>{});m.seen=false;return}stow(m,'eagle');if(!m.eagle){m.eagle=new window.RAPTOR.Puppet(k);group.add(m.eagle.group)}
-  let a=same(L[0])?L[0]:L[1],b=same(L[1])?L[1]:a;if(Math.hypot(a[3]-b[3],a[4]-b[4],a[5]-b[5])>18)a=b;const u=a===b?0:clamp((t-a[0])/(b[0]-a[0]||1)),late=clamp(t-(a===b?a[0]:Math.max(a[0],b[0])),0,.25),q=m.eagle.show(a,b,u,late,dt,(x,z,l)=>town.floor(x,z,l)),c=u>=1?b:a,p=m.p;
+  let a=same(L[0])?L[0]:L[1],b=same(L[1])?L[1]:a;if(Math.hypot(a[3]-b[3],a[4]-b[4],a[5]-b[5])>18)a=b;const u=a===b?0:clamp((t-a[0])/(b[0]-a[0]||1)),late=clamp(t-(a===b?a[0]:Math.max(a[0],b[0])),0,.25),q=m.eagle.show(a,b,u,late,dt,(x,z,l)=>bed.eagle.floor(x,z,l)),c=u>=1?b:a,p=m.p;
   m.isEagle=true;m.seen=true;m.prey=window.RAPTOR.cargo?window.RAPTOR.cargo(a,b,u,q,harm,flock,m.id):null;m.fig.body.visible=m.fig.blob.visible=false;p.state='Idle';p.rag=null;p.x=q[0];p.y=q[1]+.4;p.z=q[2];p.v=[mixv(a,b,6,u),mixv(a,b,7,u),mixv(a,b,8,u)];p.speed=Math.hypot(...p.v);p.life=clamp(c[26]);p.dead=!!(c[20]&1);p.idle=!!(c[20]&2);const D2=(q[0]-cam.position.x)**2+(q[2]-cam.position.z)**2;m.eagle.group.visible=D2<360000;for(const o of m.eagle.motion.body.meshes)o.castShadow=D2<6400
  }
  // 朋友的棕熊
  function followBear(m,t,dt,L,same){
   const k=ursa()?.kit();if(!k){window.BEAR?.load().catch(()=>{});m.seen=false;return}stow(m,'bear');if(!m.bear){m.bear=new window.BEAR.Puppet(k,'p'+m.key);m.bear.mate=m.id;group.add(m.bear.group)}m.bear.ref='p'+m.key;
-  let a=same(L[0])?L[0]:L[1],b=same(L[1])?L[1]:a;if(Math.hypot(a[3]-b[3],a[4]-b[4],a[5]-b[5])>12)a=b;const u=a===b?0:clamp((t-a[0])/(b[0]-a[0]||1)),late=clamp(t-(a===b?a[0]:Math.max(a[0],b[0])),0,.25),g=m.bear;g.voice=voice?.lines.get(m.id)?.mouth||0;const q=g.display(a,b,u,late,dt,(x,z,l)=>town.floor(x,z,l)),c=u>=1?b:a,p=m.p;
+  let a=same(L[0])?L[0]:L[1],b=same(L[1])?L[1]:a;if(Math.hypot(a[3]-b[3],a[4]-b[4],a[5]-b[5])>12)a=b;const u=a===b?0:clamp((t-a[0])/(b[0]-a[0]||1)),late=clamp(t-(a===b?a[0]:Math.max(a[0],b[0])),0,.25),g=m.bear;g.voice=voice?.lines.get(m.id)?.mouth||0;const q=g.display(a,b,u,late,dt,(x,z,l)=>bed.bear.floor(x,z,l)),c=u>=1?b:a,p=m.p;
   m.isBear=true;m.seen=true;m.fig.body.visible=m.fig.blob.visible=false;p.state='Idle';p.rag=null;p.x=q[0];p.y=q[1]+.8;p.z=q[2];p.v=[mixv(a,b,6,u),mixv(a,b,7,u),mixv(a,b,8,u)];p.speed=Math.hypot(...p.v);p.life=clamp(c[26]);p.dead=!!(c[20]&1);p.idle=!!(c[20]&2);const D2=(q[0]-cam.position.x)**2+(q[2]-cam.position.z)**2;g.group.visible=D2<40000;for(const o of g.motion.body.meshes)o.castShadow=D2<3600;
   while(g.motion.steps.length){const s=g.motion.steps.shift();window.BEAR.sound({sound,ear:()=>[bird.x,bird.y,bird.z]},'step',Math.min(.6,.1+g.v*.075),g.motion.legs[s.leg].W)}const A=g.act;if(A&&(g.sid!==A.id||A.t<g.st)){g.sid=A.id;g.cries=(window.BEAR.cries[A.clip]||[]).filter(q=>q[0]>=A.t-.1)}g.st=A?.t||0;while(A&&g.cries?.length&&g.cries[0][0]<=A.t){const c=g.cries.shift();window.BEAR.sound({sound,ear:()=>[bird.x,bird.y,bird.z]},c[1],c[2],q)}
  }

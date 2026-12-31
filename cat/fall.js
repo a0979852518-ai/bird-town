@@ -44,7 +44,7 @@ const spot=(m,b,P,n)=>{const[o,,,e]=P[n],i=m.id[o];return e?add(b.pos(i),Q.rot(b
 class Soft{
  /* town:要有 contact(x,y,z,r,soft) 和 ray(o,d,L,soft)。v 速度、spin 轉速(世界座標,弧度/秒) */
  constructor(C,skin,town,v,spin){
-  const{P,LINK,RANGE}=C,NAMES=C.names||(C.names=Object.keys(P)),I=C.index||(C.index=Object.fromEntries(NAMES.map((n,i)=>[n,i]))),motion=skin.M,k=skin.k;this.K=C;this.skin=skin;this.town=town;this.x=this.skin.x0.map(a=>[...a]);this.r=NAMES.map(n=>P[n][1]*k);this.w=NAMES.map(n=>P[n][2]);const c=this.c=this.mid();this.v=this.x.map(a=>add(v,cross(spin,sub(a,c))));
+  const{P,LINK,RANGE}=C,NAMES=C.names||(C.names=Object.keys(P)),I=C.index||(C.index=Object.fromEntries(NAMES.map((n,i)=>[n,i]))),motion=skin.M,k=skin.k;this.K=C;this.skin=skin;this.town=town.wading||!town.wade?town:town.wade({draft:0});this.x=this.skin.x0.map(a=>[...a]);this.r=NAMES.map(n=>P[n][1]*k);this.w=NAMES.map(n=>P[n][2]);const c=this.c=this.mid();this.v=this.x.map(a=>add(v,cross(spin,sub(a,c))));
   // 長度用站姿量,不管是從哪個姿勢開始放軟
   const m=motion.m,s=m.stand||(m.stand=(()=>{const b=new PET.Body(m);b.fk(m.pose());const o=NAMES.map(n=>spot(m,b,P,n));if(C.rest){b.fk(C.rest(m));m.calm=NAMES.map(n=>spot(m,b,P,n))}b.tex.dispose();return o})()),d=(a,e)=>len(sub(s[I[a]],s[I[e]]))*k,own=(a,e)=>C.own?len(sub(this.x[I[a]],this.x[I[e]])):d(a,e);this.stand=(m.calm||s).map(a=>a.map(v=>v*k));this.S0=this.skin.frames(this.stand);
   this.C=LINK.map(([a,e])=>[I[a],I[e],own(a,e)]);this.R=RANGE.map(([a,e,lo,hi])=>[I[a],I[e],d(a,e)*lo,d(a,e)*hi]);this.touch=new Uint8Array(NAMES.length);this.hit=0;this.t=0;this.touches=0;this.speed=len(v);this.vel=v}
@@ -54,10 +54,10 @@ class Soft{
  // tone:肌肉還有多少力氣。空中掙扎、落地後想站起來時會把四肢拉回來
  step(dt,tone,flail){
   if(!(dt>0))return;
-  const{x,v,r,w,K}=this,I=K.index,CORE=K.core,Z=K.size,[air0,air1]=K.air||[.002,.006],n0=x.length;let top=0;for(const q of v)top=max(top,len(q));const T=(this.tame&&this.town.tame||this.town).around(this.c,Z+.13+top*dt*1.2),soon=T.contact(...this.c,Z+.08+top*dt*1.2,false),n=clamp(ceil(soon?max(dt*420,top*dt/.02):dt*240),1,40),h=dt/n;this.hit=0;this.hitN=null;this.touches=0;this.t+=dt;
+  const{x,v,r,w,K}=this,I=K.index,CORE=K.core,Z=K.size,[air0,air1]=K.air||[.002,.006],n0=x.length;let top=0;for(const q of v)top=max(top,len(q));const T=(this.tame&&this.town.tame||this.town).around(this.c,Z+.13+top*dt*1.2),sea=T.level?T.level(this.c[0],this.c[2]):-1e9,wet=this.afloat=sea>-1e6&&this.c[1]<sea+Z+.2,soon=T.contact(...this.c,Z+.08+top*dt*1.2,false),n=clamp(ceil(soon?max(dt*420,top*dt/.02):dt*240),1,40),h=dt/n;this.hit=0;this.hitN=null;this.touches=0;this.t+=dt;
   for(let s=0;s<n;s++){
    const old=x.map(q=>[...q]),pre=v.map(q=>[...q]),norm=[];this.touch.fill(0);const near=soon&&T.contact(...this.mid(),Z+top*h,false);
-   for(let i=0;i<n0;i++){const q=v[i],sp=len(q),e=Math.exp(-sp*(i<CORE?air0:air1)*h);q[1]-=9.8*h;for(let j=0;j<3;j++){q[j]*=e;x[i][j]+=q[j]*h}
+   for(let i=0;i<n0;i++){const q=v[i],sp=len(q),e=Math.exp(-sp*(i<CORE?air0:air1)*h);q[1]-=9.8*h;for(let j=0;j<3;j++)q[j]*=e;if(wet)T.soak(x[i],q,h,this.K.float||1.13,max(.05,r[i]));for(let j=0;j<3;j++)x[i][j]+=q[j]*h;
     if(near&&sp*h>r[i]*.45){const l=sp*h,u=sub(x[i],old[i]).map(a=>a/l),m=T.ray(old[i],u,l+r[i]*.6,false);if(m){x[i]=add(m.p,m.n,r[i]);norm[i]=m.n;this.touch[i]=1}}}
    if(flail)this.inner(()=>{for(const[a,f,fr,dir]of K.flail){const F=this.now||(this.now=this.skin.frames(x)),u=Q.rot(F[fr],dir),g=sin(this.t*17+f)*26*flail*h*h;for(let j=0;j<3;j++)x[I[a]][j]+=u[j]*g}}); // 四腳在空中亂划
    this.untwist();

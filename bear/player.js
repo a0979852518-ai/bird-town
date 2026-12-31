@@ -13,7 +13,7 @@ BEAR.Player=class{
  kit(){return BEAR.kit||null}
  get ready(){return!!this.bear} get p(){return this.bear.p} get v(){const b=this.bear;return b.limp?b.limp.vel:b.facing.map(x=>x*b.v)} get speed(){return abs(this.bear.v)} get hp(){return this.bear.hp} get max(){return this.bear.profile.play.hp} get dead(){return!!this.bear?.dead} get deadT(){return this.bear.deadT} get why(){return this.bear.why} get flash(){return this.bear.flash} set flash(v){this.bear.flash=v} get limp(){return this.bear.limp} get ear(){return this.bear.ear}
  get view(){const e=this.bird;return[-sin(e.aimYaw)*cos(e.aimPitch),sin(e.aimPitch),cos(e.aimYaw)*cos(e.aimPitch)]}
- take(at,a){const b=this.bear,hp=b.hp;(this.me=this.me||new window.FirstPerson.Self(b.motion.body,b.motion.b.head,b.profile.view)).wear(true);this.on=true;this.pounce=null;this.rise=false;b.ref=this.ref();b.place(at,a);b.hp=hp>0?hp:this.max;b.stamina=max(b.stamina,.6);b.group.visible=true;this.t=0;this.want=0;this.smelt=null;this.home=this.home||[...at];b.animate(0,true);this.world();this.snap()}
+ take(at,a){const b=this.bear,hp=b.hp;(this.me=this.me||new window.FirstPerson.Self(b.motion.body,b.motion.b.head,b.profile.view)).wear(true);this.on=true;this.pounce=null;this.rise=false;b.ref=this.ref();b.place(at,a);b.sw?.reset();b.hp=hp>0?hp:this.max;b.stamina=max(b.stamina,.6);b.group.visible=true;this.t=0;this.want=0;this.smelt=null;this.home=this.home||[...at];b.animate(0,true);this.world();this.snap()}
  drop(){const b=this.bear;this.me?.wear(false);this.on=false;b.group.visible=false;b.act=b.next=null;if(b.dead)b.hp=this.max;b.dead=false;b.limp=null}
  revive(){const b=this.bear;b.hp=this.max;b.stamina=1;this.take(b.safe,b.a)}
  snap(){const e=this.bird;this.K.yaw=e.aimYaw;this.K.pit=e.aimPitch;this.K.f=null;this.K.open=99;this.K.eye=null;window.FirstPerson.still(this.K)}
@@ -35,7 +35,7 @@ BEAR.Player=class{
  // 準星對著這個人的哪裡
  aiming(q){return q?.kind==='man'&&!q.kid&&this.K.last?b_(this).E.harm?.()?.aimAt(q.ref,this.K.last,this.view):null}
  // 前面這段路(身體的寬度)是空的嗎
- room(L){const b=this.bear,f=b.facing,r=[f[2],0,-f[0]];for(const k of[-.34,0,.34])for(const y of[.55,1])if(b.town.ray([b.x+r[0]*k,b.y+y,b.z+r[2]*k],f,L,false))return false;const g=b.town.floor(b.x+f[0]*L,b.z+f[2]*L,b.y+.6);return!g.water&&b.y-g.y<.7}
+ room(L){const b=this.bear,f=b.facing,r=[f[2],0,-f[0]];for(const k of[-.34,0,.34])for(const y of[.55,1])if(b.town.ray([b.x+r[0]*k,b.y+y,b.z+r[2]*k],f,L,false))return false;const g=b.town.floor(b.x+f[0]*L,b.z+f[2]*L,b.y+.6);return!g.water&&!(g.depth>.5)&&b.y-g.y<.7}
  /* ---- 每一格 ---- */
  update(dt,k){
   const b=this.bear,e=this.bird,D=b.drive,E=BEAR.events;this.t+=dt;if(k.up||k.down)e.aimPitch=clamp(e.aimPitch+((k.up?1:0)-(k.down?1:0))*1.4*dt,-1.35,1.25);
@@ -52,7 +52,7 @@ BEAR.Player=class{
   // 頭:轉彎時先看要去的方向,平常看準星的方向
   const vy=wrap(view-b.a),err=D.dir!=null?wrap(D.dir-b.a):0,turn=smooth(.12,.5,abs(err)),yaw=mix(abs(vy)>2.3?0:vy,clamp(err,-1.2,1.2),any?max(.45,turn):0);D.look=[yaw,clamp(e.aimPitch*.8,-.7,.6),1];
   b.hold_=!!k.bite;if((b.grip||b.morsel)&&!k.bite)b.unhand();if(b.grip){D.haul=iz;D.veer=ix;D.go=0;D.dir=null;D.hard=false;this.stop=this.rise=false;if(!this.dragged){this.dragged=true;this.note('咬住了！按住右鍵拖著走，左鍵甩頭',3)}}
-  b.voice=this.voice?.()||0;b.update(dt);if(this.fp&&dt>0)this.paws();
+  b.voice=this.voice?.()||0;if(b.sw&&dt>0&&!b.limp){const n=b.sw.tick(dt,D.go>0,t=>this.note(t),()=>{const s=b.show,e=this.body;e.sound?.event('swish',1,0,this.bird);for(let i=0;i<5;i++)setTimeout(()=>e.fx?.burst('water',[s[0],s[1]+.9,s[2]],16,2.8,[0,1,0],.55),i*160)});if(n)b.hurt(n*2,'游不動，溺水了')}if(this.me&&b.sw)this.me.uni.uSoak.value=b.sw.wet;b.update(dt);if(this.fp&&dt>0)this.paws();
   const A=b.act;if(A?.clip==='Sniff'&&A.t>1.5&&!this.smelt){const s=this.game.smell(b);this.smelt=s||{};this.note(s?s.text:'沒聞到什麼特別的',2.6)}
   const mad=A&&/Swipe|Bite|Rush|Maul/.test(A.clip);this.rage=mad||b.grip?7:max(0,(this.rage||0)-dt);b.mood=mad||b.grip?3:A&&/Threat|Stomp|Bluff/.test(A.clip)||this.rage>0?2:b.v>3?2:b.up?1:0;this.world()}
  // 第一人稱出手:把真正的前掌舉到視線前面(只改自己看到的,判定和朋友看到的都不變)

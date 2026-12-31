@@ -66,7 +66,7 @@ class Model{
    for(const t of L){const v=Float32Array.from(t.vs);for(let i=0;i<v.length;i+=t.w)if(t.w===4)v.set(Q.mul(back,Array.from(v.subarray(i,i+4))),i);else if(t.at===r*S)v.set(Q.rot(back,Array.from(v.subarray(i,i+3))),i);t.vs=v}}
   return this}
  material(i,buf,off,colors){
-  const d=this.data,m=d.materials?.[i]||{},p=m.pbrMetallicRoughness||{},c=p.baseColorFactor||[1,1,1,1],o=new THREE.MeshLambertMaterial({skinning:true,vertexColors:colors});o.color.setRGB(...c.slice(0,3).map(x=>x<.0031308?12.92*x:1.055*x**(1/2.4)-.055));
+  const d=this.data,m=d.materials?.[i]||{},p=m.pbrMetallicRoughness||{},c=p.baseColorFactor||[1,1,1,1],o=window.TownLook?window.TownLook.lit({skinning:true,vertexColors:colors,roughness:.74},{FUR:1,MATTE:1}):new THREE.MeshLambertMaterial({skinning:true,vertexColors:colors});o.color.setRGB(...c.slice(0,3).map(x=>x<.0031308?12.92*x:1.055*x**(1/2.4)-.055));
   if(m.doubleSided)o.side=THREE.DoubleSide;if(m.alphaMode==='MASK')o.alphaTest=m.alphaCutoff??.5;if(m.alphaMode==='BLEND')o.transparent=true;
   if(p.baseColorTexture){const t=d.textures[p.baseColorTexture.index],im=d.images[t.source],v=d.bufferViews[im.bufferView],s=d.samplers?.[t.sampler]||{},blob=new Blob([new Uint8Array(buf,off+(v.byteOffset||0),v.byteLength)],{type:im.mimeType}),x=new THREE.Texture;
    x.flipY=false;x.anisotropy=4;x.wrapS=s.wrapS===33071?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;x.wrapT=s.wrapT===33071?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;o.map=x;

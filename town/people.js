@@ -12,7 +12,7 @@ window.TownPeople=function(E){'use strict';
  const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>hypot(a[0],a[1],a[2]),unit=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l,a[2]/l]},lerp=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
  const qm=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]],qx=a=>[sin(a/2),0,0,cos(a/2)],qy=a=>[0,sin(a/2),0,cos(a/2)],qz=a=>[0,0,sin(a/2),cos(a/2)],inv=q=>[-q[0],-q[1],-q[2],q[3]],rot=(q,v)=>{const[x,y,z,w]=q,a=2*(y*v[2]-z*v[1]),b=2*(z*v[0]-x*v[2]),c=2*(x*v[1]-y*v[0]);return[v[0]+w*a+y*c-z*b,v[1]+w*b+z*a-x*c,v[2]+w*c+x*b-y*a]},spin=v=>{const l=len(v);if(l<1e-6)return[0,0,0,1];const s=sin(l/2)/l;return[v[0]*s,v[1]*s,v[2]*s,cos(l/2)]};
  const H=1/120,G=9.8,HIP=.82,NECK=.6,SH=[.27,.55],ARM=[.27,.25],LEG=[.42,.4]; // 髖、脖子、肩膀、手臂、腿(模型單位,再乘身高)
- const tall=p=>p.mount?1:p.kid?.92:1.1,base=p=>p.rider?-.02:p.gy!=null?p.gy:p.on?0:.18; // mount:他的機車;rider:正騎在上面。gy:不在人行道上的時候,腳下的地面多高
+ const SHORE=S.WATER?S.WATER.z0:1e9,tall=p=>p.mount?1:p.kid?.92:1.1,base=p=>p.rider?-.02:p.gy!=null?p.gy:p.z>SHORE&&!p.on?S.sand(p.x,p.z):p.on?0:.18; // mount:他的機車;rider:正騎在上面。gy:不在人行道上的時候,腳下的地面多高
  /* ---- 模型:每個零件的原點就是關節 ---- */
  const WH=C(0xffffff),SKIN=C(0xe8b894),HAIR=C(0x2a211d),mk=f=>{const g=new Geo;f(g);return g.build()};
  const bodyG=mk(g=>g.frus(0,0,0,.34,.24,.46,.27,.6,WH,{bot:1})),headG=mk(g=>{g.frus(0,0,0,.13,.13,.13,.13,.07,SKIN);g.frus(0,.06,.01,.22,.23,.25,.25,.18,SKIN,{bot:1});g.frus(0,.19,-.014,.28,.302,.22,.22,.16,HAIR,{bot:1});g.frus(0,.04,-.12,.26,.07,.27,.08,.2,HAIR,{bot:1})}),
@@ -364,7 +364,7 @@ window.TownPeople=function(E){'use strict';
 
  // 被撞到馬路上、下車站在馬路上:腳要踩在馬路上,不是飄在人行道的高度
  const loose=new Set;function ground(dt){if(!E2.land)return;for(const p of busy)if(!p.rider&&!p.walkOn||p.mount)loose.add(p);
-  for(const p of loose){if(p.rider||p.st==='in'){p.gy=null;loose.delete(p);continue}const y=E2.land(p.x,p.z),d=p.on?0:.18,g=y===null||abs(y-d)<.1||y>.7?d:y;p.gy=damp(p.gy??base(p),g,14,dt);if(!p.busy&&!p.mount&&abs(p.gy-d)<.012){p.gy=null;loose.delete(p)}}}
+  for(const p of loose){if(p.rider||p.st==='in'){p.gy=null;loose.delete(p);continue}const y=E2.land(p.x,p.z),d=p.on?0:p.z>SHORE?S.sand(p.x,p.z):.18,g=y===null||abs(y-d)<.1||y>d+.55?d:y;p.gy=damp(p.gy??base(p),g,14,dt);if(!p.busy&&!p.mount&&abs(p.gy-d)<.012){p.gy=null;loose.delete(p)}}}
  /* ---- 連線 ---- */
  const fine=v=>typeof v==='number'?Number.isFinite(v)&&abs(v)<1e10:v===null||typeof v==='boolean'||typeof v==='string'&&v.length<40||Array.isArray(v)&&v.length<=4&&v.every(x=>typeof x==='number'&&Number.isFinite(x))||typeof v==='object'&&Object.values(v).every(x=>typeof x==='number'||typeof x==='string'&&x.length<40);
  // 別台電腦說某個人開始反應了

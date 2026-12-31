@@ -30,15 +30,12 @@ const Win=typeof window==='undefined'?{}:window;Win.TownSky=Sky;if(typeof module
 
 /* ============ 畫面和聲音 ============ */
 Win.TownWeather=function(E){
- const {S,THREE,scene,cam,sky,sun,hemi,road,pave,cloud:far,MID}=E,T=S.T,C=h=>new THREE.Color(h),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const {S,THREE,scene,cam,sky,sun,hemi,cloud:far,MID}=E,T=S.T,C=h=>new THREE.Color(h),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const now={...Sky.at(T),wet:0,g:0,flash:0},goal={...now};let first=true,scan=0,clock=0,seen=-1,hit=null,nf0=0,base=.5,quiet=true;const last=new THREE.Vector3(),vel=[0,0,0],rel=new THREE.Vector3();
  /* ---- 雲:天空球上兩層流動的雜訊 ---- */
  const noise=(()=>{const n=128,d=new Uint8Array(n*n*4),v=(x,y,p,s)=>{const i=floor(x),j=floor(y),f=x-i,g=y-j,a=f*f*(3-2*f),b=g*g*(3-2*g),q=(u,w)=>H(s,(((u%p)+p)%p)*131+((w%p)+p)%p);return mix(mix(q(i,j),q(i+1,j),a),mix(q(i,j+1),q(i+1,j+1),a),b)};for(let y=0;y<n;y++)for(let x=0;x<n;x++){let s=0,a=.5;for(let o=0,p=4;o<5;o++,p*=2,a*=.5)s+=a*v(x/n*p,y/n*p,p,77+o);const k=(y*n+x)*4;d[k]=d[k+1]=d[k+2]=clamp((s/.97-.5)*1.5+.5)*255;d[k+3]=255}const t=new THREE.DataTexture(d,n,n,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
  const U=sky.material.uniforms;Object.assign(U,{N:{value:noise},cov:{value:0},veil:{value:0},fl:{value:0},cl:{value:C(0xffffff)},cd:{value:C(0x9aa3ad)},o1:{value:new THREE.Vector2()},o2:{value:new THREE.Vector2()}});
  sky.material.fragmentShader='varying vec3 d;uniform vec3 a,b,s,c,cl,cd;uniform sampler2D N;uniform float cov,veil,fl;uniform vec2 o1,o2;void main(){vec3 n=normalize(d);float t=pow(clamp(n.y*1.5,0.,1.),.6);float k=max(dot(n,s),0.);vec3 q=mix(b,a,t)+c*(pow(k,350.)*1.2+pow(k,9.)*.18);if(cov>.01&&n.y>0.){vec2 p=n.xz/(n.y+.14);float f=texture2D(N,p*.09+o1).r*.6+texture2D(N,p*.27+o2).r*.28+texture2D(N,p*.8+o2*1.7).r*.12,e=1.02-cov*1.05,m=smoothstep(e,e+.26,f)*smoothstep(0.,.15,n.y);q=mix(q,mix(cl,cd,clamp((f-e)*1.7,0.,1.)),m*.94);}q=mix(q,b,veil*(1.-.18*t));gl_FragColor=vec4(q+fl*vec3(.55,.6,.75)*(.35+.65*t),1.);}';sky.material.needsUpdate=true;
- /* ---- 濕掉的路:變深、斜著看會映出天空 ---- */
- const WU={wet:{value:0},wsky:{value:C(0x8899aa)}};
- for(const m of[road,pave]){m.onBeforeCompile=s=>{Object.assign(s.uniforms,WU);s.vertexShader='varying vec3 wV,wN;varying vec2 wP;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n wV=mvPosition.xyz;wN=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;wP=(modelMatrix*vec4(transformed,1.)).xz;');s.fragmentShader='varying vec3 wV,wN;varying vec2 wP;uniform float wet;uniform vec3 wsky;\n'+s.fragmentShader.replace('#include <fog_fragment>','if(wet>.01){float gr=smoothstep(.015,.09,vColor.g-max(vColor.r,vColor.b)),wt=wet*(1.-.8*gr);float nv=clamp(dot(normalize(-wV),wN),0.,1.),fr=pow(1.-nv,4.),pd=smoothstep(.1,.75,sin(wP.x*.83+sin(wP.y*.41)*1.7)*sin(wP.y*.67+sin(wP.x*.37)*1.9));gl_FragColor.rgb=mix(gl_FragColor.rgb*(1.-.36*wt),wsky,wt*(.05+.34*fr+pd*(.1+.4*fr)));}\n#include <fog_fragment>')};m.needsUpdate=true}
  /* ---- 雨絲 ---- */
  const N=E.phone?900:4200,BOX=[26,17,26],rg=new THREE.BufferGeometry(),A=new Float32Array(N*16),K=new Float32Array(N*8),I=new Uint32Array(N*6);for(let i=0;i<N;i++){const q=[H(5,i*4),H(5,i*4+1),H(5,i*4+2),(i+.5)/N];for(let j=0;j<4;j++){A.set(q,(i*4+j)*4);K[(i*4+j)*2]=j%2?1:-1;K[(i*4+j)*2+1]=j>1?1:0}I.set([0,1,2,2,1,3].map(v=>v+i*4),i*6)}
  rg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*12),3));rg.setAttribute('a',new THREE.BufferAttribute(A,4));rg.setAttribute('k',new THREE.BufferAttribute(K,2));rg.setIndex(new THREE.BufferAttribute(I,1));
@@ -67,7 +64,7 @@ Win.TownWeather=function(E){
  function tint(nf,day){
   nf0=nf;const g=now.g,r=now.rain,s=now.storm,f=now.fog,dk=1-.3*r-.32*s,m=(a,b,t)=>a.lerp(b,t),gt=C(0x8794a3).lerp(C(0x0d1119),nf).multiplyScalar(dk),gh=C(0xb7c1c9).lerp(C(0x1a1f2a),nf).multiplyScalar(dk+.06*s),fh=C(0xd3dade).lerp(C(0x20252f),nf),a=C(0).copy(U.a.value),b=C(0).copy(U.b.value);
   m(a,gt,g*.9);m(b,gh,g*.9);m(b,fh,f*.85);U.a.value=a;U.b.value=b;U.c.value=C(0).copy(U.c.value).multiplyScalar((1-g)*(1-f*.8));U.cov.value=clamp(now.cloud*.95-.05);U.veil.value=clamp(f*1.1);U.cl.value=C(0xffffff).lerp(gh,.25+.75*g).lerp(C(0x2a3244),nf*.85);U.cd.value=C(0xa9b2bc).lerp(gt,.4+.6*g).lerp(C(0x141a26),nf*.85).multiplyScalar(1-.25*s);
-  scene.fog.color=b;sun.intensity*=(1-.72*g)*(1-.5*f);hemi.intensity*=1+.1*g+.12*f-.3*s-.12*r;base=hemi.intensity;WU.wet.value=now.wet;WU.wsky.value=C(0).copy(b).lerp(a,.35);
+  scene.fog.color=b;sun.intensity*=(1-.72*g)*(1-.5*f);hemi.intensity*=1+.1*g+.12*f-.3*s-.12*r;base=hemi.intensity;
   if(far){far.material.color.lerp(C(0),g);far.material.emissive.lerp(b,g);far.visible=g<.9&&f<.3}
   return max(nf,clamp((g*.18+r*.24+s*.34+f*.3)*(day?1:.4)))}
  // 看得多遠:[霧從哪裡開始, 到哪裡全白] 的倍率

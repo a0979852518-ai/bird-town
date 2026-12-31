@@ -233,20 +233,21 @@ const WHEELS=(x,z0,z1,r,w)=>[z0,z1].flatMap(z=>[-x,x].map(q=>[w,r*1.5,.01,r*1.6,
 const BOXES={ // 寬、長、底、頂、前後位移、左右位移
  car:[[1.8,4.25,.2,.82,0],[1.5,2.05,.8,1.42,-.15],...WHEELS(.8,-1.3,1.35,.33,.26)],truck:[[1.7,1.65,.3,1.9,1.5],[1.74,3.2,.3,1.17,-.85],[1.3,2,1.15,1.45,-.7],...WHEELS(.72,-1.5,1.55,.34,.24)],
  bus:[[2.5,9.9,.3,2.83,0],[1.45,2.3,2.8,3.05,-1],...WHEELS(1.1,-3,3.1,.48,.32)],scooter:[[.42,1.5,.02,.9,0],[.44,.36,.8,1.74,-.25]],cat:[[.15,.31,.02,.28,-.02]]};
+const own=(o,L)=>Object.defineProperty(o,'live',{value:L,writable:true,configurable:true}); // 自己一份 live,不要寫回原來的世界
 class Town{
  constructor(S,soup){
   this.S=S;this.canal=S.CANAL;this.cells=new Map();this.thin=new Map(); // thin:畫在地上的薄薄一層(標線、田),不用碰撞,但東西要貼在它上面
-  this.live=[];this.trees=[];this.wait=0;this.wet=new Set();
+  this.live=[];this.trees=[];this.wait=0;const W=S.WATER;this.pools=S.areas.flatMap(a=>a.pond?[a.pond]:a.ponds||[]);this.shore=W.z0;this.mouth=W.mouth;this.W=W;this.wading=null; // wading:會下水的動物(town/water.js 的 Wade),水面不再是地板
   let n=0;for(const g of soup)n+=g.i.length/3;
   const T=this.t=new Float32Array(n*9),N=this.n=new Float32Array(n*3);let k=0;
-  for(const {p,i,water,mark} of soup)for(let q=0;q<i.length;q+=3){
+  for(const {p,i,mark} of soup)for(let q=0;q<i.length;q+=3){
    const o=k*9;for(let j=0;j<3;j++)for(let c=0;c<3;c++)T[o+j*3+c]=p[i[q+j]*3+c];
    const lo=min(T[o+1],T[o+4],T[o+7]),hi=max(T[o+1],T[o+4],T[o+7]);if(mark||lo>-.06&&hi<.07){if(hi>.004){const t=T.slice(o,o+9);for(let x=Math.floor(min(t[0],t[3],t[6])/8);x<=Math.floor(max(t[0],t[3],t[6])/8);x++)for(let z=Math.floor(min(t[2],t[5],t[8])/8);z<=Math.floor(max(t[2],t[5],t[8])/8);z++){const key=x*4096+z;let c=this.thin.get(key);if(!c)this.thin.set(key,c=[]);c.push(t)}}continue} // 路面和田:用 y=0 的地面代替
    const a=[T[o],T[o+1],T[o+2]],m=V.cross(V.sub([T[o+3],T[o+4],T[o+5]],a),V.sub([T[o+6],T[o+7],T[o+8]],a)),l=hypot(...m);if(l<1e-7)continue;
    N[k*3]=m[0]/l;N[k*3+1]=m[1]/l;N[k*3+2]=m[2]/l;
    const x0=Math.floor(min(T[o],T[o+3],T[o+6])/4),x1=Math.floor(max(T[o],T[o+3],T[o+6])/4),z0=Math.floor(min(T[o+2],T[o+5],T[o+8])/4),z1=Math.floor(max(T[o+2],T[o+5],T[o+8])/4);
    for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const key=x*4096+z;let c=this.cells.get(key);if(!c)this.cells.set(key,c=[]);c.push(k)}
-   if(water)this.wet.add(k);k++}
+   k++}
   this.count=k;
   this.trunks=S.trees.map(t=>{const K=S.kinds[t.sp],full=K.whorl||K.palm;return{x:t.x,z:t.z,r:K.rad[0]*t.s*(full?.8:.95)+.02,y0:0,y1:t.y+K.len[0]*t.s*(full?.97:.9),cy:t.y+K.H*t.s*.66,rx:K.R*t.s*.86,ry:K.H*t.s*.36,leaf:K.L.length>0}});
   this.still=S.parked.flatMap(p=>this.boxes(p.t,1).map(b=>({b,o:p,y:p.t==='scooter'?.18:0})))
@@ -254,7 +255,20 @@ class Town{
  // 地面上有沒有標線之類的薄層,有的話回傳它的高度
  skin(x,z,y){let h=y;for(const t of this.thin.get(Math.floor(x/8)*4096+Math.floor(z/8))||[]){const q=max(t[1],t[4],t[7]);if(q<=h||q>y+.08)continue;const s=(a,b)=>(t[b]-t[a])*(z-t[a+2])-(t[b+2]-t[a+2])*(x-t[a]),u=s(0,3),v=s(3,6),w=s(6,0);if(u>=-1e-6&&v>=-1e-6&&w>=-1e-6||u<=1e-6&&v<=1e-6&&w<=1e-6)h=q}return h}
  boxes(t,parked){const b=BOXES[t==='taxi'?'car':t];return parked&&t==='scooter'?b.slice(0,1):b}
- ground(x){return x>this.canal[0]&&x<this.canal[1]?-2.3:0}
+ /* 水。level:這裡的水面多高(沒有水就很低);waterline:不算浪的水面;solid:沒有三角形的地方,最下面的地板(水圳、池塘、沙灘的底是三角形,在別的地方查) */
+ pond(x,z){for(const o of this.pools){const u=(x-o.x)/o.a,v=(z-o.z)/o.b;if(u*u+v*v<1)return o}return null}
+ waterline(x,z){if(x>this.canal[0]&&x<this.canal[1]&&z<this.mouth)return this.W.canal;if(z>this.shore)return this.W.sea;return this.pond(x,z)?this.W.pond:-1e9}
+ level(x,z){if(z>this.shore&&!(x>this.canal[0]&&x<this.canal[1]&&z<this.mouth))return this.S.surf(x,z);return this.waterline(x,z)}
+ solid(x,z){if(x>this.canal[0]&&x<this.canal[1]&&z<this.mouth)return -20;if(z>this.shore){const h=this.S.sand(x,z);return h>-.12?h:-20}return this.pond(x,z)?-20:0} // 沙灘最靠路的那一段是平的(5 公分高),三角形和路面一樣被省略
+ ground(x,z){const g=this.solid(x,z);return g<-1&&!this.wading?this.level(x,z):g}
+ // y 附近這個地方的水有多深(沒有水、或是站在水面上方的東西上,就是 0)
+ deep(x,z,y){const L=this.level(x,z);if(L<y-.12)return 0;return max(0,L-(this.bedW||(this.bedW=this.wade({draft:99}))).floor(x,z,max(y,L)+.1).y)}
+ // 最近的岸邊 [x,z]:往十六個方向找站得住的地方
+ bank(x,z){let at=null,bd=90;const bed=this.bedW||(this.bedW=this.wade({draft:99}));for(let i=0;i<16;i++){const a=i*.3927,s=Math.sin(a),c=Math.cos(a);for(let d=1;d<bd;d+=1.5){const X=x+s*d,Z=z+c*d,L=this.level(X,Z),f=bed.floor(X,Z,1);if(f.y<-2.35||L>-1e6&&L-f.y>.05)continue;at=[X+s*.5,Z+c*.5];bd=d;break}}return at}
+ // 給會下水的東西用的同一個世界。o:{draft 浮著的時候身體沉多深}
+ wade(o){const t=this,w=Object.create(t);w.wading=o;for(const k of['live','trees','wait'])Object.defineProperty(w,k,{get:()=>t[k],set:v=>{t[k]=v}});w.refresh=(...a)=>t.refresh(...a);return w}
+ // 泡在水裡的質點:浮力和水的阻力。回傳水面高度,不在水裡就是 null
+ soak(p,v,h,float=1.12,size=.12){const L=this.level(p[0],p[2]);if(p[1]>L+size)return null;const k=clamp((L-p[1])/(2*size)+.5),d=Math.exp(-(2.2+.5*hypot(...v))*k*h);v[1]+=9.8*float*k*h;for(let j=0;j<3;j++)v[j]*=d;return L}
  // 附近會動的東西:車、人、樹幹
  refresh(x,z,dt){
   if((this.wait-=dt)>0)return;this.wait=.1;const S=this.S,L=this.live=[],R=48,near=(o,r=R)=>abs(o.x-x)<r&&abs(o.z-z)<r;
@@ -262,13 +276,13 @@ class Town{
   for(const q of this.still)if(near(q.o))L.push(q);
   for(const P of[this.pets,this.guests])if(P)for(const c of P)if(!c.player&&!c.doll&&c.up!==false&&near(c))L.push({b:c.box,o:c,y:c.y,car:c}); // 貓的背也站得上去,會跟著貓走
   for(const b of this.beasts?.()||[])if(near(b))L.push({b:b.box,o:b,y:b.y,car:b,beast:true}); // 棕熊
-  for(const p of S.peds)if(p.st!=='in'&&near(p,40))L.push({ped:p,o:p,r:.24,y0:.1,y1:p.r?.kind==='down'?.35:p.r?.cw>.5?.7:p.kid?1.6:1.9});
+  for(const p of S.peds)if(p.st!=='in'&&near(p,40)){const g=p.z>this.shore?S.sand(p.x,p.z):0;L.push({ped:p,o:p,r:.24,y0:g+.1,y1:g+(p.r?.kind==='down'?.35:p.r?.cw>.5?.7:p.kid?1.6:1.9)})}
   this.trees=this.trunks.filter(t=>near(t));for(const t of this.trees)L.push({o:t,r:t.r,y0:t.y0,y1:t.y1})
  }
  // 一顆球和場景的最深接觸:[nx,ny,nz,深度,是誰]
  contact(x,y,z,r,soft=true){
   let best=null;const T=this.t;
-  const g=this.ground(x);if(y-r<g&&y>g-1.5)best=[0,1,0,g+r-y,null];
+  const g=this.ground(x,z);if(y-r<g&&y>g-1.5)best=[0,1,0,g+r-y,null];
   for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++){
    const c=this.cells.get(i*4096+j);if(!c)continue;
    for(const k of c){
@@ -291,26 +305,27 @@ class Town{
  around(c,R){
   const o=Object.create(this),T=this.t,M=o.cells=new Map,out=(a,b,e,m)=>min(a,b,e)>m+R||max(a,b,e)<m-R;
   for(let i=Math.floor((c[0]-R)/4);i<=Math.floor((c[0]+R)/4);i++)for(let j=Math.floor((c[2]-R)/4);j<=Math.floor((c[2]+R)/4);j++){const k=i*4096+j,L=this.cells.get(k);if(L)M.set(k,L.filter(q=>{const a=q*9;return!(out(T[a+1],T[a+4],T[a+7],c[1])||out(T[a],T[a+3],T[a+6],c[0])||out(T[a+2],T[a+5],T[a+8],c[2]))}))}
-  o.live=this.live.filter(e=>abs(e.o.x-c[0])<R+7&&abs(e.o.z-c[2])<R+7);return o}
+  return own(o,this.live.filter(e=>abs(e.o.x-c[0])<R+7&&abs(e.o.z-c[2])<R+7))}
  // 不算棕熊的方盒子:倒下的人和斷掉的手腳另外用熊的身體形狀去推。當成障礙物的話,只有朋友那邊會推開,兩邊就不一樣
- get tame(){if(!this.live.some(e=>e.beast))return this;const o=Object.create(this);o.live=this.live.filter(e=>!e.beast);return o}
+ get tame(){if(!this.live.some(e=>e.beast))return this;return own(Object.create(this),this.live.filter(e=>!e.beast))}
  // 是不是在房子裡面:往四周看,看到的幾乎都是牆的背面
  buried(x,y,z){let n=0;for(let i=0;i<8;i++){const a=i*Math.PI/4+.1,h=this.ray([x,y,z],[sin(a),0,cos(a)],40,false);if(h?.back)n++;if(n+7-i<6)return false}return true}
  // 不高於 limit 的最高落腳面
  floor(x,z,limit=1e9){
-  let y=this.ground(x),n=[0,1,0],who=null,water=y<-1;const T=this.t,c=this.cells.get(Math.floor(x/4)*4096+Math.floor(z/4));
+  let y=this.ground(x,z),n=[0,1,0],who=null,water=!this.wading&&this.solid(x,z)<-1;const T=this.t,c=this.cells.get(Math.floor(x/4)*4096+Math.floor(z/4));
   if(c)for(const k of c){
    const ny=this.n[k*3+1];if(abs(ny)<.25)continue;const o=k*9,ax=T[o],az=T[o+2],e=T[o+3]-ax,f=T[o+5]-az,g=T[o+6]-ax,h=T[o+8]-az,D=e*h-g*f;if(abs(D)<1e-9)continue;
    const px=x-ax,pz=z-az,u=(px*h-g*pz)/D,v=(e*pz-px*f)/D;if(u<-1e-5||v<-1e-5||u+v>1.00001)continue;
-   const q=T[o+1]+u*(T[o+4]-T[o+1])+v*(T[o+7]-T[o+1]);if(q>limit||q<=y)continue;y=q;n=ny<0?[-this.n[k*3],-ny,-this.n[k*3+2]]:[this.n[k*3],ny,this.n[k*3+2]];water=this.wet.has(k)
+   const q=T[o+1]+u*(T[o+4]-T[o+1])+v*(T[o+7]-T[o+1]);if(q>limit||q<=y)continue;y=q;n=ny<0?[-this.n[k*3],-ny,-this.n[k*3+2]]:[this.n[k*3],ny,this.n[k*3+2]];water=false
   }
   for(const e of this.live)if(e.b){const top=e.b[3]+e.y;if(top>limit||top<=y)continue;const dx=x-e.o.x,dz=z-e.o.z,C=cos(e.o.a),s=sin(e.o.a);if(abs(C*dx-s*dz-(e.b[5]||0))<e.b[0]/2&&abs(s*dx+C*dz-e.b[4])<e.b[1]/2){y=top;n=[0,1,0];who=e.car||null;water=false}}
+  if(this.wading&&this.solid(x,z)<-1){const L=this.level(x,z),W=this.wading,deep=L-y;if(deep>0){const f=L-W.draft-(W.bob||0)+(W.rise||0);return f>y?{y:f,n:[0,1,0],car:null,water:false,swim:true,depth:deep,level:L}:{y,n,car:who,water:false,swim:false,depth:deep,level:L}}}
   return{y,n,car:who,water}
  }
  // 射線:回傳 {t,n,car} 或 null
  ray(o,d,L,soft=true,fat=0){
   let best=L,nn=null,who=null,back=false;const T=this.t,[ox,oy,oz]=o,[dx,dy,dz]=d;
-  if(dy<0)for(const g of[0,-2.3]){const t=(oy-g)/-dy;if(t>0&&t<best&&(this.ground(ox+dx*t)===g)){best=t;nn=[0,1,0];break}}
+  if(dy<0)for(const g of[.1,.05,0,-2.3]){const t=(oy-g)/-dy;if(!(t>0&&t<best))continue;const x=ox+dx*t,z=oz+dz*t,s=this.solid(x,z);if(s===g||s<-1&&!this.wading&&this.waterline(x,z)===g){best=t;nn=[0,1,0];break}}
   let cx=Math.floor(ox/4),cz=Math.floor(oz/4);const sx=dx>0?1:-1,sz=dz>0?1:-1,ix=abs(dx)>1e-9?4/abs(dx):1e9,iz=abs(dz)>1e-9?4/abs(dz):1e9;
   let tx=abs(dx)>1e-9?((cx+(sx>0?1:0))*4-ox)/dx:1e9,tz=abs(dz)>1e-9?((cz+(sz>0?1:0))*4-oz)/dz:1e9,t0=0;
   for(let q=0;q<400&&t0<best;q++){
@@ -441,7 +456,7 @@ class Bird{
   const h=this.home;this.tune();this.state='Idle';this.time=0;this.clock??=0;this.x=h.x;this.y=h.y;this.z=h.z;this.yaw=this.aimYaw=h.yaw;this.aimPitch=-.04;
   this.pitch=this.bank=this.roll=this.speed=0;this.v=[0,0,0];this.w=[0,0,0];this.launch=newLaunch();this.held=h.held||null;this.ride=null;this.spot=null;this.approach=false;
   this.phase=[-1,-1];this.tuck=[0,0];this.brake=this.gear=this.alt=this.prox=this.near=0;this.load=1;this.work=0;this.squat=this.squatV=this.shake=0;this.events=[];this.notice='';this.ttl=0;
-  this.q=[0,0,0,1];this.spin=[0,0,0];this.crashes=0;this.best=0;this.rhythm=0;this.floorY=h.y;this.floorN=[0,1,0];this.water=false;this.rustle=0;this.whooshAt=-1;this.bumpAt=-1;this.dodge=0;this.touchOn='';this.hp=HP;this.dead=false;this.jaws=null;this.hitBy=this.flung=null;this.why='';this.hurtAt=-9;this.flash=0;this.flinch=[0,0];this.rag=null;this.squash=0;this.squashV=0;this.squashN=[0,1,0];this.hov=0;this.stun=0;this.calm=0;this.hv=this.heave=0;this.stall=0;this.push=0;this.effort=0;this.going=false
+  this.q=[0,0,0,1];this.spin=[0,0,0];this.crashes=0;this.best=0;this.rhythm=0;this.floorY=h.y;this.floorN=[0,1,0];this.water=false;this.rustle=0;this.whooshAt=-1;this.bumpAt=-1;this.dodge=0;this.touchOn='';this.hp=HP;this.dead=false;this.jaws=null;this.hitBy=this.flung=null;this.why='';this.hurtAt=-9;this.flash=0;this.flinch=[0,0];this.rag=null;this.squash=0;this.squashV=0;this.squashN=[0,1,0];this.soaked=0;this.afloat=false;this.cold=0;this.hov=0;this.stun=0;this.calm=0;this.hv=this.heave=0;this.stall=0;this.push=0;this.effort=0;this.going=false
  }
  select(i){if(this.state!=='Idle'){this.say('先停下來，才能換體型');return}if(!this.profiles[i])return;this.index=i;this.tune();this.launch=newLaunch();this.say(this.profile.title.split(' · ')[0]+'鳥',1.1)}
  // Space:在地上起飛,在空中降落
@@ -462,6 +477,7 @@ class Bird{
   this.squashV+=(-900*this.squash-22*this.squashV)*dt;this.squash=clamp(this.squash+this.squashV*dt,-.12,.42);
   // 停著休息會慢慢恢復
   this.calm=this.ground?this.calm+dt:0;if(this.calm>1.5&&this.hp<HP)this.hp=min(HP,this.hp+7*dt);
+  if(this.afloat){const L=this.town.level(this.x,this.z);if(!this.ground&&this.state!=='LaunchReady'&&this.state!=='Landing'&&this.state!=='GetUp'||L<-1e6)this.afloat=false;else{if(this.town.deep(this.x,this.z,this.y)<.012){this.afloat=false;const f=this.town.floor(this.x,this.z,this.y+.1);this.y=this.floorY=f.y;this.floorN=f.n}else this.y=this.floorY=L-.04*this.a.scale;this.soaked=1;this.calm=0;if((this.cold+=dt)>5){this.cold-=.8;this.hurt(1.4,'泡在水裡太久');if(!this.dead)this.say('羽毛濕透了，快按 Space 起飛！',1.4)}}}else if(this.ground&&!this.held&&!/Launch|Landing|GetUp/.test(this.state)&&this.town.deep(this.x,this.z,this.y)>.04)this.dunk(0);else{this.cold=0;const w=this.soaked;this.soaked=max(0,w-dt/(this.ground?6:15));if(this.ground&&w>.35&&this.calm>.7){this.soaked=.3;this.shake=.5;this.emit('shake',.6);this.emit('drip')}}
   this.struck();
   if(this.ride){const o=this.ride;o.x=this.x;o.z=this.z;const t=this.carry(o);this.x=o.x;this.z=o.z;this.yaw-=t;this.aimYaw-=t;if(o.car.cat&&this.ground)this.y=this.floorY=o.car.y+o.car.box[3]}
   if(this.jaws){const h=this.jaws.at?this.jaws.at():window.PET?.preyAt?.(this.jaws);this.deadT+=dt;if(h){this.x=h.p[0];this.y=h.p[1]-this.a.center;this.z=h.p[2]}this.v=[0,0,0];this.speed=0;return} // 被貓叼著
@@ -475,6 +491,7 @@ class Bird{
  }
  // ---- 地面 ----
  walk(dx,angle){
+  if(this.afloat){const T=this.town,x=this.x-sin(angle)*dx*.95,z=this.z+cos(angle)*dx*.95,L=T.level(x,z),f=T.floor(x,z,this.y+.26);if(T.contact(x,max(f.y,this.y)+.12,z,.045))return'wall';this.x=x;this.z=z;if(f.water)this.y=this.floorY=L-.04*this.a.scale;else{this.afloat=false;this.y=this.floorY=f.y;this.floorN=f.n}return true} // 在水面上拍著翅膀往前划
   const T=this.town,x=this.x-sin(angle)*dx,z=this.z+cos(angle)*dx,f=T.floor(x,z,this.y+.26);
   if(T.contact(x,max(f.y,this.y)+.12,z,.045))return'wall';
   if(f.water||f.y<this.y-.3){this.x=x;this.z=z;return'edge'}
@@ -506,7 +523,7 @@ class Bird{
   if(go)this.leap(2.6,2.2,'Liftoff')
  }
  leap(f,up,s='Glide'){
-  const c=this.ride?.car,b=this.forward;this.v=[b[0]*f,up,b[2]*f];if(c){this.v[0]+=sin(c.a)*c.v;this.v[2]+=cos(c.a)*c.v}
+  const c=this.ride?.car,b=this.forward;this.v=[b[0]*f,up,b[2]*f];if(this.afloat){this.afloat=false;this.y+=.05;this.v[1]+=.5}if(c){this.v[0]+=sin(c.a)*c.v;this.v[2]+=cos(c.a)*c.v}
   this.held=this.ride=null;this.hov=0;this.hv=this.heave=0;this.stall=0;this.push=1.1;this.w=[0,0,0];this.phase=[0,0];this.tuck=[0,0];this.roll=0;this.approach=false;this.lift0=1;this.set(s);this.emit('leap')
  }
  // ---- 飛行 ----
@@ -550,7 +567,7 @@ class Bird{
   const c=V.sub(this.middle,[0,this.heave,0]),yawV=hypot(d[0],d[2])>.05?atan2(-d[0],d[2]):this.yaw,flat=max(.1,hypot(d[0],d[2]));
   this.aimYaw=yawV+clamp(wrap(this.aimYaw-yawV),-2.1,2.1);
   // 飛出鎮外或太高就帶回來
-  const mx=max(S.BOX.x0-95-this.x,this.x-S.BOX.x1-95,S.BOX.z0-95-this.z,this.z-S.BOX.z1-95);
+  const mx=max(S.BOX.x0-95-this.x,this.x-S.BOX.x1-95,S.BOX.z0-95-this.z,this.z-S.BOX.z1-190);
   if(mx>0){const e=wrap(atan2(this.x-S.MID.x,S.MID.z-this.z)-this.aimYaw);this.aimYaw+=clamp(e,-1,1)*3*clamp(mx/12)*dt;if(this.ttl<=0)this.say('飛出鎮外了，帶你回頭',1.4)}
   if(this.y>135)this.aimPitch=damp(this.aimPitch,-.15,3,dt);
   let pitch=lift0?max(this.aimPitch,.3):this.going?this.aimPitch:this.aimPitch-.14*(1-smooth(5,13,V0)),goal=dirOf(this.aimYaw,pitch),amax=(62+1.7*V0)*a.agility*(slow?1.5:1)*(steer?1.25:1),gain=7;
@@ -581,7 +598,7 @@ class Bird{
    if(need>now){const g=hypot(goal[0],goal[2])||1;goal=[goal[0]/g*cos(need),sin(need),goal[2]/g*cos(need)];const urge=up>now||h<R*.5;if(urge){amax=max(amax,AUTO);gain=max(gain,12)}else amax=max(amax,AUTO*.8)}
   }
   // 拍翅:越用力拍越快。加速夠快以後,拍幾下、收翅衝一小段(麻雀本來就這樣飛),貼地時不收。
-  const top=sprint?a.fast:a.walk,Vt=lift0?max(6,boost?top:0):boost?top:0;
+  const heavy=1-.42*this.soaked,top=(sprint?a.fast:a.walk)*heavy,Vt=lift0?max(6,boost?top:0):boost?top:0;
   this.rhythm+=dt;const rest=sprint&&V0>Vt*.8&&this.alt>1.6&&this.dodge<.05&&this.near<.3&&this.rhythm%.95>.74,want=slow||lift0||boost&&!tuck&&!rest,n=this.flap(dt,a.beat*(sprint?mix(1.05,.8,this.effort):mix(1.5,.95,this.effort)),want,sprint?.9:.5),beating=this.phase[0]>=0;
   // 升力:翅膀的升力和速度平方成正比,拍翅再多撐一些。撐不住體重的部分就往下沉,剩下的才能拿來轉彎。
   const weight=9.8*flat,cap=9.8*(V0/4.7)**2*(1-.6*this.tuck[0])+(beating?9.8*(lift0?3:2.2):0),sag=lift0?0:max(0,weight-cap);
@@ -594,7 +611,7 @@ class Bird{
   acc-=(boost?GRAV:9.8)*(tuck?1.9:1)*d[1]+hypot(...this.w)*V0*.035;
   const leaf=T.leaves(...c);if(leaf){acc-=V0*.5;if((this.rustle-=dt)<0){this.rustle=.07;this.emit('rustle',clamp(V0/40))}}
   const V9=V0;V0=max(.6,V0+acc*dt);if(V0>a.fast)V0=max(a.fast,V9-14*dt); // 衝刺速度就是上限,往下衝也不會超過
-  this.v=V.scale(d,V0);this.v[1]-=sag*dt;
+  this.v=V.scale(d,V0);this.v[1]-=sag*dt+(this.soaked>.05?3.4*this.soaked*dt*(this.v[1]>-1?1:0):0);
   {const l=hypot(...this.v);if(l>a.fast&&l>V0)this.v=V.scale(this.v,V0/l)}
   this.speed=V0=hypot(...this.v);this.best=max(this.best,V0);
   // 姿態
@@ -632,6 +649,7 @@ class Bird{
    if(this.dead)return;this.x+=this.v[0]*h;this.y+=(this.v[1]+this.hv)*h;this.z+=this.v[2]*h;
    for(let j=0;j<3;j++){
     const m=T.contact(this.x,this.y+a.center,this.z,a.r);if(!m)break;
+    if(!m[4]&&m[1]>.9&&!this.approach&&this.v[1]<=.05&&T.level(this.x,this.z)>this.y-.1){this.dunk(-this.v[1]);return}
     const N=m,e=m[4],cv=e?.car?[sin(e.car.a)*e.car.v,0,cos(e.car.a)*e.car.v]:[0,0,0];this.x+=N[0]*m[3];this.y+=N[1]*m[3];this.z+=N[2]*m[3];
     const rv=V.sub(this.v,cv),vn=V.dot(rv,N);if(this.hv*N[1]<0)this.hv=0;if(vn>=0)continue;const V1=hypot(...rv),s=-vn/V1;
     if(!this.approach&&!e?.ped&&(-vn>10||s>.6&&-vn>5.5)){this.crash(N,-vn,e?.car?(e.car.cat?e.car.kind==='bear'?'撞到棕熊':'撞到貓':'撞上車子'):N[1]>.6?'摔到地上':e?'撞上樹或停放的車':'撞上牆',e?.car);return}
@@ -655,6 +673,8 @@ class Bird{
   if(D<.055||h<.07&&this.y-s.y<.09)return this.touch();
   if(this.arriveT>4||this.arriveT>1&&V1<.7&&D>.6){this.approach=false;this.say('那裡過不去，換個位置',1.4)}
  }
+ // 掉進水裡:浮在水面上,羽毛濕了就不好飛
+ dunk(v){const L=this.town.level(this.x,this.z),sp=hypot(this.v[0],this.v[2]);this.rag=null;if(v>9)this.hurt((v-9)*2.2,'重重拍在水面上');if(this.dead)return;this.pitch=this.bank=this.roll=0;this.soaked=1;this.spot={x:this.x,y:L-.04*this.a.scale,z:this.z,name:'水面'};this.v=[0,0,0];this.touch();this.afloat=true;this.squatV+=clamp(v/6)*4;this.say(sp>7?'衝進水裡了！':'濕了！按 Space 起飛',1.6)}
  touch(){
   const s=this.spot;this.hv=this.heave=this.stall=0;this.impact=hypot(...this.v);this.v=[0,0,0];this.x=s.x;this.y=this.floorY=s.y;this.z=s.z;this.alt=0;this.held=s.on?s:null;this.ride=s.car?{car:s.car,x:s.x,z:s.z}:null;
   this.touchOn=s.name||s.on;this.approach=false;this.spot=null;this.phase=[-1,-1];this.speed=0;this.thud=false;this.set('Landing');this.floorN=s.n||[0,1,0];this.near=this.prox=0;this.best=0
@@ -696,7 +716,7 @@ class Bird{
   const f=T.floor(this.x,this.z,this.y+this.a.center*2+.04);this.floorY=f.y;this.floorN=f.n;this.alt=max(0,this.y+this.a.center*.5-f.y);
   if(g.hit>2.2&&this.clock-(this.bumpAt??-1)>.09){this.bumpAt=this.clock;this.emit('crash',clamp(g.hit/24,.12,.8));this.squashN=g.hitN;this.squash=max(this.squash,clamp(g.hit/70,0,.3));if(this.clock-this.lastHit>.12&&g.hit>4.5){this.lastHit=this.clock;this.hurt(g.hit**2*.09,this.flung&&this.clock-this.flung.t<4?this.flung.why:g.car?'被車撞到':'摔到地上');this.stun=max(this.stun,.5)}}
   if(this.dead){this.restT=this.speed<.25?this.restT+dt:0;return}
-  if(f.water&&this.alt<.07){this.v=[0,2.4,0];this.emit('splash',1);this.hurt(4,'掉進水裡');if(!this.dead)this.recover('濕了！');return}
+  if(f.water&&this.alt<.07&&this.time>.12){this.stun=0;this.dunk(1);return}
   if(this.stun<=0&&!g.touches&&this.alt>.4&&(k.w||k.shift||k.jump||this.time>1.1&&this.alt>1.6))return this.recover('穩住了！');
   if(g.touches&&this.speed<.4)this.restT+=dt*(k.w||k.jump?2:1);else this.restT=max(0,this.restT-dt);
   if(this.stun<=0&&this.restT>.55||this.time>9){const e=Q.turn(this.q,[0,0,1]);if(hypot(e[0],e[2])>.2)this.yaw=atan2(-e[0],e[2]);this.from={q:this.q,y:this.y+this.a.center};this.pitch=this.bank=this.roll=0;this.aimPitch=clamp(this.aimPitch,-.45,.3);this.set('GetUp')}
@@ -743,7 +763,8 @@ class Sound{
   if(n==='slam'){this.puff(120,.3,.5+.4*p,.6,.35);this.tone(62,.24,.35+.3*p,'sine',.45);this.puff(2400,.09,.12+.2*p,.5,.4);setTimeout(()=>this.ctx&&this.on&&!this.quiet&&this.puff(1750,.55,.1+.12*p,5,.72),70)} // 悶響、車殼的喀一聲、輪胎煞車
   if(n==='bump'){this.puff(1500,.14,.1+.16*p,.6,.5);this.tone(170*low,.07,.12*p+.03,'sine',.7)}
   if(n==='rustle')this.puff(2600,.09,.1+.1*p,.5,.7);
-  if(n==='splash')this.puff(900,.4,.35,.5,.4);
+  if(n==='splash'){this.puff(1100-600*p,.28+.4*p,.1+.42*p,.5,.4);if(p>.35){this.puff(260,.4+.3*p,.42*p,.6,.45);setTimeout(()=>this.ctx&&this.on&&!this.quiet&&this.puff(2100,.5,.1*p,.6,.6),120)}}
+  if(n==='swish')this.puff(620+500*p,.22,.05+.12*p,.7,1.5);
   if(n==='whoosh')this.puff(700+500*p,.3,.12+.34*p*p,.8,.35,side);
   if(n==='die'){this.tone(320,.7,.2,'triangle',.35);this.puff(150,.5,.3,.7,.5)}
   if(n==='hurt')this.tone(980,.09,.05+.1*p,'square',.6);
@@ -768,11 +789,11 @@ class Fx{
   if(n==='crash'){this.burst('feather',c,Math.round(3+p*13),1+p*2,b.v,.15);if(b.alt<.3)this.burst('dust',foot,8,1.4,b.v,.2)}
   if(n==='bump'){this.burst('feather',c,1+Math.round(p*3),1,b.v,.3);this.burst('dust',c,4,1.2,b.v,.35)}
   if(n==='rustle')this.burst('leaf',c,2+Math.round(p*4),1.6,b.v,.35);
-  if(n==='land'||n==='leap')this.burst('dust',foot,5,.5);if(n==='shake')this.burst('feather',c,2,.6);if(n==='splash')this.burst('water',foot,26,3)}
+  if(n==='land'||n==='leap')this.burst('dust',foot,5,.5);if(n==='shake')this.burst('feather',c,2,.6);if(n==='drip')this.burst('water',c,12,1.3);if(n==='splash')this.burst('water',foot,26,3)}
  step(dt,b){
   // 貼地高速飛過會捲起灰塵,貼水面會拖出水花
   if(b.air&&(b.speed>9||b.hov&&b.alt<.7)&&b.alt<1.3&&(this.wake=(this.wake||0)+dt*max(9,b.speed)*(1.4-b.alt)*1.1)>1){this.wake=0;const f=V.scale(b.v,-.012);this.burst(b.water?'water':Math.random()<.2?'leaf':'dust',[b.x+f[0],b.floorY+.03,b.z+f[2]],b.water?4:2,b.water?2.2:1.2,b.v,.22)}
-  for(const e of this.bits){e.age+=dt;const k=Math.exp(-(e.kind==='feather'?4.5:e.kind==='water'||e.kind==='blood'?1.4:e.kind==='leaf'?2.6:3.4)*dt);for(let i=0;i<3;i++)e.v[i]*=k;e.v[1]-=(e.kind==='feather'?1.6:e.kind==='water'||e.kind==='blood'?9:e.kind==='leaf'?3:.6)*dt;for(let i=0;i<3;i++)e.p[i]+=e.v[i]*dt;e.a+=e.w*dt;const g=this.town.ground(e.p[0])+.03;if(e.p[1]<g&&e.v[1]<0){e.p[1]=g;e.v=[0,0,0];e.w=0}}
+  for(const e of this.bits){e.age+=dt;const k=Math.exp(-(e.kind==='feather'?4.5:e.kind==='water'||e.kind==='blood'?1.4:e.kind==='leaf'?2.6:3.4)*dt);for(let i=0;i<3;i++)e.v[i]*=k;e.v[1]-=(e.kind==='feather'?1.6:e.kind==='water'||e.kind==='blood'?9:e.kind==='leaf'?3:.6)*dt;for(let i=0;i<3;i++)e.p[i]+=e.v[i]*dt;e.a+=e.w*dt;const g=max(this.town.solid(e.p[0],e.p[2]),this.town.level(e.p[0],e.p[2]))+.03;if(e.p[1]<g&&e.v[1]<0){e.p[1]=g;e.v=[0,0,0];e.w=0}}
   this.bits=this.bits.filter(e=>e.age<e.life)}
  tips(b,pts,dt){const on=b.air?clamp(clamp((b.speed-15)/20)*.2+(b.load-2.4)*.35):0;this.tr.forEach((t,i)=>{for(const p of t)p.age+=dt;while(t.length&&t[0].age>.2)t.shift();t.push({p:pts[i],age:0,on})})}
  vert(p,c,a){const i=this.n++;this.p.set(p,i*3);this.c.set(c,i*4);this.c[i*4+3]=a}
@@ -798,7 +819,7 @@ window.BirdGame=function(E){
  const skin='mat4 rg=bones[int(jn.x)]*wt.x+bones[int(jn.y)]*wt.y+bones[int(jn.z)]*wt.z+bones[int(jn.w)]*wt.w;',head='attribute vec4 jn,wt;uniform mat4 bones[19];\n';
  const shadeG=new THREE.CircleGeometry(1,20).rotateX(-Math.PI/2),shadeM=new THREE.MeshBasicMaterial({color:0x10151a,transparent:true,opacity:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
  function figure(rig){
-  const uni={value:rig.joints},mat=new THREE.MeshLambertMaterial({vertexColors:true}),dep=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+  const uni={value:rig.joints},mat=window.TownLook.lit({vertexColors:true,roughness:.72},{FUR:1,MATTE:1}),dep=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
   mat.onBeforeCompile=o=>{o.uniforms.bones=uni;o.vertexShader=head+o.vertexShader.replace('#include <beginnormal_vertex>',skin+'vec3 objectNormal=mat3(rg)*normal;').replace('#include <begin_vertex>','vec3 transformed=(rg*vec4(position,1.)).xyz;');o.fragmentShader=o.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=1.18;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*.17;')};
   dep.onBeforeCompile=o=>{o.uniforms.bones=uni;o.vertexShader=head+o.vertexShader.replace('#include <begin_vertex>',skin+'vec3 transformed=(rg*vec4(position,1.)).xyz;')};
   const body=new THREE.Mesh(g,mat);body.customDepthMaterial=dep;body.castShadow=true;body.frustumCulled=false;body.matrixAutoUpdate=false;
@@ -809,10 +830,6 @@ window.BirdGame=function(E){
  const LN=170,lp=new Float32Array(LN*6),seeds=Array.from({length:LN},()=>[Math.random()*30,Math.random()*15,Math.random()*30]),lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(lp,3).setUsage(THREE.DynamicDrawUsage));
  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,fog:false}));lines.frustumCulled=false;lines.renderOrder=2;
  const group=new THREE.Group();group.add(body,blob,lines,fx.mesh);group.visible=false;scene.add(group);
- // 邊緣放射模糊:只在高速時抓一次畫面,中央(鳥)保持清楚
- let shot=null;const bs=new THREE.Scene,bc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),bm=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,uniforms:{t:{value:null},k:{value:0},o:{value:new THREE.Vector2(.5,.5)}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:'varying vec2 u;uniform sampler2D t;uniform float k;uniform vec2 o;void main(){vec2 d=u-o;float r=length(d*vec2(1.25,1.)),w=smoothstep(.2,.72,r);if(w<.01)discard;vec3 c=vec3(0.);float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)/16.;for(int i=0;i<16;i++)c+=texture2D(t,u-d*k*w*(float(i)/16.+n*.8)).rgb;gl_FragColor=vec4(c/16.,w);}'});
- bs.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),bm));
 
  /* ---- 操作 ---- */
  const keys={},M1=new Set();let active=false,running=false,free=false,zoom=1,mx=0,my=0,target=null,scan=0,wasBoost=false,quiet=false;
@@ -828,11 +845,11 @@ window.BirdGame=function(E){
  const gone=()=>role==='cat'?player.dead:role==='eagle'?eagle.dead:role==='bear'?ursa.dead:bird.dead;
  function resume(){running=true;$('go').hidden=true;$('fly').hidden=false;sound.start();el.focus?.()}
  function start(){if(!free)lock();start.done=true;resume()}
- function pause(){if(!running)return;running=false;poo?.store();pooNote();clear();$('go').hidden=false;$('goT').textContent='暫停中';$('goB').textContent='點一下繼續';document.exitPointerLock?.()}
+ function pause(){if(!running)return;running=false;window.TOWN?.showQ?.();poo?.store();pooNote();clear();$('go').hidden=false;$('goT').textContent='暫停中';$('goB').textContent='點一下繼續';document.exitPointerLock?.()}
  // 第一次開麥時瀏覽器會問要不要允許,先把滑鼠放出來才按得到
  async function mic(){if(mouth.state==='off'&&running&&document.pointerLockElement){let s='prompt';try{s=(await navigator.permissions.query({name:'microphone'})).state}catch{}if(s==='prompt'){pause();net?.heard('瀏覽器會問能不能用麥克風，請按允許')}}return mouth.toggle()}
  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===el)free=false;else if(active&&running&&!free)pause()});
- $('go').addEventListener('click',e=>{if(e.target.closest('#goM,#goS,#goN,#goR0,#goP'))return;start()});
+ $('go').addEventListener('click',e=>{if(e.target.closest('#goM,#goS,#goN,#goR0,#goP,#goQ'))return;start()});
  function stand(x,z,f,yaw){const k=bird.index,h=bird.hp;bird.reset();bird.hp=h;bird.index=k;bird.tune();bird.held=null;bird.x=x;bird.z=z;bird.y=bird.floorY=f.y;bird.floorN=f.n;bird.state='Idle';bird.alt=0;bird.yaw=bird.aimYaw=yaw;bird.aimPitch=0;town.wait=0;fx.bits.length=0;snap()}
  /* ---- 換角色:麻雀和貓 ---- */
  const crash=window.TownCrash?window.TownCrash({S,tell:d=>{if(sync?.follow)net.tell(d,sync.lead)},shock:(R,c)=>E.people?.shock(R,c)}):null;bird.cars=crash;
@@ -869,22 +886,24 @@ window.BirdGame=function(E){
  // 離開現在的角色,回傳人在哪裡
  function part(){if(gone())again();target=null;$('mark').hidden=true;if(role==='cat'){const p=[...player.p];player.fp=false;player.drop();return p}if(role==='eagle'){const p=[...eagle.p];eagle.fp=false;eagle.drop();return p}if(role==='bear'){const p=[...ursa.p];ursa.fp=false;ursa.drop();return p}if(F.on)setView(false);snap();body.visible=blob.visible=lines.visible=false;return[bird.x,bird.y,bird.z]}
  const fp=()=>role==='cat'?player.fp:role==='eagle'?eagle.fp:role==='bear'?ursa.fp:F.on;
+ // 在水裡換角色:新的角色從最近的岸邊開始
+ const shore=p=>{if(!(town.deep(p[0],p[2],p[1])>.08))return p;const q=town.bank(p[0],p[2]);return q?[q[0],town.floor(q[0],q[1],1).y,q[1]]:p};
  function become(r){
   if(r===role||!ORDER.includes(r))return false;const late=t=>{bird.say(t+'還在路上，等一下再試',1.6);net?.heard?.(t+'還在載入，等一下再試');return false},v=fp();
-  if(r==='cat'){const L=player&&E.pets?.()&&town1();if(!L?.length)return late('貓');const was=part(),near=c=>hypot(c.x-was[0],c.z-was[2],c.y-was[1]),c=L.slice().sort((a,b)=>near(a)-near(b))[0];let at=null;
+  if(r==='cat'){const L=player&&E.pets?.()&&town1();if(!L?.length)return late('貓');const was=shore(part()),near=c=>hypot(c.x-was[0],c.z-was[2],c.y-was[1]),c=L.slice().sort((a,b)=>near(a)-near(b))[0];let at=null;
    if(near(c)>14)for(let i=0;i<90&&!at;i++){const q=i*2.4,d=.32*sqrt(i),x=was[0]+sin(q)*d,z=was[2]+cos(q)*d,f=town.floor(x,z,was[1]+.3);if(!f.water&&!f.car&&f.n[1]>.75&&!town.contact(x,f.y+.2,z,.15,false))at=[x,f.y,z]}
    player.fp=v;player.take(c,at,at?-bird.aimYaw:null);if(!at)bird.aimYaw=-c.a;bird.aimPitch=-.18;player.snap();role='cat'}
-  else if(r==='eagle'){if(!eagle)return false;if(!eagle.ready){eagle.load().catch(e=>{console.error(e);bird.say('老鷹載入失敗',2)});return late('老鷹')}const was=part();
+  else if(r==='eagle'){if(!eagle)return false;if(!eagle.ready){eagle.load().catch(e=>{console.error(e);bird.say('老鷹載入失敗',2)});return late('老鷹')}const was=shore(part());
    // 老鷹需要大一點的空地。附近找不到,就從雕像頭頂開始
    let at=null;for(let i=0;i<220&&!at;i++){const q=i*2.4,d=.55*sqrt(i),x=was[0]+sin(q)*d,z=was[2]+cos(q)*d,f=town.floor(x,z,was[1]+.3);if(!f.water&&!f.car&&f.n[1]>.9&&!town.contact(x,f.y+.7,z,.5,true)&&eagle.clear([-sin(bird.aimYaw),0,cos(bird.aimYaw)],4,[x,f.y,z])>=4)at=[x,f.y,z]}
    eagle.fp=v;if(at)eagle.take(at,-bird.aimYaw);else high();bird.aimPitch=-.08;eagle.snap();role='eagle'}
-  else if(r==='bear'){if(!ursa)return false;if(!ursa.ready){ursa.load().catch(e=>{console.error(e);bird.say('棕熊載入失敗',2)});return late('棕熊')}const was=part();
+  else if(r==='bear'){if(!ursa)return false;if(!ursa.ready){ursa.load().catch(e=>{console.error(e);bird.say('棕熊載入失敗',2)});return late('棕熊')}const was=shore(part());
    // 棕熊身體大,要找一塊站得下的空地
    const at=den(was[0],was[2],was[1]+.4)||den(home.x,home.z+6,1.5)||[was[0],town.floor(was[0],was[2],was[1]+.3).y,was[2]];ursa.fp=v;role='bear';ursa.take(at,-bird.aimYaw);bird.aimPitch=-.14;ursa.snap()}
-  else{const p=part();role='bird';body.visible=true;let ok=false;for(let i=0;i<60&&!ok;i++){const q=bird.aimYaw+i*2.4,d=.38+.05*i,x=p[0]+sin(q)*d,z=p[2]+cos(q)*d,f=town.floor(x,z,p[1]+.3);if(!f.water&&f.n[1]>.75&&abs(f.y-p[1])<.6&&!town.contact(x,f.y+.12,z,.07,false)){stand(x,z,f,bird.aimYaw);ok=true}}if(!ok){bird.x=p[0];bird.z=p[2];bird.respawn()}if(v)setView(true);snap()}
+  else{const p=shore(part());role='bird';body.visible=true;let ok=false;for(let i=0;i<60&&!ok;i++){const q=bird.aimYaw+i*2.4,d=.38+.05*i,x=p[0]+sin(q)*d,z=p[2]+cos(q)*d,f=town.floor(x,z,p[1]+.3);if(!f.water&&f.n[1]>.75&&abs(f.y-p[1])<.6&&!town.contact(x,f.y+.12,z,.07,false)){stand(x,z,f,bird.aimYaw);ok=true}}if(!ok){bird.x=p[0];bird.z=p[2];bird.respawn()}if(v)setView(true);snap()}
   document.body.classList.toggle('cat',role==='cat');document.body.classList.toggle('eagle',role==='eagle');document.body.classList.toggle('bear',role==='bear');for(const[k,i]of[['bird','rBird'],['cat','rCat'],['eagle','rEagle'],['bear','rBear']])$(i).ariaPressed=role===k;save('sparrow-role',role);ht=0;return true}
  // 站得下一隻熊的空地:不在房子裡、不在水上、旁邊沒有車
- function den(x0,z0,top){for(let i=0;i<420;i++){const q=i*2.4,d=.5*sqrt(i),x=x0+sin(q)*d,z=z0+cos(q)*d,f=town.floor(x,z,top);if(f.water||f.car||f.n[1]<.95||f.y>2.2||f.y<-.5)continue;if(town.contact(x,f.y+.85,z,.6,false)||town.buried(x,f.y+.8,z))continue;const a=-bird.aimYaw,s=sin(a),c=cos(a);if([.75,-.7].some(l=>town.contact(x+s*l,f.y+.85,z+c*l,.42,false)||abs(town.floor(x+s*l,z+c*l,f.y+.5).y-f.y)>.35))continue;if((bears?.wild||[]).some(w=>w.now&&hypot(w.now.x-x,w.now.z-z)<4))continue;return[x,f.y,z]}return null}
+ function den(x0,z0,top){for(let i=0;i<420;i++){const q=i*2.4,d=.5*sqrt(i),x=x0+sin(q)*d,z=z0+cos(q)*d,f=town.floor(x,z,top);if(f.water||f.car||f.n[1]<.95||f.y>2.2||f.y<-.5&&z<S.WATER.z0)continue;if(town.contact(x,f.y+.85,z,.6,false)||town.buried(x,f.y+.8,z))continue;const a=-bird.aimYaw,s=sin(a),c=cos(a);if([.75,-.7].some(l=>town.contact(x+s*l,f.y+.85,z+c*l,.42,false)||abs(town.floor(x+s*l,z+c*l,f.y+.5).y-f.y)>.35))continue;if((bears?.wild||[]).some(w=>w.now&&hypot(w.now.x-x,w.now.z-z)<4))continue;return[x,f.y,z]}return null}
  // 老鷹的起點:雕像頭頂,視野好、下面空
  function high(){const L=S.perches.filter(p=>/^雕像(頭頂|瀏海|後腦)$/.test(p.name)),R=(L.length?L:S.perches.filter(p=>p.open).slice(0,20)).map(o=>[eagle.best(o),eagle.room,o]).sort((a,b)=>b[1]-a[1])[0],[a,,o]=R;eagle.take([o.x,o.y,o.z],a,o);bird.aimYaw=-a}
  $('rBird').onclick=()=>become('bird');$('rCat').onclick=()=>become('cat');$('rEagle').onclick=()=>become('eagle');$('rBear').onclick=()=>become('bear');
@@ -951,7 +970,9 @@ window.BirdGame=function(E){
   near2.fov=68;near2.aspect=cam.aspect;near2.near=.041*bird.a.size; /* 切掉眼珠,只留喙 */near2.updateProjectionMatrix();near2.matrixWorld.copy(cam.matrixWorld);near2.matrixWorldInverse.copy(cam.matrixWorldInverse);
   const a=gl.autoClear,u=scene.autoUpdate;gl.autoClear=false;scene.autoUpdate=false;gl.clearDepth();gl.render(scene,near2);gl.autoClear=a;scene.autoUpdate=u
  }
- function camera(dt){
+ // 鏡頭不會掉到水面下
+ function camera(dt){const r=camera_(dt),L=town.level(cam.position.x,cam.position.z)+(role==='bird'?.05:.09);if(L>-1e6&&cam.position.y<L&&cam.position.y>L-3.5){cam.position.y=L;cam.updateMatrixWorld()}return r}
+ function camera_(dt){
   if(role==='cat')return player.camera(dt,cam,zoom,view);if(role==='eagle')return eagle.camera(dt,cam,zoom,view,calm);if(role==='bear')return ursa.camera(dt,cam,zoom,view,calm);
   if(F.on)return eyes(dt);
   const b=bird,sp=b.speed,fast=smooth(7,33,sp),air=b.flying||b.state==='Tumble';K.t+=dt;
@@ -996,7 +1017,7 @@ window.BirdGame=function(E){
    for(const[a,p,s]of bird.events){fx.event(a,p,bird);sound.event(a,p,s,bird);if(a==='crash'||a==='bump'&&p>.4)K.kick=max(K.kick,p)}bird.events.length=0;fx.step(dt,bird);poo?.update(dt);bird.tailUp=damp(bird.tailUp||0,0,5,dt);if(eagle)eagle.tailUp=damp(eagle.tailUp||0,0,4,dt);
    if((scan-=dt)<0){scan=.12;target=role==='eagle'?(eagle.mode==='air'&&!eagle.goal?eagle.quarry?.(cam)||eagle.pick(cam):null):bird.air&&!bird.approach&&bird.speed<15?pick():null}
   }
-  net?.update(dt);
+  net?.update(dt);water?.update(running?dt:0);
   sound.update(role==='eagle'?eagle.ear:role==='bear'?ursa.ear:bird,mouth.state==='on'&&!net?.room,!running);
   if(role==='cat'){mouth.sample(dt,0);if(!running)player.pose(dt);return}
   if(role==='eagle'){mouth.sample(dt,0);if(!running)eagle.pose(0);specks(dt);return}
@@ -1005,17 +1026,22 @@ window.BirdGame=function(E){
   const b=bird,mm=drawn=place(b,me,true);body.visible=!b.jaws;if(b.jaws)blob.visible=false;
   fx.tips(b,['left','right'].map(k=>M.point(M.mul(mm,rig.world[rig.id[rig.map[k][2]]]),[0,.17,0]).slice(0,3)),dt);
  }
- function wind(dt){ // 畫面定案後再擺風絲和碎片
+ /* 誰在水邊、水裡(town/water.js 用來推水波、濺水花)。自己、朋友、熊、泡在水裡的人和手腳、站在淺水的路人 */
+ if(window.TownWade)window.TownWade.S=S;const water=window.TownWater?window.TownWater({THREE,gl,U:window.TownLook?.U,town,fx,sound,bird,ear:()=>active?[bird.x,bird.y,bird.z]:cam.position.toArray(),bodies(){
+  const o=[],e=active?[bird.x,bird.y,bird.z]:cam.position.toArray(),far=(x,z,R=45)=>abs(x-e[0])>R||abs(z-e[2])>R,K={bird:[.055,.1,.22],cat:[.15,.3,.8],eagle:[.32,.5,1.1],bear:[.55,1.15,3]},add=(id,k,p,fly)=>{const[r,h,m]=K[k];o.push({id,x:p[0],y:p[1],z:p[2],r,h,m,fly})};
+  if(active){if(role==='bird')add('me','bird',[bird.x,bird.y-(bird.afloat?.03:0),bird.z],bird.flying);else if(role==='cat')add('me','cat',player.limp?add3(player.limp.c,-.14):player.p);else if(role==='eagle')add('me','eagle',eagle.limp?add3(eagle.limp.c,-.2):eagle.p,eagle.flying);else if(ursa?.bear)add('me','bear',ursa.bear.limp?add3(ursa.bear.limp.c,-.5):ursa.bear.p)}
+  if(net)for(const m of net.mates.values())if(m.seen&&!m.p.idle&&!far(m.p.x,m.p.z))add('m'+m.id,m.isBear?'bear':m.isCat?'cat':m.isEagle?'eagle':'bird',[m.p.x,m.p.y-(m.isBear?.8:m.isEagle?.4:m.isCat?.12:.03),m.p.z],!m.isCat&&!m.isBear);
+  const P=E.people;if(P)for(const p of P.folk){if(p.st==='in'||far(p.x,p.z,40))continue;const D=p.r?.doll;if(D){if(town.waterline(D.c[0],D.c[2])>-1e6)o.push({id:'d'+p.fi,x:D.c[0],y:D.c[1]-.16,z:D.c[2],r:.3,h:.35,m:1.7})}else if(p.z>town.shore+36){const y=S.sand(p.x,p.z);if(y<S.WATER.sea+.2)o.push({id:'p'+p.fi,x:p.x,y,z:p.z,r:.17,h:1.7,m:.8})}}
+  for(const c of E.pets?.()?.list||[])if(c.raft&&!c.player&&!c.away&&!far(c.x,c.z))add('c'+c.id,'cat',[c.x,c.y,c.z]);
+  for(const b of harm?.limbs?.bits||[]){const q=b.X[0];if(!far(q[0],q[2],30)&&town.waterline(q[0],q[2])>-1e6)o.push({id:b,x:q[0],y:q[1]-.06,z:q[2],r:.12,h:.2,m:.5})}
+  return o}}):null,add3=(p,y)=>[p[0],p[1]+y,p[2]];
+ function wind(dt){ water?.draw(dt,active?[bird.x,0,bird.z]:[cam.position.x,0,cam.position.z]); // 畫面定案後再擺風絲和碎片
   const s=soar(),k=calm?0:clamp((s-12)/20),fv=soarV();lines.visible=k>.01&&E.level()<4;
   if(lines.visible){const p=cam.position,L=.018+.02*k,w=[30,15,30],q=[p.x,p.y,p.z];for(let i=0;i<LN;i++){for(let j=0;j<3;j++){const b=q[j]-w[j]/2,x=b+(((seeds[i][j]-b)%w[j])+w[j])%w[j];lp[i*6+j]=x;lp[i*6+3+j]=x-fv[j]*L}}lg.attributes.position.needsUpdate=true;lines.material.opacity=.42*k}
   fx.draw(cam)
  }
- function post(){blur();if(active&&role==='bird'&&F.on&&body.layers.mask===2)self();if(active)window.FirstPerson.draw(gl,scene,cam)}
- function blur(){
-  if(calm||!active||E.level()>1)return;const k=smooth(16,38,soar());if(k<.03)return;
-  const c=gl.domElement,w=c.width,h=c.height;if(!shot||shot.image.width!==w||shot.image.height!==h){shot?.dispose();shot=new THREE.DataTexture(null,w,h,THREE.RGBFormat);shot.minFilter=shot.magFilter=THREE.LinearFilter;shot.generateMipmaps=false;bm.uniforms.t.value=shot}
-  gl.copyFramebufferToTexture(new THREE.Vector2(0,0),shot);bm.uniforms.k.value=.17*k;const a=gl.autoClear;gl.autoClear=false;gl.render(bs,bc);gl.autoClear=a
- }
+ function post(){if(active&&role==='bird'&&F.on&&body.layers.mask===2)self();if(active)window.FirstPerson.draw(gl,scene,cam)}
+
  // 上升氣流裡往上飄的細塵,讓你看得出來哪裡有風可以爬升(只有老鷹看得到)
  const SN=240,sg=new THREE.BufferGeometry(),sp=new Float32Array(SN*3),SD=Array.from({length:SN},()=>[Math.random(),Math.random()*TAU,Math.random()]);sg.setAttribute('position',new THREE.BufferAttribute(sp,3).setUsage(THREE.DynamicDrawUsage));
  const dust=new THREE.Points(sg,new THREE.PointsMaterial({color:0xfff6da,size:.34,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true}));dust.frustumCulled=false;dust.visible=false;group.add(dust);
@@ -1067,8 +1093,8 @@ window.BirdGame=function(E){
   if(!gone())bird.say(o.why+'！',1.6);bird.flash=max(bird.flash||0,.4)}
  if(window.BEAR?.town&&E.people){
   const lanes=S.edges.map(e=>{const a=e.A,b=e.B,m=.2;return e.k%2?[min(a.x,b.x)-a.hv,max(a.x,b.x)+b.hv,a.z-e.h-m,a.z+e.h+m]:[a.x-e.h-m,a.x+e.h+m,min(a.z,b.z)-a.hh,max(a.z,b.z)+b.hh]}),walk=(x,z)=>!lanes.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3])&&!S.solids.some(b=>x>b.x0-.15&&x<b.x1+.15&&z>b.z0-.15&&z<b.z1+.15);
-  E.people.solid=(x,y,z,r,all)=>{const c=town.contact(x,y,z,r,false);return c&&(all?c[1]<.7:true)?c:null};E.people.crashed=(c,v)=>{fx.burst('dust',[c.x,.25,c.z],8+min(10,v|0),1.4);if(v>2&&hypot(c.x-bird.x,c.z-bird.z)<30)sound.event('step',1,0,{...bird})};E.people.land=(x,z)=>{const f=town.floor(x,z,.9);return f.water||f.y<-.3?null:f.y};E.people.off=(x,z)=>!walk(x,z);
-  E.people.way=(x,z,road)=>{if(road?S.solids.some(b=>x>b.x0-.15&&x<b.x1+.15&&z>b.z0-.15&&z<b.z1+.15):!walk(x,z))return false;const f=town.floor(x,z,.75);return!f.water&&f.y>-.3&&!town.contact(x,f.y+.85,z,.24,false)};
+  E.people.solid=(x,y,z,r,all)=>{const c=town.contact(x,y,z,r,false);return c&&(all?c[1]<.7:true)?c:null};E.people.crashed=(c,v)=>{fx.burst('dust',[c.x,.25,c.z],8+min(10,v|0),1.4);if(v>2&&hypot(c.x-bird.x,c.z-bird.z)<30)sound.event('step',1,0,{...bird})};const bed=town.wade({draft:99});E.people.land=(x,z)=>{const f=bed.floor(x,z,.9);return f.y<-.3&&z<S.WATER.z0&&!f.depth||f.depth>1.3?null:f.y};E.people.off=(x,z)=>!walk(x,z);
+  E.people.way=(x,z,road)=>{if(road?S.solids.some(b=>x>b.x0-.15&&x<b.x1+.15&&z>b.z0-.15&&z<b.z1+.15):!walk(x,z))return false;const f=town.floor(x,z,.75);return!f.water&&(f.y>-.3||z>S.WATER.z0)&&!town.contact(x,f.y+.85,z,.24,false)};
   bears=window.BEAR.town({S,scene,cam,town,people:E.people,fx,sound,cars:crash,harm:()=>harm,cats:()=>town1(),ear:()=>active?[bird.x,bird.y,bird.z]:cam.position.toArray(),me:selfAt,mates:others,mateBears:()=>net?[...net.mates.values()].filter(m=>m.isBear&&m.seen&&m.bear&&!m.p.idle).map(m=>m.bear):[],mine:()=>role==='bear'&&ursa?.on?ursa.bear:null,hitMe,tell:(d,id)=>net?.tell(d,id),lead:()=>sync?.lead,boss:()=>!sync?.follow,time:()=>sync.time(),note:(t,s)=>bird.say(t,s||1.8),allowed:walk});
   ursa=new window.BEAR.Player({people:()=>E.people,bird,town,scene,game:bears.game,body:bears.body,note:(t,s)=>bird.say(t,s||1.8),ref:()=>'p'+(sync?.me||''),voice:()=>mouth.level});bears.ready.catch(e=>console.error('棕熊沒有載入',e))}
  function birds(dt){crash?.keep();if(!active)net?.watch(dt);if(!flock)return;flock.update(dt);const H=[];for(const c of[...town1(),...mateCats()])if(c.prey&&c.group.visible){const h=window.PET.preyAt(c);if(h)H.push({...h,s:c.prey.s,k:c.prey.kind})}for(const h of eagle?.held_?.()||[])H.push(h);if(net)for(const m of net.mates.values())if(m.isEagle&&m.seen&&m.prey)H.push(m.prey);flock.draw(cam,H);harm?.update(dt);harm?.paint(cam,dt);bears?.update(dt)}
@@ -1076,6 +1102,8 @@ window.BirdGame=function(E){
  const near1={me:()=>'p'+(sync?.me||''),mine:()=>role==='cat'?player.cat:null,cats,boss:()=>!sync?.follow,tell:d=>net?.tell(d),before:()=>net?.before(),
   thing:k=>typeof k!=='string'?null:k[0]==='n'?E.pets?.()?.list[+k.slice(1)]||null:k==='p'+sync?.me?(role==='cat'?player.cat:null):(m=>m?.isCat&&m.cat?asCat(m):null)(mateOf(k)),
   bears:()=>bears?.bears()||[],
+  // 自己的身體在哪裡、多大(動態模糊用:自己跟著鏡頭走,不能糊掉)。第一人稱時身體另外畫,不用管
+  body(){if(!active||(role==='bird'?F.on:role==='cat'?player.fp:role==='eagle'?eagle.fp:ursa?.fp))return null;if(role==='bird')return{p:[...bird.middle],r:.22,foot:bird.y+.006};if(role==='cat')return{p:[player.show[0],player.show[1]+.16,player.show[2]],r:.55,foot:player.mode==='ground'?player.show[1]+.02:-99};if(role==='eagle'){const p=eagle.showP||eagle.p;return{p:[p[0],p[1]+.2,p[2]],r:1.35,foot:eagle.flying?-99:p[1]+.02}}const p=ursa.bear.show||ursa.bear.p;return{p:[p[0],p[1]+.75,p[2]],r:1.5,foot:p[1]+.05}},
   where:k=>k?.[0]==='b'?(w=>w&&[w.x,w.y+.4,w.z])(bears?.wild[+k.slice(1)]?.now):k==='p'+(sync?.me||'')?[bird.x,bird.y,bird.z]:(m=>m?.seen?[m.p.x,m.p.y,m.p.z]:null)(mateOf(k)),
   // 攻擊的人是誰、在哪裡;反擊打到了怎麼辦(只有自己的電腦決定自己有沒有受傷)
   foe(k){if(typeof k!=='string')return null;const B=(b,hp)=>{const p=b.motion?.body?.gp[4]?b.mouth():[b.x,b.y+1,b.z],f=b.facing;return{kind:'bear',p,v:f.map(q=>q*b.v),r:.4,mood:b.mood||0,ref:k,hp,pts:[[p,.3,true],[[b.x+f[0]*.25,b.y+.75,b.z+f[2]*.25],.42],[[b.x-f[0]*.5,b.y+.72,b.z-f[2]*.5],.42]]}};if(k[0]==='b'){const w=bears?.wild[+k.slice(1)],q=w?.now;return q&&!q.dead?B(q,clamp((w.bear?.hp??260)/260)):null}
@@ -1088,6 +1116,6 @@ window.BirdGame=function(E){
   else if(k?.[0]==='b'&&!sync?.follow){const w=bears?.wild[+k.slice(1)];if(!w||w.follow)return;w.bear.hurt(o.n*(o.npc?.7:1),o.why,o.by,!!o.npc);w.mind.hurt(o.by,o.n);if(w.bear.grip&&Math.random()<o.let*2)w.bear.unhand()}},
   birds(){const o=[],ref='p'+(sync?.me||'');if(active&&running){if(role==='bird'&&!bird.dead)o.push({ref,x:bird.x,y:bird.y,z:bird.z,speed:bird.speed,near:.55});else if(role==='eagle'&&eagle.flying)o.push({ref,x:eagle.p[0],y:eagle.p[1]+.3,z:eagle.p[2],speed:hypot(...eagle.v),near:1.5,big:true})}
    if(net)for(const m of net.mates.values())if(m.seen&&!m.isCat&&!m.isBear&&!m.p.dead&&!m.p.idle)o.push({ref:'p'+m.key,x:m.p.x,y:m.p.y-(m.isEagle?.1:0),z:m.p.z,speed:m.p.speed,near:m.isEagle?1.5:.55,big:!!m.isEagle});return o}};
- return{chart,harm,people:E.people,sync,seen:near1,flock,birds,easy,nab,warn,snatch,poo,relieve,net,bird,town,rig,fx,sound,mouth,mic,player,eagle,get ursa(){return ursa},get bears(){return bears},hitMe,den,become,high,pick:()=>target,idle:dt=>player?.on&&player.pose(dt),get role(){return role},enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
+ return{chart,harm,water,people:E.people,sync,seen:near1,flock,birds,easy,nab,warn,snatch,poo,relieve,net,bird,town,rig,fx,sound,mouth,mic,player,eagle,get ursa(){return ursa},get bears(){return bears},hitMe,den,become,high,pick:()=>target,idle:dt=>player?.on&&player.pose(dt),get role(){return role},enter,leave,update,camera,wind,post,hud,start,pause,keys,K,F,setView,snap,get active(){return active},get running(){return running},set running(v){running=v}}
 };
 })();

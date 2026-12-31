@@ -10,7 +10,7 @@ const frame=(group,p,q,k)=>{const[x,y,z,w]=q,e=group.matrix.elements;e[0]=k*(1-2
 class Bear{
  /* E:{town, people, harm, fx, sound, cars, note?, strike(bear,事件,前一刻的形狀,這一刻的形狀,h), body?(撞到東西)…} */
  constructor(E,kit,ref){
-  this.E=E;this.ref=ref;this.kind='bear';this.cat=true;this.t_='bear';this.profile=kit.profile;this.motion=new BEAR.Motion(kit.model,kit.profile);this.group=this.motion.body.group;this.group.matrixAutoUpdate=false;this.box=kit.profile.box;this.town=Object.create(E.town);this.town.live=[];this.town.trees=[];this.town.wait=0;
+  this.E=E;this.ref=ref;this.kind='bear';this.cat=true;this.t_='bear';this.profile=kit.profile;this.motion=new BEAR.Motion(kit.model,kit.profile);this.group=this.motion.body.group;this.group.matrixAutoUpdate=false;this.box=kit.profile.box;this.town=Object.create(E.town);if(ref==='p'&&window.TownWade)this.town.wading=this.sw=new window.TownWade('bear');this.town.live=[];this.town.trees=[];this.town.wait=0;
   this.hp=this.profile.play.hp;this.stamina=1;this.seen=2;this.drive={dir:null,go:0,hard:false,look:[0,0,1]};this.hulls=this.profile.hull.map(([b,z,y,r])=>({b:this.motion.m.id[b],f:z,x:0,z:0,y,r,head:b==='Head'}));this.id=++count}
  get x(){return this.p[0]} get y(){return this.p[1]} get z(){return this.p[2]} get facing(){return[sin(this.a),0,cos(this.a)]}
  get speed(){return abs(this.v)} get tired(){return this.blown?1:1-smooth(.05,.35,this.stamina)} get up(){return this.act?.clip==='RearUp'&&this.act.t>.7&&this.act.t<3.4}
@@ -30,7 +30,7 @@ class Bear{
  get fighting(){return!!this.act?.c.jaw&&this.act.t<this.act.c.exit}
  // o:{target:[x,y,z] 對準哪裡, scale 轉身的幅度, keep 站著不放, force}
  start(clip,o={}){
-  const c=this.profile.acts[clip];if(!c||this.mode!=='ground'||this.limp)return false;
+  const c=this.profile.acts[clip];if(!c||this.mode!=='ground'||this.limp)return false;if(this.sw?.swim&&!/Bite|Flinch|Swipe|Turn/.test(clip)){this.tell('在水裡站不起來');return false}
   if(!this.free&&!o.force){if(!this.act||this.grip)return false;if(this.act.clip==='RearUp')this.act.keep=false;if(this.act.clip!==clip||this.act.t>.35)this.next={clip,o,till:this.t+(this.act.clip==='RearUp'?2.4:.5)};return false} // 先記著,收力做完就接
   if(c.cost&&this.stamina<c.cost*.7&&!o.force){this.tell('太累了，先喘口氣');return false}
   if(c.cost)this.stamina=max(0,this.stamina-c.cost);const r=this.motion.k.root[clip];let t=0,ex=0;
@@ -73,7 +73,7 @@ class Bear{
   // 體力
   const run=BEAR.events.Run.speed,W=P.wind,v=this.v;this.stamina=clamp(this.stamina+h*(this.act&&this.act.c.cost?0:v>run+.25?-W.charge*smooth(run,BEAR.events.Charge.speed,v)-W.run:v>3?-W.run:v>.2?W.walk:W.rest));if(this.stamina<=.015&&!this.blown){this.blown=true;this.tell('沒力氣了，要喘一下')}else if(this.blown&&this.stamina>W.back)this.blown=false}
  walk(h){
-  if(this.drive.back||this.v<0)return this.reverse(h);const P=this.profile,M=P.move,D=this.drive,e=BEAR.events,fast=e.FastWalk.speed;let want=this.rising?0:max(0,D.go);if(this.blown)want=min(want,fast);
+  if(this.drive.back||this.v<0)return this.reverse(h);const P=this.profile,M=P.move,D=this.drive,e=BEAR.events,fast=e.FastWalk.speed;let want=this.rising?0:max(0,D.go);if(this.blown)want=min(want,fast);if(this.sw)want=min(want,this.sw.cap(D.go>2.4));
   const goal=this.rising?null:D.dir,err=goal==null?0:wrap(goal-this.a),E=abs(err),v=this.v;
   // 站著要轉很多:原地踏步轉身
   if(goal!=null&&v<.32&&E>.92&&!this.act){const half=E<1.12,s=half?clamp(E/.77,.8,1.4):clamp(E/1.571,.75,1.12);if(this.start(err>0?'Turn_L':'Turn_R',{scale:s,half}))return this.acting(h)}
@@ -93,15 +93,15 @@ class Bear{
  bonk(n,v){this.bumpAt=this.t;const c=add(this.p,this.facing,.95);this.E.fx?.burst('dust',[c[0],this.p[1]+.8,c[2]],10,1.4);this.cry('slam',clamp(v/7,.3,1));this.kick=1;this.v*=.15;this.acc=0;if(n[4]?.car&&!n[4].car.cat)this.E.cars?.stop(n[4].car,2.4);this.start('Flinch',{force:true});if(v>5)this.hurt((v-5)*9,'撞上牆')}
  // 腳下:前後兩個支點的高度決定身體多高、多斜
  footing(q,h){
-  const T=this.town,M=this.profile.move,f=this.facing,y0=this.p[1]+M.step,at=d=>T.floor(q[0]+f[0]*d,q[2]+f[2]*d,y0),F=at(.55),B=at(-.6),C=at(0),low=g=>this.p[1]-g.y>M.edge||g.water;
-  if(F.water||low(F)&&!low(C)){if(this.v<3.5||F.water||this.act){this.v=0;this.acc=0;if(this.act)this.act.ex=0;this.tell(F.water?'前面是水':'前面是落差');const s=low(B)?0:.25*h;q=[this.p[0]-f[0]*s,this.p[1],this.p[2]-f[2]*s];if(low(at(0)))this.fall();else{this.p=q;return}}}
-  if(low(C)&&low(F)){this.p=q;this.fall();return}
+  const T=this.town,M=this.profile.move,f=this.facing,y0=this.p[1]+M.step,at=d=>T.floor(q[0]+f[0]*d,q[2]+f[2]*d,y0),F=at(.55),B=at(-.6),C=at(0),low=g=>this.p[1]-g.y>M.edge||g.water,W=this.sw;if(W){W.at(C,h);W.drift(q,h)}
+  if(F.water||low(F)&&!low(C)&&!(F.depth>.7&&this.drive.go>0)){if(this.v<3.5||F.water||this.act){this.v=0;this.acc=0;if(this.act)this.act.ex=0;this.tell(F.water?'前面是水':'前面是落差');const s=low(B)?0:.25*h;q=[this.p[0]-f[0]*s,this.p[1],this.p[2]-f[2]*s];if(low(at(0)))this.fall();else{this.p=q;return}}}
+  if(low(C)&&(low(F)||F.depth>.7)){this.p=q;this.fall();return}
   if(C.n[1]<M.tip&&F.n[1]<M.tip){this.v=0;return}
-  const yf=low(F)?C.y:F.y,yb=low(B)?C.y:B.y,Y=max((yf+yb)/2,C.y-.12);this.grade=damp(this.grade,clamp((yf-yb)/1.15,-1,1),6,h);this.tilt=damp(this.tilt,atan2(yf-yb,1.15),9,h);this.p=[q[0],damp(this.p[1],Y,16,h),q[2]];this.car=C.car&&!C.car.cat?C.car:null;
-  if(!C.car&&!C.water&&C.n[1]>.9&&this.p[1]>-.4&&abs(yf-yb)<.1)this.safe=[...this.p]}
- fall(){this.mode='air';this.vy=0;this.act=this.next=null;this.airT=0;const y=this.town.floor(this.p[0],this.p[2],this.p[1]-.3);if(!y.water&&sqrt(2*G*max(0,this.p[1]-y.y))>this.profile.play.safe)this.lose([this.facing[2]*1.6,0,-this.facing[0]*1.6])}
+  const yf=low(F)?C.y:F.y,yb=low(B)?C.y:B.y,Y=max((yf+yb)/2,C.y-.12);this.grade=damp(this.grade,clamp((yf-yb)/1.15,-1,1),6,h);this.tilt=damp(this.tilt,W?.swim?.17:atan2(yf-yb,1.15),W?.swim?3:9,h);this.p=[q[0],damp(this.p[1],Y,16,h),q[2]];this.car=C.car&&!C.car.cat?C.car:null;
+  if(!C.car&&!C.water&&!C.depth&&C.n[1]>.9&&this.p[1]>-.4&&abs(yf-yb)<.1)this.safe=[...this.p]}
+ fall(){this.mode='air';this.vy=0;this.act=this.next=null;this.airT=0;const y=this.town.floor(this.p[0],this.p[2],this.p[1]-.3);if(!y.water&&!(y.depth>.6)&&sqrt(2*G*max(0,this.p[1]-y.y))>this.profile.play.safe)this.lose([this.facing[2]*1.6,0,-this.facing[0]*1.6])}
  drop(h){const f=this.facing;this.airT+=h;this.vy-=G*h;const q=[this.p[0]+f[0]*this.v*h,this.p[1]+this.vy*h,this.p[2]+f[2]*this.v*h];if(this.block(q))this.v*=1-min(1,8*h);const g=this.town.floor(q[0],q[2],this.p[1]+.2);
-  if(q[1]<=g.y){if(g.water){this.splash(g.y);return}q[1]=g.y;this.p=q;this.mode='ground';const hit=-this.vy;this.vy=0;this.v*=.6;this.motion.leanV[3]+=min(1.6,hit*.22);this.kick=clamp(hit/9);this.cry('thud',clamp(hit/7,.3,1));this.E.fx?.burst('dust',add(q,UP,.05),Math.round(6+hit*2),.8+hit*.12);const n=this.pain(hit);if(n>1)this.hurt(n,'從高處摔下來');return}this.p=q}
+  if(q[1]<=g.y){if(g.water){this.splash(g.y);return}q[1]=g.y;this.p=q;this.mode='ground';let hit=-this.vy;this.vy=0;if(g.depth>.15&&this.sw){this.sw.plunge(hit);this.v*=.8;hit*=max(0,1-g.depth/.8);if(hit<1)return}this.v*=.6;this.motion.leanV[3]+=min(1.6,hit*.22);this.kick=clamp(hit/9);this.cry('thud',clamp(hit/7,.3,1));this.E.fx?.burst('dust',add(q,UP,.05),Math.round(6+hit*2),.8+hit*.12);const n=this.pain(hit);if(n>1)this.hurt(n,'從高處摔下來');return}this.p=q}
  splash(y){this.E.sound?.event('splash',1,0,this.ear);this.E.fx?.burst('water',[this.p[0],y+.05,this.p[2]],34,3.4);this.say('掉進水裡，爬回岸上了');const s=this.stamina,H=this.hp,f=this.flash;this.place(this.safe,this.a);this.hp=H;this.flash=f;this.stamina=max(0,s-.15);this.mode='ground'}
 
  /* ---- 每一格 ---- */
@@ -118,11 +118,12 @@ class Bear{
  animate(dt,commit){
   const P=this.profile,D=this.drive,A=this.act,up=this.mode==='air'?UP:[-sin(this.a)*sin(this.tilt),cos(this.tilt),-cos(this.a)*sin(this.tilt)];this.high=this.p[1];this.q=Q.basis(up,this.facing);this.show=[...this.p];
   const T=this.town,y0=this.p[1],air=this.mode==='air';
-  this.last={place:this.where,a:this.a,v:this.grip?this.v:max(0,this.v),w:this.w,acc:A?0:this.acc,look:this.grip?[0,0,0]:D.look,jaw:this.grip||this.morsel?max(.3,this.voice||0):this.voice||0,act:A?{id:A.id,clip:A.clip,t:A.t,scale:A.scale}:null,aim:this.grip?A?[A.aim[0]+this.grip.aim[0],min(A.aim[1],this.grip.aim[1])]:this.grip.aim:A?A.aim:null,tired:this.tired,ground:air?null:w=>T.floor(w[0],w[2],y0+P.move.step).y};
-  this.motion.update(dt,this.last,this.seen,commit);if(this.seen)this.measure();if(commit){if(this.ease&&this.ease.step(dt,this.show,this.q,P.scale))this.ease=null;frame(this.group,this.show,this.q,P.scale)}
+  this.last={place:this.where,a:this.a,v:this.grip?this.v:max(this.sw?.swim?.8:0,this.v),w:this.w,acc:A?0:this.acc,look:this.grip?[0,0,0]:D.look,jaw:this.grip||this.morsel?max(.3,this.voice||0):this.voice||0,act:A?{id:A.id,clip:A.clip,t:A.t,scale:A.scale}:null,aim:this.grip?A?[A.aim[0]+this.grip.aim[0],min(A.aim[1],this.grip.aim[1])]:this.grip.aim:A?A.aim:null,tired:this.tired,ground:air?null:w=>T.floor(w[0],w[2],y0+P.move.step).y};
+  this.motion.update(dt,this.last,this.seen,commit);if(this.seen)this.measure();if(commit){if(this.ease&&this.ease.step(dt,this.show,this.q,P.scale))this.ease=null;frame(this.group,this.show,this.sw?.roll?Q.mul(this.q,Q.axis(0,0,1,this.sw.roll*.7)):this.q,P.scale)}
   const B=this.motion.body,c=B.pos(this.motion.b.chest),r=Q.rot(this.q,[c[0]*.5,c[1]*.92,c[2]*.5-.1]);this.mid=this.seen?add(this.show,r):add(this.show,UP,.85)}
  // 腳步、跺地、煞車、落地
- sounds(){const A=this.act,M=this.motion;if(A)for(const e of A.ev)if(e.t>A.t0&&e.t<=A.t&&/stomp|brake|landing|paw/.test(e.id)){const w=this.paw(e.bone),big=e.id.startsWith('stomp')||e.id==='landing';this.cry('thud',big?1:.6,w);this.E.fx?.burst('dust',[w[0],this.p[1]+.03,w[2]],big?9:12,big?1.1:1.5,e.id==='brake'?this.facing.map(v=>v*3):[0,0,0]);if(big)this.kick=max(this.kick,.35);this.event?.(e.id,w)}
+ sounds(){const A=this.act,M=this.motion;if(this.sw?.depth>.2){M.steps.length=0;return} // 水裡沒有腳步聲,水聲在 town/water.js
+if(A)for(const e of A.ev)if(e.t>A.t0&&e.t<=A.t&&/stomp|brake|landing|paw/.test(e.id)){const w=this.paw(e.bone),big=e.id.startsWith('stomp')||e.id==='landing';this.cry('thud',big?1:.6,w);this.E.fx?.burst('dust',[w[0],this.p[1]+.03,w[2]],big?9:12,big?1.1:1.5,e.id==='brake'?this.facing.map(v=>v*3):[0,0,0]);if(big)this.kick=max(this.kick,.35);this.event?.(e.id,w)}
   while(M.steps.length){const s=M.steps.shift(),v=abs(this.v),p=clamp(.1+v*.075,0,.6),w=M.legs[s.leg].W;this.cry('step',p,w);if(v>3||this.braking)this.E.fx?.burst('dust',[w[0],this.p[1]+.02,w[2]],this.braking?5:2,this.braking?1.2:.6,this.facing.map(q=>q*v*(this.braking?.5:-.15)));if(v>3.4)this.kick=max(this.kick,.05+.02*v)}}
  paw(bone){return this.motion.point(this.where,bone,[0,-.05,.06])}
 
@@ -151,7 +152,8 @@ class Bear{
    this.rest=L.touches&&L.speed<.45?this.rest+dt:max(0,this.rest-dt)}
   const p=L.c,g=this.town.floor(p[0],p[2],p[1]+.15);this.p=[p[0],max(g.y,p[1]-.5),p[2]];this.v=hypot(L.vel[0],L.vel[2]);this.mid=[...p];this.a=L.heading(this.a);
   if(g.water&&p[1]<g.y+.3&&!this.dead){this.limp=null;this.splash(g.y);return}
-  if(!this.dead&&(L.down>.9&&L.speed<1.1&&L.touches&&L.over().t**2<.3||L.down>6||L.t>10)){L.show(false);const at=[p[0],g.y,p[2]],a=L.heading(this.a);const up=new PET.Ease(this.motion,p,[0,0,0,1],this.profile.scale,1.5),H=this.hp,s=this.stamina,f=this.flash,t=this.t,S=this.safe;this.place(at,a);this.ease=up;this.hp=H;this.stamina=s;this.flash=f;this.t=t;this.safe=S;const q=[...this.p];this.block(q);this.p=q;this.p[1]=this.town.floor(q[0],q[2],p[1]+.3).y;this.animate(0,true);return}
+  this.soakT=L.afloat&&g.swim?(this.soakT||0)+dt:0;if(g.depth&&!this.dead)this.sw?.at(g,dt);
+  if(!this.dead&&(L.down>.9&&L.speed<1.1&&L.touches&&L.over().t**2<.3||L.down>6||L.t>10||this.soakT>1)){L.show(false);const at=[p[0],g.y,p[2]],a=L.heading(this.a);const up=new PET.Ease(this.motion,p,[0,0,0,1],this.profile.scale,1.5),H=this.hp,s=this.stamina,f=this.flash,t=this.t,S=this.safe;this.place(at,a);this.ease=up;this.hp=H;this.stamina=s;this.flash=f;this.t=t;this.safe=S;const q=[...this.p];this.block(q);this.p=q;this.p[1]=this.town.floor(q[0],q[2],p[1]+.3).y;this.animate(0,true);return}
   L.show(this.dead);this.show=[...p];this.q=[0,0,0,1];frame(this.group,p,this.q,this.profile.scale)}
  get ear(){return{a:{scale:20},x:this.p[0],y:this.p[1],z:this.p[2],flying:false,state:this.limp?'Tumble':'',speed:abs(this.v),near:0,v:this.facing.map(q=>q*this.v)}}
 

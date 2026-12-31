@@ -1,0 +1,42 @@
+/* 南邊的沙灘和海。地形的公式在 index.html 的 SIM(sand、surf),這裡照著畫出來;沙灘的三角形也拿去做碰撞。 */
+window.TownBeach=(function(){'use strict';
+const {sin,cos,PI,floor,min,max,abs,hypot,round}=Math;
+function build(E){
+ const {THREE,S,LOOK,Geo,C,TG,mix,at,flat,scene,WH,phone}=E,{sand,WATER:W,CANAL,BOX,beach:B,MID}=S,Z=W.z0,SAND=C(0xdcc79c),DAMP=C(0xb79c70),WOOD=C(0x9b7650),GREY=C(0xc4bba9),CON=C(0xa9a69c),STEEL=TG(0xd4dadd,.3,.95);
+ /* 沙灘:一格一格的地形。鎮外遠的地方格子大一點,而且不做碰撞(走不到那裡) */
+ const row=[0,4,8,12,16,20,25,30,35,40,45,50,55,60,66,72,80,90,102,118,140,170],xs=[];for(let x=BOX.x0-140;x<=BOX.x1+140;x+=x>CANAL[0]-10&&x<CANAL[1]+8?3:8)xs.push(x);
+ for(const c of CANAL){let k=0;xs.forEach((x,i)=>{if(abs(x-c)<abs(xs[k]-c))k=i});xs[k]=c}
+ const n=(x,z)=>{const e=.4,a=(sand(x-e,z)-sand(x+e,z))/(2*e),b=(sand(x,z-e)-sand(x,z+e))/(2*e),l=hypot(a,1,b);return[a/l,1/l,b/l]},tint=(x,z)=>{const y=sand(x,z),q=.5+.5*sin(x*.19+sin(z*.31)*2)*sin(z*.17+x*.07);return mix(mix(SAND,C(0xcfb687),q*.5),DAMP,max(0,min(1,(-2.6-y)/3))*.5)};
+ const patch=(g,X,R,skip)=>{const k=g.p.length/3,w=X.length;for(const r of R)for(const x of X){const z=Z+r;g.v([x,sand(x,z),z],n(x,z),tint(x,z),x/4,z/4)}for(let j=0;j<R.length-1;j++)for(let i=0;i<w-1;i++){if(skip&&skip((X[i]+X[i+1])/2,Z+(R[j]+R[j+1])/2))continue;const a=k+j*w+i;g.i.push(a,a+w,a+1,a+1,a+w,a+w+1)}};
+ // 水圳那一段沙灘是空的(下面是水圳的底)
+ const hole=(x,z)=>x>CANAL[0]&&x<CANAL[1]&&z<W.mouth;row.splice(row.indexOf(90),0,84);
+ for(let i=0;i<xs.length-1;i+=17){const X=xs.slice(i,i+18);patch(at('sand',X[0]+30,Z+60),X,row,hole)}
+ {const g=new Geo,L=[],r=[0,8,20,35,55,75,100,140,200];for(let x=MID.x-1250;x<xs[0];x+=60)L.push(x);L.push(xs[0]);patch(g,L,r);const R=[xs.at(-1)];for(let x=xs.at(-1)+60;x<MID.x+1290;x+=60)R.push(x);patch(g,R,r);const m=new THREE.Mesh(g.build(),LOOK.lit({vertexColors:true,roughness:.94},{GROUND:1,SOIL:1,SAND:1}));m.matrixAutoUpdate=false;m.receiveShadow=true;scene.add(m)}
+ /* 海:岸邊的格子細(浪要彎),往外越來越粗,一直到天邊 */
+ {const X=[],R=[];for(let x=-1900;x<BOX.x0-160;x+=170)X.push(x);for(let x=BOX.x0-160;x<=BOX.x1+160;x+=phone?9:4.5)X.push(x);for(let x=BOX.x1+250;x<2100;x+=170)X.push(x);for(const c of CANAL){let k=0;X.forEach((x,i)=>{if(abs(x-c)<abs(X[k]-c))k=i});X[k]=c}
+  let r=34;const m0=W.mouth-Z;while(r<240){R.push(r);r+=r<110?2.6:r<160?4:8}for(const q of[260,300,360,460,640,950,1400,2050])R.push(q);{let k=0;R.forEach((q,i)=>{if(abs(q-m0)<abs(R[k]-m0))k=i});R[k]=m0}
+  const w=X.length,p=new Float32Array(w*R.length*3),I=[];R.forEach((q,j)=>X.forEach((x,i)=>p.set([x,W.sea,Z+q],(j*w+i)*3)));for(let j=0;j<R.length-1;j++)for(let i=0;i<w-1;i++){if(hole((X[i]+X[i+1])/2,Z+(R[j]+R[j+1])/2))continue;const a=j*w+i;I.push(a,a+w,a+1,a+1,a+w,a+w+1)}
+  const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(p.length).map((_,i)=>i%3===1?1:0),3));g.setIndex(I);const o=new THREE.Mesh(g,LOOK.lit({color:0x1d6a74,transparent:true},{WATER:1,CANAL:1,SEA:1}));o.frustumCulled=false;o.matrixAutoUpdate=false;o.receiveShadow=true;o.renderOrder=-.5;o.userData.sea=true;scene.add(o)}
+ /* 出海口的兩道突堤 */
+ for(const[x,s]of[[CANAL[0],-1],[CANAL[1],1]]){const g=at('plain',x,Z+50),w=1.7,o=x+s*w,A=Z,M=W.mouth;for(let z=A;z<M-.1;z+=12){const e=min(z+12,M),f=(a,b,c,d,col)=>s<0?g.quad(a,b,c,d,col):g.quad(b,a,d,c,col);f([o,.18,e],[x,.18,e],[x,.18,z],[o,.18,z],CON);f([o,-7,z],[o,-7,e],[o,.18,e],[o,.18,z],CON)}
+  g.quad([min(x,o),-7,M],[max(x,o),-7,M],[max(x,o),.18,M],[min(x,o),.18,M],CON);g.cyl(o-s*.85,.18,M-1.2,.42,.36,3.4,10,WH);g.cyl(o-s*.85,2.2,M-1.2,.4,.39,.6,10,C(s<0?0x2f8f5a:0xd8432f),0);g.cyl(o-s*.85,3.58,M-1.2,.26,.2,.34,8,TG(s<0?0x7dffb0:0xff8d7a,.2,0,1))} // 防波堤的燈
+ /* 消波塊:四隻腳的混凝土塊 */
+ {const V=[[0,1,0],[.943,-.333,0],[-.471,-.333,.816],[-.471,-.333,-.816]];for(const q of B.rocks){const g=at('plain',q.x,q.z),s=q.s,y=max(sand(q.x,q.z),-4.6)+.62*s,ca=cos(q.a),sa=sin(q.a),cb=cos(q.b*.5),sb=sin(q.b*.5),rot=v=>{const a=[v[0],v[1]*cb-v[2]*sb,v[1]*sb+v[2]*cb];return[a[0]*ca+a[2]*sa,a[1],-a[0]*sa+a[2]*ca]};
+   for(const v of V){const d=rot(v),u=abs(d[1])>.8?[1,0,0]:[0,1,0],c=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],l=hypot(...c),a=c.map(t=>t/l),b=[d[1]*a[2]-d[2]*a[1],d[2]*a[0]-d[0]*a[2],d[0]*a[1]-d[1]*a[0]],P=(t,r,k)=>[0,1,2].map(i=>[q.x,y,q.z][i]+d[i]*t*s+(a[i]*cos(k)+b[i]*sin(k))*r*s),N=5,col=mix(CON,C(0x7d7a70),(q.a*7%1)*.5);
+    for(let i=0;i<N;i++){const e=i/N*2*PI,f=(i+1)/N*2*PI;g.quad(P(-.1,.3,e),P(-.1,.3,f),P(.72,.21,f),P(.72,.21,e),col);g.quad(P(.72,.21,e),P(.72,.21,f),P(.76,0,f),P(.76,0,e),col)}}}}
+ /* 陽傘、躺椅、海灘巾 */
+ const cloth=c=>TG(c,.8);
+ for(const q of B.sets){const g=at('plain',q.x,q.z),y=sand(q.x,q.z),c=cos(q.a),s=sin(q.a),P=(u,v)=>[q.x+u*c+v*s,q.z-u*s+v*c],N=8,a=cloth(q.c),b=cloth('#f6f3ea'),R=1.35,h=2.55;g.cyl(q.x,y-.1,q.z,.025,.022,h+.18,5,STEEL,0);
+  for(let i=0;i<N;i++){const e=i/N*2*PI,f=(i+1)/N*2*PI,A=[q.x+cos(e)*R,y+h-.34,q.z+sin(e)*R],D=[q.x+cos(f)*R,y+h-.34,q.z+sin(f)*R],T=[q.x,y+h+.1,q.z],k=i%2?a:b;g.quad(D,A,T,T,k);g.quad(A,D,T,T,k)}
+  for(const u of[-.75,.75]){const[x,z]=P(u,.3),o=(du,dv,dy)=>{const[X,Q]=P(u+du,.3+dv);return[X,y+dy,Q]};if(q.mat||u>0){const e=cloth(u>0?q.c2:q.c);g.quad(o(-.36,.85,.035),o(.36,.85,.035),o(.36,-.85,.035),o(-.36,-.85,.035),e)}else{const w=WOOD;g.quad(o(-.3,.8,.3),o(.3,.8,.3),o(.3,-.3,.3),o(-.3,-.3,.3),cloth(q.c));g.quad(o(-.3,-.3,.3),o(.3,-.3,.3),o(.3,-.85,.72),o(-.3,-.85,.72),cloth(q.c));g.quad(o(.3,-.3,.29),o(-.3,-.3,.29),o(-.3,-.85,.71),o(.3,-.85,.71),w);for(const[i,j]of[[-.28,.7],[.28,.7],[-.28,-.35],[.28,-.35]]){const[X,Q]=P(u+i,.3+j);g.frus(X,y-.05,Q,.05,.05,.05,.05,.35,w)}}}}
+ /* 救生員高台 */
+ for(const q of B.towers){const g=at('plain',q.x,q.z),y=sand(q.x,q.z),RED=TG(0xd8432f,.5);for(const a of[-.8,.8])for(const b of[-.8,.8])g.frus(q.x+a,y-.2,q.z+b,.12,.12,.1,.1,2.6,WH);g.frus(q.x,y+2.3,q.z,2,2,2,2,.1,WOOD,{bot:1});for(const[a,b,w,d]of[[0,-.96,2,.06],[-.96,0,.06,2],[.96,0,.06,2]])g.frus(q.x+a,y+2.4,q.z+b,w,d,w,d,.75,RED);for(const a of[-.9,.9])g.frus(q.x+a,y+2.4,q.z-.9,.08,.08,.08,.08,1.7,WH);for(const a of[-.9,.9])g.frus(q.x+a,y+2.4,q.z+.9,.08,.08,.08,.08,1.5,WH);g.frus(q.x,y+3.95,q.z,2.5,2.5,1.9,1.9,.22,RED,{bot:1});for(let i=0;i<6;i++)g.frus(q.x,y+.1+i*.36,q.z+1.75-i*.13,.7,.22,.7,.22,.06,WOOD,{bot:1});
+  g.cyl(q.x+1.6,y-.2,q.z+.4,.04,.03,4.4,6,STEEL);g.quad([q.x+1.64,y+3.5,q.z+.4],[q.x+2.6,y+3.55,q.z+.55],[q.x+2.6,y+4.05,q.z+.55],[q.x+1.64,y+4.1,q.z+.4],cloth('#e8c04a'));g.quad([q.x+2.6,y+3.55,q.z+.55],[q.x+1.64,y+3.5,q.z+.4],[q.x+1.64,y+4.1,q.z+.4],[q.x+2.6,y+4.05,q.z+.55],cloth('#d8432f'))}
+ /* 小攤子 */
+ for(const q of B.stands){const g=at('plain',q.x,q.z),y=sand(q.x,q.z),a=C(q.c);g.frus(q.x,y-.1,q.z,2.8,1.7,2.8,1.7,1.1,WOOD);g.frus(q.x,y+1,q.z,3,1.9,3,1.9,.07,C(0xe9dfc8));for(const i of[-1.35,1.35])for(const j of[-.8,.8])g.frus(q.x+i,y+1,q.z+j,.08,.08,.08,.08,1.35,WH);for(let i=0;i<6;i++){const x0=q.x-1.8+i*.6,c=i%2?C(0xf6f3ea):a;g.quad([x0,y+2.2,q.z+1.35],[x0+.6,y+2.2,q.z+1.35],[x0+.6,y+2.75,q.z],[x0,y+2.75,q.z],c);g.quad([x0+.6,y+2.2,q.z-1.35],[x0,y+2.2,q.z-1.35],[x0,y+2.75,q.z],[x0+.6,y+2.75,q.z],c)}
+  for(let i=0;i<7;i++)g.cyl(q.x-1.1+i*.36,y+1.07,q.z+.45,.11,.09,.2,7,C([0x86b84a,0xe3a93a,0xd8543c][i%3]))}
+ /* 漂流木、竹筏 */
+ for(const q of B.logs){const g=at('plain',q.x,q.z),N=6,d=[cos(q.a),0,sin(q.a)],e=[-sin(q.a),0,cos(q.a)],P=(t,k,r)=>{const x=q.x+d[0]*t+e[0]*cos(k)*r,z=q.z+d[2]*t+e[2]*cos(k)*r;return[x,sand(q.x+d[0]*t,q.z+d[2]*t)+q.r*.55+sin(k)*r+.06*sin(t*3),z]};for(let j=0;j<3;j++)for(let i=0;i<N;i++){const a=(j/3-.5)*q.l,b=((j+1)/3-.5)*q.l,u=i/N*2*PI,v=(i+1)/N*2*PI,r0=q.r*(1-.12*j),r1=q.r*(1-.12*(j+1));g.quad(P(a,u,r0),P(a,v,r0),P(b,v,r1),P(b,u,r1),GREY)}for(const[t,r]of[[-.5,q.r],[.5,q.r*.64]])for(let i=0;i<N;i++){const u=i/N*2*PI,v=(i+1)/N*2*PI,c=P(t*q.l,0,0);t<0?g.quad(c,P(t*q.l,v,r),P(t*q.l,u,r),c,WOOD):g.quad(c,P(t*q.l,u,r),P(t*q.l,v,r),c,WOOD)}}
+ for(const q of B.rafts){const g=at('plain',q.x,q.z),c=cos(q.a),s=sin(q.a),T=(u,v,h)=>{const x=q.x+u*c+v*s,z=q.z-u*s+v*c;return[x,sand(q.x,q.z)+.12+h+.012*v*v-(v*s*0)-.052*(z-q.z),z]},col=[0x9fb0a4,0x8ba094,0xaebcb0].map(k=>TG(k,.45));for(let i=0;i<9;i++){const u=(i-4)*.21,k=col[i%3];for(let j=0;j<6;j++){const a=(j/6-.5)*5.4,b=((j+1)/6-.5)*5.4,r=.1;g.quad(T(u-r,b,r),T(u+r,b,r),T(u+r,a,r),T(u-r,a,r),k);if(!i)g.quad(T(u-r,a,-r),T(u-r,b,-r),T(u-r,b,r),T(u-r,a,r),k);if(i===8)g.quad(T(u+r,b,-r),T(u+r,a,-r),T(u+r,a,r),T(u+r,b,r),k)}}for(const v of[-1.6,0,1.6])g.quad(T(-.95,v+.08,.15),T(.95,v+.08,.15),T(.95,v-.08,.15),T(-.95,v-.08,.15),WOOD)}
+}
+return{build}})();

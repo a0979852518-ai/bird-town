@@ -2,15 +2,18 @@
    地圖先整張畫好(道路、房子、公園、水圳),玩的時候只把附近那一塊轉到「前面朝上」貼出來,每秒 12 次,很省。
    朋友超出範圍時會貼在邊上,所以看得出在哪個方向。日期和天氣見 town/weather.js。 */
 window.TownMap=function(E){'use strict';
- const {S,$,put}=E,{floor,min,max,sin,cos,atan2,hypot,PI,round,abs}=Math,clamp=(v,a,b)=>v<a?a:v>b?b:v,Sky=window.TownSky,B=S.BOX,M=46,K=2.4,X0=B.x0-M,Z0=B.z0-M,W=(B.x1-B.x0+2*M)*K,H=(B.z1-B.z0+2*M)*K;
- const COL={land:'#c9cfb6',block:'#d9d6c9',walk:'#eceadf',road:'#8d96a3',big:'#7b8594',house:'#a79c8c',water:'#7db4d6',green:'#96bd7e',wood:'#6f9f62',track:'#c98667',court:'#d8b98c'};
+ const {S,$,put}=E,{floor,min,max,sin,cos,atan2,hypot,PI,round,abs}=Math,clamp=(v,a,b)=>v<a?a:v>b?b:v,Sky=window.TownSky,B=S.BOX,M=46,S1=230,K=2.4,X0=B.x0-M,Z0=B.z0-M,W=(B.x1-B.x0+2*M)*K,H=(B.z1-B.z0+M+S1)*K;
+ const COL={land:'#c9cfb6',block:'#d9d6c9',walk:'#eceadf',road:'#8d96a3',big:'#7b8594',house:'#a79c8c',water:'#7db4d6',green:'#96bd7e',wood:'#6f9f62',sand:'#ead9ae',wet:'#cfbb8c',sea:'#5fa3cf',deep:'#4b8dbd',track:'#c98667',court:'#d8b98c'};
  let sheet=null;
  function paper(){
   const c=document.createElement('canvas');c.width=round(W);c.height=round(H);const g=c.getContext('2d'),box=(x0,z0,x1,z1,f)=>{g.fillStyle=f;g.fillRect((x0-X0)*K,(z0-Z0)*K,(x1-x0)*K,(z1-z0)*K)},P=(x,z)=>[(x-X0)*K,(z-Z0)*K],oval=(q,f)=>{g.fillStyle=f;g.beginPath();g.ellipse(...P(q.x,q.z),q.a*K,q.b*K,q.r||0,0,7);g.fill()};
   g.fillStyle=COL.land;g.fillRect(0,0,c.width,c.height);box(B.x0,B.z0,B.x1,B.z1,COL.block);
   const FILL={park:COL.green,forest:COL.wood,wetland:COL.green,farm:'#a9c07a',yard:'#b9cba0',school:'#cbd3b0',temple:'#e0cda6',market:'#dccbb4',estate:'#cfd4be',library:'#cfd4be'};
   for(const a of S.areas){if(FILL[a.t])box(a.x0,a.z0,a.x1,a.z1,FILL[a.t]);if(a.t==='school'&&a.tz)oval({x:a.cx,z:a.tz,a:20,b:32},COL.track),oval({x:a.cx,z:a.tz,a:13.5,b:25.5},COL.green)}
-  box(S.CANAL[0],B.z0-M,S.CANAL[1],B.z1+M,COL.water);
+  // 南邊:沙灘和海。海岸線照沙灘的高度一小段一小段找
+  const A=S.WATER,Zs=A.z0;box(X0,Zs,X0+W/K,Z0+H/K,COL.sand);const line=(d,f)=>{g.fillStyle=f;g.beginPath();g.moveTo(...P(X0,Z0+H/K));for(let x=X0;x<=X0+W/K+4;x+=4){let z=Zs+8;while(z<Zs+200&&S.sand(x,z)>d)z+=1.5;g.lineTo(...P(x,z))}g.lineTo(...P(X0+W/K,Z0+H/K));g.closePath();g.fill()};line(A.sea+.35,COL.wet);line(A.sea,COL.sea);line(A.sea-2.4,COL.deep);
+  box(S.CANAL[0],B.z0-M,S.CANAL[1],A.mouth,COL.water);for(const[x0,x1]of[[S.CANAL[0]-1.7,S.CANAL[0]],[S.CANAL[1],S.CANAL[1]+1.7]])box(x0,Zs,x1,A.mouth,COL.walk);for(const r of S.ramps||[])box(r.x0,r.z-3,r.x1,r.z+12.4,COL.walk);
+  for(const q of S.beach?.sets||[]){g.fillStyle=q.c;g.beginPath();g.arc(...P(q.x,q.z),1.3*K,0,7);g.fill()}for(const q of S.beach?.towers||[])box(q.x-1.5,q.z-1.5,q.x+1.5,q.z+1.5,'#d8432f');
   for(const a of S.areas){if(a.pond)oval(a.pond,COL.water);for(const q of a.ponds||[])oval(q,COL.water);if(a.path?.length>1){g.strokeStyle='#e6dcc2';g.lineWidth=2.4*K;g.lineJoin='round';g.beginPath();a.path.forEach((p,i)=>i?g.lineTo(...P(p.x,p.z)):g.moveTo(...P(p.x,p.z)));g.stroke()}}
   for(const s of[1,0])for(const e of S.edges){const w=e.h+(s?S.SW:0),a=e.A,b=e.B,f=s?COL.walk:e.n>1?COL.big:COL.road,m=s?S.SW:0;e.k%2?box(min(a.x,b.x)-(s?a.hv+m:0),a.z-w,max(a.x,b.x)+(s?b.hv+m:0),a.z+w,f):box(a.x-w,min(a.z,b.z)-(s?a.hh+m:0),a.x+w,max(a.z,b.z)+(s?b.hh+m:0),f)}
   g.strokeStyle='#ffffffb0';g.lineWidth=1;g.setLineDash([6,7]);for(const e of S.edges){g.beginPath();g.moveTo(...P(e.A.x+(e.k%2?e.A.hv:0),e.A.z+(e.k%2?0:e.A.hh)));g.lineTo(...P(e.B.x-(e.k%2?e.B.hv:0),e.B.z-(e.k%2?0:e.B.hh)));g.stroke()}g.setLineDash([]);
@@ -19,7 +22,7 @@ window.TownMap=function(E){'use strict';
   if(S.statue){g.fillStyle='#6f675c';g.beginPath();g.arc(...P(S.statue.x,S.statue.z),4*K,0,7);g.fill()}
   return c}
  // 大一點的地方寫上名字,字永遠是正的
- const LAB={park:'公園',school:'國小',temple:'福雀宮',market:'菜市場',library:'圖書館',forest:'森林',wetland:'生態池',farm:'果園'},SPOT=S.areas.filter(a=>LAB[a.t]).map(a=>({n:LAB[a.t],x:(a.x0+a.x1)/2,z:(a.z0+a.z1)/2}));
+ const LAB={park:'公園',school:'國小',temple:'福雀宮',market:'菜市場',library:'圖書館',forest:'森林',wetland:'生態池',farm:'果園'},SPOT=S.areas.filter(a=>LAB[a.t]).map(a=>({n:LAB[a.t],x:(a.x0+a.x1)/2,z:(a.z0+a.z1)/2}));if(S.beach)for(const x of[-150,-20,190])SPOT.push({n:'沙灘',x,z:S.WATER.z0+26},{n:'海',x:x+40,z:S.WATER.z0+110});
  const TINT=['#ffd23f','#ff8ad1','#7df0c0'],RED='#e2412e',FONT='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
  const cv=$('mm'),g=cv.getContext('2d');let wait=0,R=60,shown='',icon='';
  function draw(){

@@ -13,7 +13,7 @@ window.TownBirds=function(E){'use strict';
   // 被叼住:頭和翅膀垂下來。原點在身體中間,方便放到嘴裡
   geo(p=>{rig.apply(p,C.Idle,0);rig.apply(p,C.legs,1,.7);rig.bend(p,'Head',0,-flip*.9);for(const[w,k]of[[rig.map.left,1],[rig.map.right,-1]]){rig.bend(p,w[0],2,-k*.55);rig.bend(p,w[1],2,-k*.3)}},[0,.2,0])];
  const BASE=GEO.length;for(let i=0;i<BASE;i++){const g=GEO[i].clone(),c=g.attributes.color.clone(),a=c.array;for(let j=0;j<a.length;j+=3){const l=min(1,(a[j]*.35+a[j+1]*.5+a[j+2]*.15)*.95+.1);a[j]=l*.84;a[j+1]=l*.89;a[j+2]=l}g.setAttribute('color',c);GEO.push(g)} // 鴿子:同一副骨架,灰色、體型兩倍
- const mat=new THREE.MeshLambertMaterial({vertexColors:true}),mesh=GEO.map(g=>{const o=new THREE.InstancedMesh(g,mat,MAX);o.frustumCulled=false;o.castShadow=true;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.count=0;o.visible=false;scene.add(o);return o});
+ const mat=window.TownLook.lit({vertexColors:true,roughness:.75},{FUR:1,MATTE:1}),mesh=GEO.map(g=>{const o=new THREE.InstancedMesh(g,mat,MAX);o.frustumCulled=false;o.castShadow=true;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);o.count=0;o.visible=false;scene.add(o);return o});
  /* ---- 一群一群的家:公園、廟埕、市場、三合院、榕樹街 ---- */
  const area=t=>S.areas.find(a=>a.t===t),cen=a=>a&&[a.cx??(a.x0+a.x1)/2,a.cz??(a.z0+a.z1)/2],up=[0,1,0];
  const good=(x,z)=>{const f=town.floor(x,z,1.2);return!f.water&&f.y>.1&&f.y<.75&&f.n[1]>.97&&!S.solids.some(b=>x>b.x0-.3&&x<b.x1+.3&&z>b.z0-.3&&z<b.z1+.3)&&!town.ray([x,f.y+.05,z],up,2.5,false)?f.y:null};
